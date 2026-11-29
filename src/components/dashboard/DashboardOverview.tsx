@@ -138,10 +138,10 @@ export const DashboardOverview: React.FC = () => {
             onClick={fetchDashboardData}
             disabled={isLoading}
             className="inline-flex items-center justify-center gap-2 px-3.5 py-3 rounded-xl bg-white border border-[#E4E7EC] text-[#344054] hover:bg-[#F2F4F7] text-sm font-semibold transition-colors disabled:opacity-50"
-            title="Refresh statistics"
+            title={t('common.refresh')}
           >
             <RefreshCw className={`w-4 h-4 text-[#667085] ${isLoading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{t('common.refresh')}</span>
           </button>
         </div>
       </div>
@@ -177,7 +177,7 @@ export const DashboardOverview: React.FC = () => {
               {t('dashboard.totalAudited')}
             </span>
             <div className="text-2xl font-black text-[#182230]">{totalCount}</div>
-            <p className="text-[11px] text-[#667085]">Permitted claims submitted</p>
+            <p className="text-[11px] text-[#667085]">{t('dashboard.totalAuditedDesc')}</p>
           </div>
           <div className="w-12 h-12 rounded-xl bg-[#EAF1FF] text-[#2457C5] flex items-center justify-center shrink-0">
             <Database className="w-6 h-6" />
@@ -191,7 +191,7 @@ export const DashboardOverview: React.FC = () => {
               {t('dashboard.overview')}
             </span>
             <div className="text-2xl font-black text-[#182230]">{completedCount}</div>
-            <p className="text-[11px] text-[#027A48]">Fully synthesized reports</p>
+            <p className="text-[11px] text-[#027A48]">{t('dashboard.synthesizedReportsDesc')}</p>
           </div>
           <div className="w-12 h-12 rounded-xl bg-[#ECFDF3] text-[#027A48] flex items-center justify-center shrink-0">
             <CheckCircle className="w-6 h-6" />
@@ -205,7 +205,7 @@ export const DashboardOverview: React.FC = () => {
               {t('dashboard.supportedClaims')}
             </span>
             <div className="text-2xl font-black text-[#027A48]">{supportedCount}</div>
-            <p className="text-[11px] text-[#667085]">Confirmed by gazettes</p>
+            <p className="text-[11px] text-[#667085]">{t('dashboard.confirmedByGazettesDesc')}</p>
           </div>
           <div className="w-12 h-12 rounded-xl bg-[#ECFDF3] text-[#027A48] flex items-center justify-center shrink-0">
             <FileCheck2 className="w-6 h-6" />
@@ -221,7 +221,7 @@ export const DashboardOverview: React.FC = () => {
             <div className="text-2xl font-black text-[#B54708]">
               {contradictedCount + insufficientCount}
             </div>
-            <p className="text-[11px] text-[#667085]">Refuted or unverified</p>
+            <p className="text-[11px] text-[#667085]">{t('dashboard.refutedClaimsDesc')}</p>
           </div>
           <div className="w-12 h-12 rounded-xl bg-[#FEF0C7] text-[#B54708] flex items-center justify-center shrink-0">
             <AlertTriangle className="w-6 h-6" />
@@ -266,7 +266,7 @@ export const DashboardOverview: React.FC = () => {
               onClick={fetchDashboardData}
               className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-white border border-[#E4E7EC] text-[#344054] hover:bg-[#F2F4F7]"
             >
-              Retry
+              {t('common.retry')}
             </button>
           </div>
         ) : records.length === 0 ? (
@@ -276,15 +276,15 @@ export const DashboardOverview: React.FC = () => {
               <ShieldCheck className="w-6 h-6" />
             </div>
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-[#182230]">No Verification Requests Yet</h3>
+              <h3 className="text-sm font-bold text-[#182230]">{t('dashboard.emptyStateTitle')}</h3>
               <p className="text-xs text-[#667085] leading-relaxed">
-                You haven't submitted any claims yet. Enter a statement, scheme rule, or viral message to audit it against official gazettes and portals.
+                {t('dashboard.emptyStateDesc')}
               </p>
             </div>
 
             <div className="pt-2 flex flex-col gap-2 text-left">
               <span className="text-[11px] font-bold text-[#667085] uppercase tracking-wider text-center">
-                Try verifying one of these examples:
+                {t('dashboard.tryExamples')}
               </span>
               <button
                 type="button"
@@ -320,7 +320,7 @@ export const DashboardOverview: React.FC = () => {
                 className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-[#2457C5] hover:bg-[#1D46A6] rounded-xl shadow-xs transition-colors"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>Start Your First Verification</span>
+                <span>{t('common.startVerification')}</span>
               </Link>
             </div>
           </div>
@@ -356,7 +356,7 @@ export const DashboardOverview: React.FC = () => {
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-[#F2F4F7] text-[#475467] border border-[#EAECF0]">
                           <Clock className="w-3 h-3" />
-                          <span>Processing</span>
+                          <span>{t('common.processing')}</span>
                         </span>
                       )}
 
@@ -376,7 +376,7 @@ export const DashboardOverview: React.FC = () => {
                       href={`/app/history/${item.id}`}
                       className="px-3.5 py-1.5 text-xs font-bold rounded-lg border border-[#E4E7EC] bg-white hover:bg-[#F2F4F7] text-[#344054] flex items-center gap-1.5 transition-colors shadow-xs"
                     >
-                      <span>Open Report</span>
+                      <span>{t('common.openReport')}</span>
                       <ChevronRight className="w-3.5 h-3.5 text-[#667085]" />
                     </Link>
                   </div>

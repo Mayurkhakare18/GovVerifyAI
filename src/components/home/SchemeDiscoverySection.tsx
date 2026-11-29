@@ -162,7 +162,7 @@ export const SchemeDiscoverySection: React.FC<SchemeDiscoverySectionProps> = ({
   return (
     <section
       id="schemes"
-      aria-label="Smart Government Scheme Discovery"
+      aria-label={t('schemes.sectionBadge')}
       className="py-16 md:py-24 bg-gradient-to-b from-brand-bg-subtle via-white to-slate-50 border-b border-brand-border"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
@@ -305,18 +305,18 @@ export const SchemeDiscoverySection: React.FC<SchemeDiscoverySectionProps> = ({
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 className="px-3 py-1.5 rounded-lg border border-brand-border bg-white text-xs font-semibold text-brand-navy focus:border-brand-blue focus:outline-none"
               >
-                <option value="ALL">All Statuses</option>
-                <option value="ACTIVE">Active Only</option>
-                <option value="UPCOMING">Upcoming</option>
-                <option value="CLOSED">Closed / Expired</option>
-                <option value="DISCONTINUED">Discontinued</option>
+                <option value="ALL">{t('common.allStatuses')}</option>
+                <option value="ACTIVE">{t('common.activeOnly')}</option>
+                <option value="UPCOMING">{t('common.upcoming')}</option>
+                <option value="CLOSED">{t('common.closed')}</option>
+                <option value="DISCONTINUED">{t('common.discontinued')}</option>
               </select>
             </div>
 
             <button
               type="button"
               onClick={handleResetFilters}
-              className="text-xs font-semibold text-brand-slate hover:text-brand-navy flex items-center gap-1"
+              className="text-xs font-semibold text-brand-slate hover:text-brand-navy flex items-center gap-1 cursor-pointer"
             >
               <RefreshCw className="w-3 h-3" />
               <span>{t('schemes.filters.resetFilters')}</span>
@@ -329,7 +329,7 @@ export const SchemeDiscoverySection: React.FC<SchemeDiscoverySectionProps> = ({
           <div className="p-3 rounded-xl bg-brand-softblue/70 border border-brand-softblue-border flex items-center gap-2 text-xs text-brand-navy animate-in fade-in">
             <Sparkles className="w-4 h-4 text-brand-blue shrink-0" />
             <span>
-              <strong>Parsed Search Intent:</strong> {parsedSummary}
+              <strong>{t('workspace.step2Title')}:</strong> {parsedSummary}
             </span>
           </div>
         )}
@@ -414,7 +414,7 @@ export const SchemeDiscoverySection: React.FC<SchemeDiscoverySectionProps> = ({
                     {/* Key Eligibility Summary */}
                     {scheme.eligibilityConditions.length > 0 && (
                       <div className="text-[11px] text-brand-slate space-y-1">
-                        <span className="font-bold text-brand-navy block">Eligibility Criteria:</span>
+                        <span className="font-bold text-brand-navy block">{t('schemeDetail.criteriaTitle')}:</span>
                         <p className="line-clamp-2 italic">
                           · {scheme.eligibilityConditions[0]}
                         </p>

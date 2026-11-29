@@ -38,6 +38,13 @@ export interface TranslationDictionary {
     selectLanguage: string;
     publicSite: string;
     account: string;
+    homeAria: string;
+    mainNavAria: string;
+    viewAccount: string;
+    authenticatedCitizen: string;
+    savedVerifications: string;
+    verifyNewClaim: string;
+    profileAndPreferences: string;
   };
 
   // Auth & Citizen Session Modal
@@ -61,6 +68,10 @@ export interface TranslationDictionary {
     switchSignUp: string;
     guestModeTitle: string;
     guestModeDesc: string;
+    closeModalAria: string;
+    emailPlaceholder: string;
+    namePlaceholder: string;
+    needNewLink: string;
   };
 
   // Hero Section
@@ -170,6 +181,13 @@ export interface TranslationDictionary {
     quickVerifyPlaceholder: string;
     verifyButton: string;
     viewAllHistory: string;
+    totalAuditedDesc: string;
+    synthesizedReportsDesc: string;
+    confirmedByGazettesDesc: string;
+    refutedClaimsDesc: string;
+    emptyStateTitle: string;
+    emptyStateDesc: string;
+    tryExamples: string;
   };
 
   // Verification Workspace
@@ -488,8 +506,11 @@ export interface TranslationDictionary {
     speakPrompt: string;
     greeting: string;
     notSupported: string;
+    assistantSpeaking: string;
+    speechActive: string;
     lifecycle: {
       requestingPermission: string;
+      verifyingMic: string;
       listening: string;
       processing: string;
       submitting: string;
@@ -604,4 +625,258 @@ export interface TranslationDictionary {
     rejected: string;
     unknown: string;
   };
+
+  // Common across Modals, Buttons, Badges, and Statuses
+  common: {
+    loading: string;
+    retry: string;
+    refresh: string;
+    reload: string;
+    close: string;
+    back: string;
+    continue: string;
+    cancel: string;
+    save: string;
+    changeFile: string;
+    privacyShield: string;
+    extractClaims: string;
+    removeDoc: string;
+    disclaimer: string;
+    officialPortal: string;
+    allCategories: string;
+    allStatuses: string;
+    activeOnly: string;
+    upcoming: string;
+    closed: string;
+    discontinued: string;
+    processing: string;
+    completed: string;
+    queued: string;
+    failed: string;
+    supported: string;
+    partiallySupported: string;
+    contradicted: string;
+    insufficientEvidence: string;
+    openReport: string;
+    startVerification: string;
+    noRecordsYet: string;
+    privacyPolicyNotice: string;
+    strictPrivacyGuarantee: string;
+    sovereignFactVerification: string;
+    extractionNotice: string;
+    dismissError: string;
+    uploadDocAria: string;
+    fileTypesAllowed: string;
+    fileTypesDetailed: string;
+    removeDocServerAria: string;
+  };
+
+  // Landing page specific
+  landing: {
+    loadingDetails: string;
+    illustrativeConsole: string;
+    testClaimTitle: string;
+    testClaimSubtitle: string;
+    lookingForHistory: string;
+    openDashboard: string;
+    signInDashboard: string;
+  };
+
+  // Expanded How It Works Pipeline & Demo
+  howItWorksPipeline: {
+    pipelineBadge: string;
+    pipelineTitle: string;
+    pipelineDesc: string;
+    pauseFlow: string;
+    resumeFlow: string;
+    resetFlow: string;
+    resetTitle: string;
+    liveStatus: string;
+    stagePrefix: string;
+    stage1Title: string;
+    stage1Short: string;
+    stage1Desc: string;
+    stage1Sub: string;
+    stage1Tag: string;
+    stage2Title: string;
+    stage2Short: string;
+    stage2Desc: string;
+    stage2Sub: string;
+    stage2Tag: string;
+    stage3Title: string;
+    stage3Short: string;
+    stage3Desc: string;
+    stage3Sub: string;
+    stage3Tag: string;
+    stage4Title: string;
+    stage4Short: string;
+    stage4Desc: string;
+    stage4Sub: string;
+    stage4Tag: string;
+    incomingPayload: string;
+    contextSubsidies: string;
+    formatTextPdf: string;
+    sovereignRegistries: string;
+    queriedCount: string;
+    assertionVsClause: string;
+    clausesCount: string;
+    subsidyClaim: string;
+    contradictedBadge: string;
+    verdictContradicted: string;
+    verdictContradictedSub: string;
+    verdictSupported: string;
+    verdictSupportedSub: string;
+    verdictPartially: string;
+    verdictPartiallySub: string;
+    verdictInsufficient: string;
+    verdictInsufficientSub: string;
+  };
+
+  // Expanded Principles & Verdicts
+  principlesData: {
+    standard: string;
+    typicalScenario: string;
+    verdictsTitle: string;
+    verdictsSubtitle: string;
+    vSupported: string;
+    vSupportedDesc: string;
+    vSupportedEx: string;
+    vPartially: string;
+    vPartiallyDesc: string;
+    vPartiallyEx: string;
+    vContradicted: string;
+    vContradictedDesc: string;
+    vContradictedEx: string;
+    vInsufficient: string;
+    vInsufficientDesc: string;
+    vInsufficientEx: string;
+  };
+
+  // Expanded Categories
+  categoriesData: {
+    viewScope: string;
+    c1Name: string;
+    c1Desc: string;
+    c2Name: string;
+    c2Desc: string;
+    c3Name: string;
+    c3Desc: string;
+    c4Name: string;
+    c4Desc: string;
+    c5Name: string;
+    c5Desc: string;
+    c6Name: string;
+    c6Desc: string;
+  };
+
+  // Expanded FAQ Items
+  faqItems: {
+    q1: string;
+    a1: string;
+    q2: string;
+    a2: string;
+    q3: string;
+    a3: string;
+    q4: string;
+    a4: string;
+    q5: string;
+    a5: string;
+    q6: string;
+    a6: string;
+  };
+
+  // Expanded Example Claims
+  exampleClaimsData: {
+    disclaimerTitle: string;
+    disclaimerText: string;
+    illustrativeClaim: string;
+    clickToPopulate: string;
+    tryThisClaim: string;
+    ex1Category: string;
+    ex1Title: string;
+    ex1Claim: string;
+    ex1Ministry: string;
+    ex1Why: string;
+    ex2Category: string;
+    ex2Title: string;
+    ex2Claim: string;
+    ex2Ministry: string;
+    ex2Why: string;
+    ex3Category: string;
+    ex3Title: string;
+    ex3Claim: string;
+    ex3Ministry: string;
+    ex3Why: string;
+    ex4Category: string;
+    ex4Title: string;
+    ex4Claim: string;
+    ex4Ministry: string;
+    ex4Why: string;
+  };
+
+  // Expanded Action Guidance
+  actionGuidanceData: {
+    noticeTitle: string;
+    retryLoading: string;
+    dynamicallyDiscovered: string;
+    refutedNotice: string;
+    conditionalNotice: string;
+    unverifiedNotice: string;
+    verifiedNotice: string;
+    step1Understand: string;
+    step2Eligibility: string;
+    step3Documents: string;
+    step4Apply: string;
+    step5Track: string;
+    step6FollowUp: string;
+    smartAssistant: string;
+    officialDisclosure: string;
+    contradictedTitle: string;
+    partiallyTitle: string;
+    insufficientTitle: string;
+    supportedTitle: string;
+    contradictedDesc: string;
+    partiallyDesc: string;
+    insufficientDesc: string;
+    supportedDesc: string;
+    directQuotation: string;
+    verifySource: string;
+    importantPrerequisites: string;
+    absenceProofNotice: string;
+    missingEvidenceDetail: string;
+    sovereignPortalRecord: string;
+  };
+
+  // Expanded Voice Assistant Keys
+  voiceExtra: {
+    assistantSpeaking: string;
+    speechActive: string;
+    speakPrompt: string;
+    verifyingHardware: string;
+    resetConversation: string;
+    toggleMinimize: string;
+    closeAssistant: string;
+    selectLanguageAria: string;
+    playResponseAria: string;
+    pauseResponseAria: string;
+    stopResponseAria: string;
+    sovereignSchemes: string;
+    statutoryQuestion: string;
+    assessmentComplete: string;
+    sovereignAudit: string;
+    verifiedSources: string;
+    resetAssistant: string;
+  };
+
+  // Expanded Footer Keys
+  footerExtra: {
+    disclaimerTitle: string;
+    backToTop: string;
+    phase2Badge: string;
+    privacyPrinciplesTitle: string;
+    p1: string;
+    p2: string;
+    p3: string;
+  };
+
 }

@@ -185,7 +185,7 @@ export const Footer: React.FC = () => {
             <div className="p-4.5 bg-slate-900/90 rounded-xl border border-slate-800 text-xs text-slate-400 space-y-2">
               <div className="font-bold text-slate-300 flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-500" />
-                <span>Civic Technology & Non-Affiliation Disclaimer</span>
+                <span>{t('footerExtra.disclaimerTitle')}</span>
               </div>
               <p className="leading-relaxed">
                 {t('footer.sovereignNotice')}
@@ -199,9 +199,9 @@ export const Footer: React.FC = () => {
               <button
                 type="button"
                 onClick={scrollToTop}
-                className="flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors"
+                className="flex items-center gap-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
               >
-                <span>Back to top</span>
+                <span>{t('footerExtra.backToTop')}</span>
                 <ArrowUp className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -214,20 +214,18 @@ export const Footer: React.FC = () => {
         isOpen={legalModalState.isOpen}
         onClose={() => setLegalModalState({ isOpen: false, title: '', docType: '' })}
         title={legalModalState.title}
-        badgeText="Forthcoming in Phase 2"
-        primaryActionLabel="Understood"
+        badgeText={t('footerExtra.phase2Badge')}
+        primaryActionLabel={t('common.close')}
       >
         <p className="text-brand-slate text-sm leading-relaxed">
-          The formal <strong>{legalModalState.docType}</strong> documentation will be published in{' '}
-          <strong className="text-brand-navy">Phase 2</strong> alongside user authentication and persistent
-          database configuration.
+          {t('footer.sovereignNotice')}
         </p>
         <div className="p-3.5 bg-brand-softblue border border-brand-softblue-border rounded-xl text-xs text-brand-navy space-y-1">
-          <div className="font-bold text-brand-blue">Core Privacy Principles Enforced in Phase 1:</div>
+          <div className="font-bold text-brand-blue">{t('footerExtra.privacyPrinciplesTitle')}</div>
           <ul className="list-disc list-inside space-y-0.5 text-brand-slate">
-            <li>No personal identification numbers (Aadhaar, PAN, phone) are requested or retained.</li>
-            <li>No tracking cookies or telemetry beacons are injected.</li>
-            <li>All client-side claim text processing is ephemeral.</li>
+            <li>{t('footerExtra.p1')}</li>
+            <li>{t('footerExtra.p2')}</li>
+            <li>{t('footerExtra.p3')}</li>
           </ul>
         </div>
       </StatusModal>

@@ -254,7 +254,7 @@ export const VoiceResponsePlayer: React.FC<VoiceResponsePlayerProps> = ({
             onClick={handlePlay}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-brand-blue text-white hover:bg-brand-blue-hover active:scale-95 transition-all cursor-pointer shadow-2xs"
             title={isPaused ? t('voice.resumeAudio') : t('voice.playingAudio')}
-            aria-label="Play Assistant Response"
+            aria-label={t('voiceExtra.playResponseAria')}
           >
             <Play className="w-3 h-3 fill-current" />
             <span>{isPaused ? t('voice.resumeAudio') : t('voice.playingAudio')}</span>
@@ -265,7 +265,7 @@ export const VoiceResponsePlayer: React.FC<VoiceResponsePlayerProps> = ({
             onClick={handlePause}
             className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-amber-500 text-white hover:bg-amber-600 active:scale-95 transition-all cursor-pointer shadow-2xs"
             title={t('voice.pauseAudio')}
-            aria-label="Pause Assistant Response"
+            aria-label={t('voiceExtra.pauseResponseAria')}
           >
             <Pause className="w-3 h-3 fill-current" />
             <span>{t('voice.pauseAudio')}</span>
@@ -279,7 +279,7 @@ export const VoiceResponsePlayer: React.FC<VoiceResponsePlayerProps> = ({
             onClick={handleStop}
             className="p-1 text-xs font-semibold rounded-lg bg-white hover:bg-red-50 text-red-600 border border-red-200 active:scale-95 transition-all cursor-pointer"
             title={t('voice.stopAudio')}
-            aria-label="Stop Assistant Response"
+            aria-label={t('voiceExtra.stopResponseAria')}
           >
             <Square className="w-3 h-3 fill-current" />
           </button>

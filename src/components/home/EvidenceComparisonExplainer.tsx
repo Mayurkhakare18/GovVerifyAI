@@ -15,21 +15,20 @@ export const EvidenceComparisonExplainer: React.FC = () => {
   return (
     <section
       id="resources"
-      aria-label="Claim to Evidence Comparison Methodology"
+      aria-label={t('evidenceExplainer.title')}
       className="py-16 md:py-24 bg-white border-b border-brand-border"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="max-w-3xl mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-blue bg-brand-softblue px-2.5 py-1 rounded-md border border-brand-softblue-border">
-            <span>{t('evidenceExplainer.badge') || 'Analytical Architecture'}</span>
+            <span>{t('evidenceExplainer.badge')}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-brand-navy tracking-tight">
-            {t('evidenceExplainer.title') || 'How Claim-to-Evidence Comparison Works'}
+            {t('evidenceExplainer.title')}
           </h2>
           <p className="text-brand-slate text-sm sm:text-base leading-relaxed">
-            {t('evidenceExplainer.subtitle') ||
-              'GovVerify AI will not evaluate claims as single black-box statements. Instead, it parses complex messages into atomic factual assertions and maps each assertion directly against statutory government clauses.'}
+            {t('evidenceExplainer.subtitle')}
           </p>
         </div>
 
@@ -39,14 +38,14 @@ export const EvidenceComparisonExplainer: React.FC = () => {
           <div className="bg-white p-5.5 rounded-xl border border-brand-border shadow-2xs">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold uppercase tracking-wider text-brand-slate">
-                1. Citizen Input Claim (Sample)
+                {t('evidenceExplainer.sampleInputTitle')}
               </span>
               <span className="text-[11px] font-mono text-brand-slate-light">
-                Natural Language Ingestion
+                {t('evidenceExplainer.sampleInputType')}
               </span>
             </div>
             <div className="p-3.5 bg-brand-bg-subtle border-l-3 border-brand-blue rounded text-sm text-brand-navy font-medium italic">
-              "Under the PM-KISAN scheme, the central government has increased the installment amount from ₹2,000 to ₹4,000 per installment for all small and marginal farmers starting this year."
+              "{t('evidenceExplainer.sampleInputText')}"
             </div>
           </div>
 
@@ -56,10 +55,10 @@ export const EvidenceComparisonExplainer: React.FC = () => {
             <div className="lg:col-span-5 bg-white p-5.5 rounded-xl border border-brand-border shadow-2xs space-y-3.5">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-blue">
                 <Split className="w-4 h-4" />
-                <span>2. Atomic Proposition Breakdown</span>
+                <span>{t('evidenceExplainer.breakdownTitle')}</span>
               </div>
               <p className="text-xs text-brand-slate">
-                Deconstructs the narrative into independent verifiable propositions:
+                {t('evidenceExplainer.breakdownDesc')}
               </p>
 
               <div className="space-y-2 text-xs">
@@ -93,10 +92,10 @@ export const EvidenceComparisonExplainer: React.FC = () => {
             <div className="lg:col-span-7 bg-white p-5.5 rounded-xl border border-brand-border shadow-2xs space-y-3.5">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-brand-green">
                 <FileCheck className="w-4 h-4 text-brand-green" />
-                <span>3. Authoritative Source Clause Mapping</span>
+                <span>{t('evidenceExplainer.crosscheckTitle')}</span>
               </div>
               <p className="text-xs text-brand-slate">
-                Matched against official government documentation (Ministry & PIB):
+                {t('evidenceExplainer.crosscheckDesc')}
               </p>
 
               <div className="space-y-2.5 text-xs">
@@ -104,7 +103,7 @@ export const EvidenceComparisonExplainer: React.FC = () => {
                   <div className="flex items-center justify-between text-[11px] font-semibold text-brand-navy mb-1">
                     <span>Ministry of Agriculture & Farmers Welfare · Operational Guidelines Clause 3.1</span>
                     <span className="font-mono text-[10px] bg-white text-brand-green font-bold px-1.5 py-0.5 rounded border border-brand-green-border">
-                      Official Source
+                      {t('sources.officialBadge')}
                     </span>
                   </div>
                   <p className="text-brand-slate italic text-[11px] leading-relaxed">
@@ -116,7 +115,7 @@ export const EvidenceComparisonExplainer: React.FC = () => {
                   <div className="flex items-center justify-between text-[11px] font-semibold text-rose-950 mb-1">
                     <span>Press Information Bureau (PIB Fact Check) · Clarification Circular</span>
                     <span className="font-mono text-[10px] bg-rose-100 text-rose-800 font-bold px-1.5 py-0.5 rounded">
-                      Official Clarification
+                      PIB
                     </span>
                   </div>
                   <p className="text-rose-900 italic text-[11px] leading-relaxed">
@@ -131,30 +130,30 @@ export const EvidenceComparisonExplainer: React.FC = () => {
           <div className="bg-white p-5.5 rounded-xl border border-brand-border shadow-2xs space-y-3.5">
             <div className="flex items-center justify-between pb-2 border-b border-brand-border">
               <span className="text-xs font-bold uppercase tracking-wider text-brand-slate">
-                4. Granular Synthesis & Explainable Outcome
+                4. {t('resultDetail.summaryTitle')}
               </span>
               <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded">
-                Eventual Verdict: CONTRADICTED
+                {t('resultDetail.auditedVerdict')}: {t('principlesData.vContradicted')}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
               <div className="p-3.5 bg-brand-bg-subtle rounded-lg border border-brand-border">
-                <div className="font-bold text-brand-navy mb-1">What is Accurate:</div>
+                <div className="font-bold text-brand-navy mb-1">{t('resultDetail.whatWeFound')}:</div>
                 <p className="text-brand-slate">
                   The PM-KISAN scheme is an active direct benefit transfer for eligible farmer families.
                 </p>
               </div>
 
               <div className="p-3.5 bg-brand-bg-subtle rounded-lg border border-brand-border">
-                <div className="font-bold text-brand-navy mb-1">What is Contradicted:</div>
+                <div className="font-bold text-brand-navy mb-1">{t('resultDetail.contradicted')}:</div>
                 <p className="text-brand-slate">
                   The installment remains ₹2,000 (annual ₹6,000). The claim of ₹4,000 is explicitly refuted.
                 </p>
               </div>
 
               <div className="p-3.5 bg-brand-bg-subtle rounded-lg border border-brand-border">
-                <div className="font-bold text-brand-navy mb-1">Auditable Evidence Reference:</div>
+                <div className="font-bold text-brand-navy mb-1">{t('resultDetail.evidenceTitle')}:</div>
                 <p className="text-brand-slate">
                   Official Gazette / PIB Clarification Ref No: PIB-DEL-2024-FACT-AGRI-09.
                 </p>

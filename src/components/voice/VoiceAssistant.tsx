@@ -243,7 +243,7 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
                 className="bg-white/10 hover:bg-white/15 text-white text-xs font-semibold py-1 px-2.5 rounded-lg border border-white/20 focus:outline-none focus:ring-1 focus:ring-emerald-400 cursor-pointer appearance-none pr-6"
-                aria-label="Select Voice Assistant Language"
+                aria-label={t('voiceExtra.selectLanguageAria')}
               >
                 {languages.map((l) => (
                   <option key={l.code} value={l.code} className="bg-[#0F1E36] text-white">
@@ -259,8 +259,8 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
               type="button"
               onClick={handleClearConversation}
               className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              title={t('voice.clearConversation')}
-              aria-label="Reset conversation"
+              title={t('voice.clearTranscript')}
+              aria-label={t('voiceExtra.resetConversation')}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -270,8 +270,8 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
               type="button"
               onClick={() => setIsMinimized((prev) => !prev)}
               className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors hidden sm:inline-flex"
-              title={isMinimized ? 'Expand' : 'Minimize'}
-              aria-label="Toggle minimize"
+              title={isMinimized ? t('common.openReport') : t('voiceExtra.toggleMinimize')}
+              aria-label={t('voiceExtra.toggleMinimize')}
             >
               {isMinimized ? <Maximize2 className="w-4 h-4" /> : <Minimize2 className="w-4 h-4" />}
             </button>
@@ -281,7 +281,7 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
               type="button"
               onClick={onClose}
               className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors"
-              aria-label="Close voice assistant"
+              aria-label={t('voiceExtra.closeAssistant')}
             >
               <X className="w-5 h-5" />
             </button>

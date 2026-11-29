@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
-import { FAQ_ITEMS } from '../../data/faqs';
+import { getLocalizedFaqs } from '../../data/faqs';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export const FaqSection: React.FC = () => {
-  const { t } = useLanguage();
-  const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
+  const { t, language } = useLanguage();
+  const faqItems = getLocalizedFaqs(t);
+  const [openFaqId, setOpenFaqId] = useState<string | null>(faqItems[0]?.id || null);
 
   const toggleFaq = (id: string) => {
     setOpenFaqId((prev) => (prev === id ? null : id));
@@ -14,7 +15,7 @@ export const FaqSection: React.FC = () => {
   return (
     <section
       id="faq"
-      aria-label="Frequently Asked Questions"
+      aria-label={t('faqSection.title')}
       className="py-16 md:py-24 bg-white border-b border-brand-border"
     >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -22,20 +23,19 @@ export const FaqSection: React.FC = () => {
         <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-blue bg-brand-softblue px-2.5 py-1 rounded-md border border-brand-softblue-border">
             <HelpCircle className="w-3.5 h-3.5 text-brand-blue" />
-            <span>{t('faqSection.badge') || 'Questions & Clarity'}</span>
+            <span>{t('faqSection.badge')}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-brand-navy tracking-tight">
-            {t('faqSection.title') || 'Frequently Asked Questions'}
+            {t('faqSection.title')}
           </h2>
           <p className="text-brand-slate text-sm sm:text-base leading-relaxed">
-            {t('faqSection.subtitle') ||
-              "Essential information regarding GovVerify AI's verification methodology, sovereign sources, and evidentiary boundaries."}
+            {t('faqSection.subtitle')}
           </p>
         </div>
 
         {/* FAQ Accordion List */}
         <div className="space-y-3">
-          {FAQ_ITEMS.map((item) => {
+          {faqItems.map((item) => {
             const isOpen = openFaqId === item.id;
             return (
               <div
@@ -79,8 +79,7 @@ export const FaqSection: React.FC = () => {
 
         {/* Evidence Quality Note */}
         <div className="mt-8 text-center text-xs text-brand-slate">
-          Conclusions depend on the availability and legal publication status of sovereign records.
-          Always consult official gazettes on{' '}
+          <span>{t('principles.standard')} </span>
           <a
             href="https://egazette.gov.in"
             target="_blank"
@@ -88,8 +87,7 @@ export const FaqSection: React.FC = () => {
             className="text-brand-blue font-semibold hover:underline"
           >
             egazette.gov.in
-          </a>{' '}
-          for formal statutory confirmation.
+          </a>
         </div>
       </div>
     </section>

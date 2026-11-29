@@ -153,7 +153,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
 
           <button
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t('common.close')}
             className="p-1.5 rounded-lg text-brand-slate hover:text-brand-navy hover:bg-slate-100 transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
@@ -238,7 +238,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
               <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950 space-y-1">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Verified Official Benefits</span>
+                  <span>{t('schemeDetail.benefitsTitle')}</span>
                 </div>
                 <p className="font-semibold text-xs sm:text-sm leading-relaxed">
                   {scheme.benefits}
@@ -350,7 +350,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand-blue hover:bg-brand-blue-hover text-white rounded-lg text-xs font-bold shadow-2xs transition-colors self-start sm:self-auto"
                 >
-                  <span>Open Government Portal</span>
+                  <span>{t('schemes.officialPortal')}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -365,18 +365,18 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-brand-blue">
                     <Sparkles className="w-4 h-4 text-amber-500" />
-                    <span>Phase 6: Multi-Step Personalized Assessment</span>
+                    <span>{t('eligibility.modalTitle')}</span>
                   </div>
                   <p className="text-xs text-brand-navy leading-relaxed font-medium">
-                    Evaluate all statutory criteria independently, check document readiness, and view alternate options.
+                    {t('eligibility.evaluationSummaryTitle')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsAssessmentOpen(true)}
-                  className="py-2 px-4 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors whitespace-nowrap flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+                  className="py-2 px-4 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors whitespace-nowrap flex items-center gap-1.5 shrink-0 self-start sm:self-auto cursor-pointer"
                 >
-                  <span>Launch 6-Step Engine</span>
+                  <span>{t('eligibility.evaluateButton')}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -384,10 +384,10 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs space-y-1">
                 <div className="font-bold flex items-center gap-1.5 text-amber-900">
                   <ShieldAlert className="w-3.5 h-3.5" />
-                  Statutory Verification Notice
+                  <span>{t('common.disclaimer')}</span>
                 </div>
                 <p className="text-[11px] leading-relaxed">
-                  GovVerify AI provides indicative preliminary matching based on published guidelines. We never guarantee enrollment or legal entitlement. Official verification rests exclusively with government revenue and nodal officers.
+                  {t('eligibility.disclaimer')}
                 </p>
               </div>
 
@@ -395,7 +395,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-bold text-brand-navy mb-1">
-                      Annual Family Income (Rs in Lakhs)
+                      {t('eligibility.incomeLabel')}
                     </label>
                     <input
                       type="number"
@@ -409,11 +409,11 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-bold text-brand-navy mb-1">
-                      State Domicile
+                      {t('eligibility.stateLabel')}
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. Maharashtra"
+                      placeholder={t('schemes.filters.maharashtra')}
                       value={domicileState}
                       onChange={(e) => setDomicileState(e.target.value)}
                       className="w-full px-3 py-2 text-xs rounded-lg border border-brand-border focus:border-brand-blue focus:outline-none"
@@ -423,7 +423,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-bold text-brand-navy mb-1">
-                    Landholding / Agricultural Status
+                    {t('eligibility.landholderLabel')}
                   </label>
                   <div className="flex items-center gap-4 text-xs">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
@@ -434,7 +434,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
                         onChange={() => setIsFarmer(true)}
                         className="text-brand-blue"
                       />
-                      <span>Yes, Own Land / Farmer</span>
+                      <span>{t('eligibility.conditionSatisfied')}</span>
                     </label>
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
@@ -444,7 +444,7 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
                         onChange={() => setIsFarmer(false)}
                         className="text-brand-blue"
                       />
-                      <span>No Landholding</span>
+                      <span>{t('eligibility.conditionNotSatisfied')}</span>
                     </label>
                   </div>
                 </div>
@@ -452,15 +452,15 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
                 <button
                   type="submit"
                   disabled={isEvaluating}
-                  className="w-full py-2 px-4 rounded-lg bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-2 px-4 rounded-lg bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {isEvaluating ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Checking Statutory Rules...</span>
+                      <span>{t('guidance.consultingNotice')}</span>
                     </>
                   ) : (
-                    <span>Evaluate Preliminary Criteria</span>
+                    <span>{t('eligibility.evaluateButton')}</span>
                   )}
                 </button>
               </form>
@@ -541,28 +541,28 @@ export const SchemeDetailModal: React.FC<SchemeDetailModalProps> = ({
           <button
             type="button"
             onClick={handleVerifySchemeClick}
-            className="px-4 py-2 rounded-xl bg-brand-softblue hover:bg-brand-softblue-border text-brand-blue font-bold text-xs transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-brand-softblue hover:bg-brand-softblue-border text-brand-blue font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4" />
-            <span>Verify Claim</span>
+            <span>{t('dashboard.verifyClaim')}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsAssistanceOpen(true)}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-2xs transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Compass className="w-4 h-4" />
-            <span>Application Assistance</span>
+            <span>{t('schemes.applicationAssistance')}</span>
           </button>
 
           <a
             href={scheme.officialUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
           >
-            <span>Official Portal</span>
+            <span>{t('schemes.officialPortal')}</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>

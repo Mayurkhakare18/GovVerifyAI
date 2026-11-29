@@ -7,6 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { ShieldCheck, LogIn, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from '../../contexts/RouterContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { AuthModal } from './AuthModal';
 
 interface ProtectedRouteProps {
@@ -16,6 +17,7 @@ interface ProtectedRouteProps {
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
   const { currentPath, setIntendedDestination, navigate } = useRouter();
+  const { t } = useLanguage();
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   useEffect(() => {
@@ -74,7 +76,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
               className="w-full py-2.5 px-4 bg-[#2457C5] hover:bg-[#1D46A6] active:bg-[#193B8C] text-white text-xs font-bold rounded-lg shadow-sm transition-colors flex items-center justify-center gap-2"
             >
               <LogIn className="w-4 h-4" />
-              <span>Sign In to Continue</span>
+              <span>{t('auth.submitSignIn')}</span>
             </button>
 
             <button
@@ -83,7 +85,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
               className="w-full sm:w-auto py-2.5 px-4 bg-white border border-[#E4E7EC] hover:bg-[#F2F4F7] text-[#344054] text-xs font-medium rounded-lg transition-colors flex items-center justify-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Public Portal</span>
+              <span>{t('nav.publicSite')}</span>
             </button>
           </div>
         </div>

@@ -11,7 +11,7 @@ export const HeroSection: React.FC<{ onGetStarted?: () => void }> = ({ onGetStar
   return (
     <section
       id="home"
-      aria-label="GovVerify AI Hero Section"
+      aria-label={t('nav.homeAria')}
       className="relative w-full min-h-[65vh] sm:min-h-[75vh] lg:min-h-[82vh] flex items-center overflow-hidden border-b border-brand-border bg-slate-900"
       style={{
         backgroundImage:

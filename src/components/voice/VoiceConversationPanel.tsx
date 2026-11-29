@@ -131,7 +131,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                   <div className="space-y-2 pt-1 w-full">
                     <div className="text-[11px] font-bold uppercase tracking-wider text-brand-slate flex items-center gap-1.5">
                       <Compass className="w-3.5 h-3.5 text-brand-blue" />
-                      <span>Sovereign Government Schemes</span>
+                      <span>{t('voiceExtra.sovereignSchemes')}</span>
                     </div>
 
                     <div className="space-y-2">
@@ -165,9 +165,9 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onSelectSchemeAction(scheme.id, 'eligibility')}
-                                className="px-3 py-1 rounded-lg bg-brand-blue hover:bg-brand-blue-hover text-white text-[11px] font-bold transition-colors flex items-center gap-1 shadow-2xs"
+                                className="px-3 py-1 rounded-lg bg-brand-blue hover:bg-brand-blue-hover text-white text-[11px] font-bold transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
                               >
-                                <span>Check Eligibility</span>
+                                <span>{t('schemes.checkEligibility')}</span>
                                 <ArrowRight className="w-3 h-3" />
                               </button>
                             )}
@@ -176,9 +176,9 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onSelectSchemeAction(scheme.id, 'roadmap')}
-                                className="px-3 py-1 rounded-lg bg-brand-softblue hover:bg-brand-softblue-border text-brand-blue text-[11px] font-semibold transition-colors"
+                                className="px-3 py-1 rounded-lg bg-brand-softblue hover:bg-brand-softblue-border text-brand-blue text-[11px] font-semibold transition-colors cursor-pointer"
                               >
-                                View Roadmap
+                                {t('guidance.tabRoadmap')}
                               </button>
                             )}
 
@@ -189,7 +189,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                                 rel="noopener noreferrer"
                                 className="text-[11px] text-brand-slate hover:text-brand-navy flex items-center gap-0.5 underline font-medium ml-auto"
                               >
-                                <span>Official Portal</span>
+                                <span>{t('voiceExtra.officialPortal')}</span>
                                 <ExternalLink className="w-3 h-3" />
                               </a>
                             )}
@@ -205,7 +205,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                   <div className="p-3.5 rounded-xl border border-brand-blue/30 bg-brand-softblue/30 space-y-2.5 w-full">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-brand-blue uppercase tracking-wide">
                       <HelpCircle className="w-3.5 h-3.5" />
-                      <span>Statutory Eligibility Question</span>
+                      <span>{t('voiceExtra.statutoryQuestion')}</span>
                     </div>
 
                     <p className="text-xs sm:text-sm font-semibold text-brand-navy">
@@ -213,7 +213,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                     </p>
 
                     <p className="text-[11px] text-brand-slate italic">
-                      Official Rationale: {payload.eligibilityStep.rationale}
+                      {payload.eligibilityStep.rationale}
                     </p>
 
                     {payload.eligibilityStep.options && onSelectOption && (
@@ -223,7 +223,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                             key={i}
                             type="button"
                             onClick={() => onSelectOption(opt)}
-                            className="px-3 py-1.5 rounded-lg bg-white hover:bg-brand-softblue text-brand-navy text-xs font-semibold border border-brand-border shadow-2xs transition-colors"
+                            className="px-3 py-1.5 rounded-lg bg-white hover:bg-brand-softblue text-brand-navy text-xs font-semibold border border-brand-border shadow-2xs transition-colors cursor-pointer"
                           >
                             {opt}
                           </button>
@@ -239,7 +239,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-extrabold uppercase tracking-wide text-brand-navy flex items-center gap-1.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                        <span>Assessment Complete</span>
+                        <span>{t('voiceExtra.assessmentComplete')}</span>
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-600 text-white">
                         {payload.eligibilityStep.finalAssessment.overallStatus}
@@ -258,7 +258,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase tracking-wider text-brand-navy flex items-center gap-1.5">
                         <ShieldCheck className="w-4 h-4 text-brand-blue" />
-                        <span>Sovereign Claim Audit</span>
+                        <span>{t('voiceExtra.sovereignAudit')}</span>
                       </span>
 
                       <span
@@ -287,7 +287,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                   <div className="p-2.5 rounded-lg border border-brand-border/60 bg-brand-bg-subtle/50 text-[11px] text-brand-slate space-y-1 w-full">
                     <div className="font-bold text-brand-navy flex items-center gap-1 text-[10px] uppercase tracking-wider">
                       <Shield className="w-3 h-3 text-brand-blue" />
-                      <span>Verified Sovereign Sources:</span>
+                      <span>{t('voiceExtra.verifiedSources')}</span>
                     </div>
                     {citations.map((c: any, i: number) => (
                       <div key={i} className="flex items-center gap-1.5 truncate">
@@ -343,10 +343,10 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
           <button
             type="button"
             onClick={onClearConversation}
-            className="text-[11px] font-semibold text-brand-slate hover:text-brand-navy transition-colors flex items-center gap-1"
+            className="text-[11px] font-semibold text-brand-slate hover:text-brand-navy transition-colors flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
-            <span>Reset Assistant</span>
+            <span>{t('voiceExtra.resetAssistant')}</span>
           </button>
         </div>
       )}

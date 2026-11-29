@@ -42,3 +42,40 @@ export const VERDICT_DEFINITIONS: VerdictDefinition[] = [
       'An unconfirmed rumor regarding an unannounced future budget policy for which no government document exists yet.',
   },
 ];
+
+export function getLocalizedVerdicts(t: (key: string) => string): VerdictDefinition[] {
+  return [
+    {
+      verdict: 'SUPPORTED',
+      label: t('principlesData.vSupported'),
+      badgeColor: 'text-emerald-800 bg-emerald-50 border-emerald-200',
+      borderColor: 'border-emerald-500',
+      description: t('principlesData.vSupportedDesc'),
+      exampleScenario: t('principlesData.vSupportedEx'),
+    },
+    {
+      verdict: 'PARTIALLY_SUPPORTED',
+      label: t('principlesData.vPartially'),
+      badgeColor: 'text-amber-800 bg-amber-50 border-amber-200',
+      borderColor: 'border-amber-500',
+      description: t('principlesData.vPartiallyDesc'),
+      exampleScenario: t('principlesData.vPartiallyEx'),
+    },
+    {
+      verdict: 'CONTRADICTED',
+      label: t('principlesData.vContradicted'),
+      badgeColor: 'text-rose-800 bg-rose-50 border-rose-200',
+      borderColor: 'border-rose-500',
+      description: t('principlesData.vContradictedDesc'),
+      exampleScenario: t('principlesData.vContradictedEx'),
+    },
+    {
+      verdict: 'INSUFFICIENT_EVIDENCE',
+      label: t('principlesData.vInsufficient'),
+      badgeColor: 'text-slate-800 bg-slate-100 border-slate-300',
+      borderColor: 'border-slate-400',
+      description: t('principlesData.vInsufficientDesc'),
+      exampleScenario: t('principlesData.vInsufficientEx'),
+    },
+  ];
+}

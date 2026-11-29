@@ -30,6 +30,7 @@ import { APP_CONFIG } from '../../config';
 import { documentApi } from '../../services/api/documents';
 import { DocumentExtractionApiResponse, CandidateExtractedClaim } from '../../services/api/types';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface DocumentUploadReviewProps {
   onConfirmClaim: (claimText: string, documentId: string, guestToken?: string) => Promise<void>;
@@ -45,6 +46,7 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
   className = '',
 }) => {
   const { token } = useAuth();
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Ingestion States
@@ -282,14 +284,14 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
         >
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
           <div className="flex-1">
-            <span className="font-bold">Extraction Notice: </span>
+            <span className="font-bold">{t('common.extractionNotice')} </span>
             <span>{fileError}</span>
           </div>
           <button
             type="button"
             onClick={() => setFileError(null)}
             className="text-rose-500 hover:text-rose-700"
-            aria-label="Dismiss error"
+            aria-label={t('common.dismissError')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -312,7 +314,7 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
                 fileInputRef.current?.click();
               }
             }}
-            aria-label="Upload Screenshot, Image or PDF Document"
+            aria-label={t('common.uploadDocAria')}
             className={`border-2 border-dashed rounded-2xl p-6 sm:p-8 text-center transition-all cursor-pointer ${
               isDragging
                 ? 'border-brand-blue bg-brand-softblue/60 scale-[1.01]'
@@ -350,7 +352,7 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
                     className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1 rounded-lg border border-rose-200 transition-colors"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Change File</span>
+                    <span>{t('common.changeFile')}</span>
                   </button>
                 </div>
               </div>
@@ -364,11 +366,11 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
                 </div>
                 <p className="text-xs text-brand-slate max-w-md mx-auto leading-relaxed">
                   Upload official notices, viral gazette screenshots, or circulars in{' '}
-                  <strong className="text-brand-navy">PNG, JPG, WebP, or PDF</strong> format (max{' '}
+                  <strong className="text-brand-navy">{t('common.fileTypesAllowed')}</strong> format (max{' '}
                   {APP_CONFIG.limits.maxFileSizeDisplay}).
                 </p>
                 <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-blue bg-white px-2.5 py-1 rounded-full border border-brand-softblue-border shadow-2xs">
-                  <span>PDF (up to 5 pages) · Images (PNG, JPG, WebP)</span>
+                  <span>{t('common.fileTypesDetailed')}</span>
                 </div>
               </div>
             )}
@@ -378,7 +380,7 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
           <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E1E7EF] space-y-1.5 text-xs text-[#526176]">
             <div className="font-bold text-brand-navy flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-brand-blue" />
-              <span>In-Memory Privacy Shield</span>
+              <span>{t('common.privacyShield')}</span>
             </div>
             <p className="text-[11px] leading-relaxed">
               Your document is processed strictly in temporary server memory and discarded
@@ -407,7 +409,7 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Extract Factual Claims</span>
+                  <span>{t('common.extractClaims')}</span>
                 </>
               )}
             </button>
@@ -451,7 +453,7 @@ export const DocumentUploadReview: React.FC<DocumentUploadReviewProps> = ({
                 onClick={handleDeleteDocument}
                 disabled={isDeleting}
                 className="px-3 py-1.5 text-xs font-semibold text-rose-700 hover:text-rose-800 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg transition-colors flex items-center gap-1.5 shadow-2xs disabled:opacity-50"
-                title="Permanently remove uploaded document and extracted text from server"
+                title={t('common.removeDocServerAria')}
               >
                 {isDeleting ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

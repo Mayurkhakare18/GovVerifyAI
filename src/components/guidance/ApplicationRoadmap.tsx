@@ -46,12 +46,12 @@ export const ApplicationRoadmap: React.FC<ApplicationRoadmapProps> = ({
               {roadmap.isApplicationPortalVerified ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  {t('guidance.verifiedPortal') || 'Verified Portal'}
+                  {t('guidance.verifiedPortal')}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-800">
                   <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                  {t('guidance.unverifiedPortal') || 'Portal Unconfirmed'}
+                  {t('guidance.unverifiedPortal')}
                 </span>
               )}
             </div>
@@ -67,7 +67,7 @@ export const ApplicationRoadmap: React.FC<ApplicationRoadmapProps> = ({
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm hover:shadow transition-all group"
               >
-                <span>{t('guidance.openOfficialPortal') || 'Open Official Portal'}</span>
+                <span>{t('guidance.openOfficialPortal')}</span>
                 <ExternalLink className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
               </a>
             )}
@@ -78,7 +78,7 @@ export const ApplicationRoadmap: React.FC<ApplicationRoadmapProps> = ({
                 className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-semibold rounded-xl shadow-sm transition-all cursor-pointer"
               >
                 <FileText className="w-4 h-4 text-indigo-600" />
-                <span>{t('guidance.prepareDocuments') || 'Prepare Documents'}</span>
+                <span>{t('guidance.prepareDocuments')}</span>
               </button>
             )}
           </div>

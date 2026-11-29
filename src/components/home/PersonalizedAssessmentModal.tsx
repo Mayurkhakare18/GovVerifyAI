@@ -230,8 +230,8 @@ export const PersonalizedAssessmentModal: React.FC<PersonalizedAssessmentModalPr
 
           <button
             onClick={onClose}
-            aria-label="Close modal"
-            className="p-1.5 rounded-lg text-brand-slate hover:text-brand-navy hover:bg-slate-100 transition-colors shrink-0"
+            aria-label={t('common.close')}
+            className="p-1.5 rounded-lg text-brand-slate hover:text-brand-navy hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -312,15 +312,15 @@ export const PersonalizedAssessmentModal: React.FC<PersonalizedAssessmentModalPr
               <div className="p-4 rounded-xl bg-sky-50 border border-sky-200 text-sky-950 space-y-2">
                 <div className="flex items-center gap-2 text-sky-900 font-bold text-xs sm:text-sm">
                   <ShieldCheck className="w-5 h-5 text-brand-blue shrink-0" />
-                  <span>Strict Privacy & Zero Sensitive Identifier Collection Policy</span>
+                  <span>{t('eligibility.privacyNoticeTitle')}</span>
                 </div>
                 <p className="text-xs text-sky-900/90 leading-relaxed">
-                  GovVerify AI operates strictly as an informational citizen utility. To protect your identity and security:
+                  {t('eligibility.privacyNoticeBody')}
                 </p>
                 <ul className="text-xs text-sky-900 space-y-1 pl-4 list-disc font-medium">
-                  <li><strong>Never submit Aadhaar numbers, PAN numbers, or bank account numbers.</strong></li>
-                  <li><strong>Never provide passwords, OTPs, or biometric credentials.</strong></li>
-                  <li>Assessment answers are evaluated in-memory and are never stored or sold.</li>
+                  <li><strong>{t('eligibility.noAadhaarGuarantee')}</strong></li>
+                  <li><strong>{t('assistant.piiWarningCreds')}</strong></li>
+                  <li>{t('guidance.docPrivacyNotice')}</li>
                 </ul>
               </div>
 
@@ -328,9 +328,9 @@ export const PersonalizedAssessmentModal: React.FC<PersonalizedAssessmentModalPr
                 <button
                   type="button"
                   onClick={() => setCurrentStep(2)}
-                  className="py-2.5 px-5 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors flex items-center gap-2"
+                  className="py-2.5 px-5 rounded-xl bg-brand-blue hover:bg-brand-blue-hover text-white font-bold text-xs shadow-2xs transition-colors flex items-center gap-2 cursor-pointer"
                 >
-                  <span>Continue to Questionnaire</span>
+                  <span>{t('common.continue')}</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>

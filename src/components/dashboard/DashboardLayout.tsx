@@ -122,12 +122,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               </Link>
               <div className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EAF1FF] border border-[#D1E9FF] text-[#2457C5] text-[11px] font-bold">
                 <Shield className="w-3 h-3 text-[#2457C5]" />
-                <span>Sovereign Fact Verification</span>
+                <span>{t('common.sovereignFactVerification')}</span>
               </div>
             </div>
 
             {/* Middle: Horizontal Nav Links (Desktop) */}
-            <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="Main Navigation">
+            <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label={t('nav.mainNavAria')}>
               {navigationItems.map((item) => {
                 const active = isRouteActive(item.path);
                 const Icon = item.icon;
@@ -156,7 +156,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 onClick={() => setVoiceAssistantOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-xs transition-all active:scale-95"
                 title={t('voice.title')}
-                aria-label="Open Multilingual Voice Assistant"
+                aria-label={t('voice.openAssistant')}
               >
                 <Mic className="w-3.5 h-3.5 text-white animate-pulse" />
                 <span className="hidden sm:inline">{t('voice.title')}</span>
@@ -168,7 +168,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                   type="button"
                   onClick={() => setLangDropdownOpen(!langDropdownOpen)}
                   aria-expanded={langDropdownOpen}
-                  aria-label="Select language"
+                  aria-label={t('nav.selectLanguage')}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#344054] hover:text-[#182230] hover:bg-[#F2F4F7] border border-[#E4E7EC] rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-[#2457C5]"
                 >
                   <Globe className="w-3.5 h-3.5 text-[#667085]" />
@@ -206,9 +206,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               <Link
                 href="/"
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#475467] hover:text-[#182230] hover:bg-[#F2F4F7] border border-[#E4E7EC] transition-colors"
-                title="View public informational website"
+                title={t('nav.publicSite')}
               >
-                <span>{t('dashboard.publicSite') || 'Public Site'}</span>
+                <span>{t('dashboard.publicSite')}</span>
                 <ExternalLink className="w-3.5 h-3.5 text-[#667085]" />
               </Link>
 
@@ -228,7 +228,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                     <span className="text-xs font-bold text-[#182230] max-w-[120px] truncate">
                       {displayName}
                     </span>
-                    <span className="text-[10px] text-[#667085] mt-0.5">Account</span>
+                    <span className="text-[10px] text-[#667085] mt-0.5">{t('nav.account')}</span>
                   </div>
                   <ChevronDown className="w-4 h-4 text-[#667085] hidden lg:block" />
                 </button>
@@ -238,7 +238,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                   <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-lg border border-[#E4E7EC] py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
                     <div className="px-4 py-3 border-b border-[#F2F4F7]">
                       <p className="text-xs font-bold text-[#182230] truncate">{displayName}</p>
-                      <p className="text-[11px] text-[#667085] truncate mt-0.5">{user?.email || 'Authenticated Citizen'}</p>
+                      <p className="text-[11px] text-[#667085] truncate mt-0.5">{user?.email || t('nav.authenticatedCitizen')}</p>
                     </div>
 
                     <div className="py-1">
@@ -247,21 +247,21 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] hover:text-[#182230]"
                       >
                         <User className="w-4 h-4 text-[#667085]" />
-                        <span>Profile & Preferences</span>
+                        <span>{t('nav.profileAndPreferences')}</span>
                       </Link>
                       <Link
                         href="/app/verify"
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] hover:text-[#182230]"
                       >
                         <ShieldCheck className="w-4 h-4 text-[#667085]" />
-                        <span>Verify a New Claim</span>
+                        <span>{t('nav.verifyNewClaim')}</span>
                       </Link>
                       <Link
                         href="/app/history"
                         className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#344054] hover:bg-[#F2F4F7] hover:text-[#182230]"
                       >
                         <History className="w-4 h-4 text-[#667085]" />
-                        <span>Saved Verifications</span>
+                        <span>{t('nav.savedVerifications')}</span>
                       </Link>
                     </div>
 
@@ -272,7 +272,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                         className="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#B42318] hover:bg-[#FEF3F2] text-left transition-colors"
                       >
                         <LogOut className="w-4 h-4 text-[#B42318]" />
-                        <span>Sign Out</span>
+                        <span>{t('nav.signOut')}</span>
                       </button>
                     </div>
                   </div>
@@ -351,7 +351,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-[#475467] hover:text-[#182230] hover:bg-[#F2F4F7]"
               >
                 <ExternalLink className="w-4 h-4 text-[#667085]" />
-                <span>Public Marketing Site</span>
+                <span>{t('nav.publicSite')}</span>
               </Link>
               <button
                 type="button"
@@ -359,7 +359,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-[#B42318] hover:bg-[#FEF3F2] text-left transition-colors"
               >
                 <LogOut className="w-4 h-4 text-[#B42318]" />
-                <span>Sign Out</span>
+                <span>{t('nav.signOut')}</span>
               </button>
             </div>
           </div>
@@ -377,17 +377,17 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           <div className="flex items-center gap-2">
             <span className="font-bold text-[#182230]">GovVerify AI</span>
             <span>—</span>
-            <span>Sovereign Government Verification & Fact Analysis</span>
+            <span>{t('common.sovereignFactVerification')}</span>
           </div>
           <div className="flex items-center gap-4">
             <span>Powered by Tavily & Google Gemini</span>
             <span>•</span>
             <Link href="/" className="hover:text-[#2457C5] transition-colors">
-              Landing Page
+              {t('nav.home')}
             </Link>
             <span>•</span>
             <Link href="/app/profile" className="hover:text-[#2457C5] transition-colors">
-              Citizen Settings
+              {t('nav.profile')}
             </Link>
           </div>
         </div>
@@ -398,7 +398,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           type="button"
           onClick={() => setVoiceAssistantOpen(true)}
           className="group flex items-center gap-2.5 px-4 py-3 bg-[#0F1E36] hover:bg-[#162D50] text-white rounded-full shadow-xl hover:shadow-2xl border border-slate-700/60 transition-all duration-200 transform hover:scale-105 active:scale-95 focus:outline-none focus:ring-4 focus:ring-emerald-400/30 cursor-pointer"
-          aria-label="Open Multilingual Voice Citizen Assistant"
+          aria-label={t('voice.openAssistant')}
         >
           <div className="relative flex items-center justify-center">
             <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-[#0F1E36] shadow-sm">

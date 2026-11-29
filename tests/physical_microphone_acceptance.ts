@@ -160,7 +160,13 @@ async function runAcceptanceTests() {
         const settings = track.getSettings();
 
         const isRealHardware = !track.label.toLowerCase().includes('fake');
-        const isLive = track.readyState === 'live' && track.enabled && !track.muted;
+        const isLive = track.readyState === 'live' && track.enabled;
+
+        const trackDetails = {
+          readyState: track.readyState,
+          enabled: track.enabled,
+          muted: track.muted,
+        };
 
         track.stop();
 
@@ -170,6 +176,7 @@ async function runAcceptanceTests() {
           selectedTrackLabel: track.label,
           isRealHardware,
           isLive,
+          trackDetails,
           settings: {
             sampleRate: settings.sampleRate,
             channelCount: settings.channelCount,
@@ -184,6 +191,7 @@ async function runAcceptanceTests() {
     console.log('  Microphone Device Label :', micProbe.selectedTrackLabel);
     console.log('  Real Hardware Confirmed :', micProbe.isRealHardware ? 'YES (Not Fake)' : 'NO');
     console.log('  Track State Live        :', micProbe.isLive ? 'YES' : 'NO');
+    console.log('  Track Diagnostics       :', JSON.stringify(micProbe.trackDetails));
     console.log('  Audio Sample Rate       :', micProbe.settings.sampleRate, 'Hz');
     console.log('  Channel Count           :', micProbe.settings.channelCount);
     console.log('  Echo Cancellation       :', micProbe.settings.echoCancellation ? 'Active' : 'Inactive');

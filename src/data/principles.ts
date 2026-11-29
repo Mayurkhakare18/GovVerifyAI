@@ -50,3 +50,43 @@ export const VERIFICATION_PRINCIPLES: VerificationPrinciple[] = [
     iconName: 'ShieldAlert',
   },
 ];
+
+export function getLocalizedPrinciples(t: (key: string) => string): VerificationPrinciple[] {
+  return [
+    {
+      id: 'authoritative-sources',
+      title: t('principles.p1Title'),
+      description: t('principles.p1Desc'),
+      impact: t('principles.p1Desc'),
+      iconName: 'Building2',
+    },
+    {
+      id: 'evidence-vs-relevance',
+      title: t('principles.p2Title'),
+      description: t('principles.p2Desc'),
+      impact: t('principles.p2Desc'),
+      iconName: 'FileCheck',
+    },
+    {
+      id: 'source-citations',
+      title: t('principles.p3Title'),
+      description: t('principles.p3Desc'),
+      impact: t('principles.p3Desc'),
+      iconName: 'BookmarkCheck',
+    },
+    {
+      id: 'granular-breakdown',
+      title: t('principles.p4Title'),
+      description: t('principles.p4Desc'),
+      impact: t('principles.p4Desc'),
+      iconName: 'SplitSquareVertical',
+    },
+    {
+      id: 'insufficient-evidence-honesty',
+      title: t('principles.p5Title'),
+      description: t('principles.p5Desc'),
+      impact: t('principles.p5Desc'),
+      iconName: 'AlertCircle',
+    },
+  ];
+}

@@ -42,3 +42,44 @@ export const EXAMPLE_CLAIMS: ExampleClaim[] = [
     iconName: 'HeartPulse',
   },
 ];
+
+export function getLocalizedExampleClaims(t: (key: string) => string): ExampleClaim[] {
+  return [
+    {
+      id: 'pm-kisan-amount',
+      category: t('exampleClaimsData.ex1Category'),
+      title: t('exampleClaimsData.ex1Title'),
+      claimText: t('exampleClaimsData.ex1Claim'),
+      targetMinistry: t('exampleClaimsData.ex1Ministry'),
+      whyPeopleAsk: t('exampleClaimsData.ex1Why'),
+      iconName: 'Coins',
+    },
+    {
+      id: 'nmmss-scholarship',
+      category: t('exampleClaimsData.ex2Category'),
+      title: t('exampleClaimsData.ex2Title'),
+      claimText: t('exampleClaimsData.ex2Claim'),
+      targetMinistry: t('exampleClaimsData.ex2Ministry'),
+      whyPeopleAsk: t('exampleClaimsData.ex2Why'),
+      iconName: 'GraduationCap',
+    },
+    {
+      id: 'pmay-g-housing',
+      category: t('exampleClaimsData.ex3Category'),
+      title: t('exampleClaimsData.ex3Title'),
+      claimText: t('exampleClaimsData.ex3Claim'),
+      targetMinistry: t('exampleClaimsData.ex3Ministry'),
+      whyPeopleAsk: t('exampleClaimsData.ex3Why'),
+      iconName: 'Home',
+    },
+    {
+      id: 'ayushman-bharat-senior',
+      category: t('exampleClaimsData.ex4Category'),
+      title: t('exampleClaimsData.ex4Title'),
+      claimText: t('exampleClaimsData.ex4Claim'),
+      targetMinistry: t('exampleClaimsData.ex4Ministry'),
+      whyPeopleAsk: t('exampleClaimsData.ex4Why'),
+      iconName: 'HeartPulse',
+    },
+  ];
+}

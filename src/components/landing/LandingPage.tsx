@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, ArrowRight, Sparkles, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { useRouter, Link } from '../../contexts/RouterContext';
 import { Navbar } from '../layout/Navbar';
 import { HeroSection } from '../home/HeroSection';
@@ -48,21 +49,25 @@ const SectionPlaceholder = ({
 }: {
   id?: string;
   minHeight?: string;
-}) => (
-  <section
-    id={id}
-    className={`w-full ${minHeight} bg-white flex items-center justify-center`}
-    aria-busy="true"
-  >
-    <div className="flex items-center gap-2 text-xs text-brand-slate font-medium">
-      <div className="w-4 h-4 rounded-full border-2 border-brand-blue border-t-transparent animate-spin" />
-      <span>Loading sovereign verification details...</span>
-    </div>
-  </section>
-);
+}) => {
+  const { t } = useLanguage();
+  return (
+    <section
+      id={id}
+      className={`w-full ${minHeight} bg-white flex items-center justify-center`}
+      aria-busy="true"
+    >
+      <div className="flex items-center gap-2 text-xs text-brand-slate font-medium">
+        <div className="w-4 h-4 rounded-full border-2 border-brand-blue border-t-transparent animate-spin" />
+        <span>{t('landing.loadingDetails')}</span>
+      </div>
+    </section>
+  );
+};
 
 export const LandingPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
+  const { t } = useLanguage();
   const { navigate } = useRouter();
   const [selectedExampleClaim, setSelectedExampleClaim] = useState<string>('');
   const [authModalOpen, setAuthModalOpen] = useState<boolean>(false);
@@ -124,26 +129,26 @@ export const LandingPage: React.FC = () => {
             <div className="text-center mb-8">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-white border border-brand-softblue-border text-[11px] font-bold tracking-wider text-brand-blue uppercase shadow-2xs mb-2.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-brand-blue" aria-hidden="true" />
-                <span>Illustrative Verification Console</span>
+                <span>{t('landing.illustrativeConsole')}</span>
               </div>
               <h2 className="text-2xl sm:text-3xl font-black text-brand-navy tracking-tight">
-                Test a Claim or Official Document
+                {t('landing.testClaimTitle')}
               </h2>
               <p className="mt-2 text-sm sm:text-base text-brand-slate max-w-xl mx-auto">
-                Submit an illustrative statement or notification to preview how claims are audited against sovereign gazettes and official ministry portals.
+                {t('landing.testClaimSubtitle')}
               </p>
 
               {/* Dedicated Workspace Promotion Banner */}
               <div className="mt-4 p-3 bg-blue-50/80 border border-blue-200/80 rounded-xl inline-flex flex-col sm:flex-row items-center gap-2.5 text-xs text-blue-900 shadow-2xs">
                 <span className="flex items-center gap-1.5 font-medium">
                   <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span>Looking for persistent history, source directories, and personal records?</span>
+                  <span>{t('landing.lookingForHistory')}</span>
                 </span>
                 <Link
                   href={isAuthenticated ? '/app' : '/app/verify'}
                   className="font-bold text-blue-700 hover:text-blue-900 underline flex items-center gap-1"
                 >
-                  <span>{isAuthenticated ? 'Open Authenticated Dashboard' : 'Sign in to Enter Dashboard'}</span>
+                  <span>{isAuthenticated ? t('landing.openDashboard') : t('landing.signInDashboard')}</span>
                   <ArrowRight className="w-3 h-3" />
                 </Link>
               </div>

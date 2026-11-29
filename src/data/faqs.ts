@@ -44,3 +44,44 @@ export const FAQ_ITEMS: FaqItem[] = [
       'No verification system can provide an absolute guarantee of real-world administrative eligibility. Verification results reflect the state of available official evidence at the time of retrieval. Final administrative decisions, beneficiary enrollments, and legal disbursements rest exclusively with the respective sovereign ministries and state departments. Citizens are always directed to verify personal matters with official .gov.in portals.',
   },
 ];
+
+export function getLocalizedFaqs(t: (key: string) => string): FaqItem[] {
+  return [
+    {
+      id: 'faq-what-is',
+      category: 'general',
+      question: t('faqItems.q1'),
+      answer: t('faqItems.a1'),
+    },
+    {
+      id: 'faq-how-it-works',
+      category: 'general',
+      question: t('faqItems.q2'),
+      answer: t('faqItems.a2'),
+    },
+    {
+      id: 'faq-sources',
+      category: 'sources',
+      question: t('faqItems.q3'),
+      answer: t('faqItems.a3'),
+    },
+    {
+      id: 'faq-document-upload',
+      category: 'technical',
+      question: t('faqItems.q4'),
+      answer: t('faqItems.a4'),
+    },
+    {
+      id: 'faq-insufficient-evidence',
+      category: 'general',
+      question: t('faqItems.q5'),
+      answer: t('faqItems.a5'),
+    },
+    {
+      id: 'faq-guarantee',
+      category: 'general',
+      question: t('faqItems.q6'),
+      answer: t('faqItems.a6'),
+    },
+  ];
+}

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useLanguage } from '../../contexts/LanguageContext';
 import {
   FileText,
   Search,
@@ -33,6 +34,7 @@ interface StageData {
 }
 
 export const HowItWorks: React.FC = () => {
+  const { t } = useLanguage();
   const [activeStage, setActiveStage] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [cycleProgress, setCycleProgress] = useState<number>(0);
@@ -46,82 +48,78 @@ export const HowItWorks: React.FC = () => {
     {
       id: 0,
       number: '01',
-      title: 'Enter a Claim',
-      shortLabel: 'Ingest & Parse',
-      description:
-        'Submit a public claim, paste a circulating WhatsApp/social message, or upload an official circular PDF for analysis.',
-      subtext: 'Sanitizes inputs, extracts core assertions, and formats structured query parameters.',
+      title: t('howItWorksPipeline.stage1Title'),
+      shortLabel: t('howItWorksPipeline.stage1Short'),
+      description: t('howItWorksPipeline.stage1Desc'),
+      subtext: t('howItWorksPipeline.stage1Sub'),
       icon: FileText,
-      tag: 'Input Ingestion',
+      tag: t('howItWorksPipeline.stage1Tag'),
     },
     {
       id: 1,
       number: '02',
-      title: 'Find Authoritative Sources',
-      shortLabel: 'Source Retrieval',
-      description:
-        'The retrieval engine queries sovereign repositories: Gazette of India, PIB releases, and .gov.in ministry portals.',
-      subtext: 'Strictly excludes unverified blogs, promotional websites, and speculative social media threads.',
+      title: t('howItWorksPipeline.stage2Title'),
+      shortLabel: t('howItWorksPipeline.stage2Short'),
+      description: t('howItWorksPipeline.stage2Desc'),
+      subtext: t('howItWorksPipeline.stage2Sub'),
       icon: Search,
-      tag: 'Sovereign Repositories',
+      tag: t('howItWorksPipeline.stage2Tag'),
     },
     {
       id: 2,
       number: '03',
-      title: 'Compare the Evidence',
-      shortLabel: 'Evidence Cross-Check',
-      description:
-        'The system deconstructs the claim into atomic assertions and cross-checks each directly against retrieved official clauses.',
-      subtext: 'Distinguishes genuine evidentiary support, numeric discrepancies, and fraudulent links.',
+      title: t('howItWorksPipeline.stage3Title'),
+      shortLabel: t('howItWorksPipeline.stage3Short'),
+      description: t('howItWorksPipeline.stage3Desc'),
+      subtext: t('howItWorksPipeline.stage3Sub'),
       icon: Scale,
-      tag: 'Clause Decomposition',
+      tag: t('howItWorksPipeline.stage3Tag'),
     },
     {
       id: 3,
       number: '04',
-      title: 'Review the Verdict',
-      shortLabel: 'Auditable Report',
-      description:
-        'Receive an explainable outcome (Supported, Partially Supported, Contradicted, or Insufficient Evidence) with citations.',
-      subtext: 'Includes circular reference numbers, publication dates, and sovereign gazette URLs.',
+      title: t('howItWorksPipeline.stage4Title'),
+      shortLabel: t('howItWorksPipeline.stage4Short'),
+      description: t('howItWorksPipeline.stage4Desc'),
+      subtext: t('howItWorksPipeline.stage4Sub'),
       icon: CheckCircle2,
-      tag: 'Transparent Verdict',
+      tag: t('howItWorksPipeline.stage4Tag'),
     },
   ];
 
   // Demo verdicts for Stage 4 demonstration
   const verdictOptions = [
     {
-      label: 'CONTRADICTED',
-      sublabel: 'Notice contains fabricated subsidy figures',
+      label: t('howItWorksPipeline.verdictContradicted'),
+      sublabel: t('howItWorksPipeline.verdictContradictedSub'),
       color: 'bg-rose-50 text-rose-700 border-rose-200',
       badgeColor: 'bg-rose-600 text-white',
       icon: X,
       source: 'Gazette DL-E-08032024-21943 (Clause 4.2)',
     },
     {
-      label: 'SUPPORTED',
-      sublabel: 'Fully matches official Ministry notification',
+      label: t('howItWorksPipeline.verdictSupported'),
+      sublabel: t('howItWorksPipeline.verdictSupportedSub'),
       color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       badgeColor: 'bg-emerald-600 text-white',
       icon: Check,
       source: 'PIB Press Release Delhi ID: 2018821',
     },
     {
-      label: 'PARTIALLY SUPPORTED',
-      sublabel: 'Scheme exists, but dates or amounts differ',
+      label: t('howItWorksPipeline.verdictPartially'),
+      sublabel: t('howItWorksPipeline.verdictPartiallySub'),
       color: 'bg-amber-50 text-amber-700 border-amber-200',
       badgeColor: 'bg-amber-600 text-white',
       icon: Info,
       source: 'MoHUA Circular No. 19/2024-AMRUT',
     },
     {
-      label: 'INSUFFICIENT EVIDENCE',
-      sublabel: 'No sovereign record found; verification pending',
-      color: 'bg-slate-100 text-slate-700 border-slate-200',
+      label: t('howItWorksPipeline.verdictInsufficient'),
+      sublabel: t('howItWorksPipeline.verdictInsufficientSub'),
+      color: 'bg-slate-50 text-slate-700 border-slate-200',
       badgeColor: 'bg-slate-600 text-white',
-      icon: Search,
-      source: 'Pending Sovereign Archive Indexing',
+      icon: HelpCircle,
+      source: 'Central Circular Search (No Match)',
     },
   ];
 
@@ -165,7 +163,7 @@ export const HowItWorks: React.FC = () => {
   return (
     <section
       id="how-it-works"
-      aria-label="How GovVerify AI Works: Verification Pipeline"
+      aria-label={t('howItWorksPipeline.pipelineTitle')}
       className="py-16 md:py-24 bg-white border-b border-brand-border relative overflow-hidden"
     >
       {/* Decorative background grid pattern for technical credibility */}
@@ -179,15 +177,15 @@ export const HowItWorks: React.FC = () => {
         <div className="text-center max-w-3xl mx-auto mb-10 space-y-3">
           <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-brand-blue bg-brand-softblue px-3 py-1.5 rounded-md border border-brand-softblue-border shadow-2xs">
             <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse" aria-hidden="true" />
-            <span>Continuous Verification Pipeline</span>
+            <span>{t('howItWorksPipeline.pipelineBadge')}</span>
           </div>
 
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-brand-navy tracking-tight">
-            How GovVerify AI Evaluates Information
+            {t('howItWorksPipeline.pipelineTitle')}
           </h2>
 
           <p className="text-brand-slate text-sm sm:text-base leading-relaxed">
-            An auditable, four-stage analytical pipeline that ingests public claims, queries sovereign digital gazettes, decomposes assertions against official clauses, and generates evidence-backed outcomes.
+            {t('howItWorksPipeline.pipelineDesc')}
           </p>
         </div>
 
@@ -203,12 +201,12 @@ export const HowItWorks: React.FC = () => {
               {isPlaying ? (
                 <>
                   <Pause className="w-3.5 h-3.5 text-brand-blue fill-brand-blue" aria-hidden="true" />
-                  <span>Pause Flow</span>
+                  <span>{t('howItWorksPipeline.pauseFlow')}</span>
                 </>
               ) : (
                 <>
                   <Play className="w-3.5 h-3.5 text-brand-green fill-brand-green" aria-hidden="true" />
-                  <span>Resume Flow</span>
+                  <span>{t('howItWorksPipeline.resumeFlow')}</span>
                 </>
               )}
             </button>
@@ -217,19 +215,19 @@ export const HowItWorks: React.FC = () => {
               type="button"
               onClick={handleReset}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-50 text-brand-slate text-xs font-medium rounded-lg border border-brand-border shadow-2xs transition-all"
-              title="Reset to Stage 01"
-              aria-label="Reset to Stage 01"
+              title={t('howItWorksPipeline.resetTitle')}
+              aria-label={t('howItWorksPipeline.resetTitle')}
             >
               <RotateCcw className="w-3.5 h-3.5 text-brand-slate-light" aria-hidden="true" />
-              <span className="hidden sm:inline">Reset</span>
+              <span className="hidden sm:inline">{t('howItWorksPipeline.resetFlow')}</span>
             </button>
 
             <div className="h-4 w-px bg-brand-border mx-1" aria-hidden="true" />
 
             <div className="flex items-center gap-1 text-[11px] font-medium text-brand-slate">
-              <span className="text-brand-slate-light">Live Status:</span>
+              <span className="text-brand-slate-light">{t('howItWorksPipeline.liveStatus')}</span>
               <span className="font-semibold text-brand-blue">
-                Stage {stages[activeStage].number} ({stages[activeStage].shortLabel})
+                {t('howItWorksPipeline.stagePrefix')} {stages[activeStage].number} ({stages[activeStage].shortLabel})
               </span>
             </div>
           </div>
@@ -485,7 +483,7 @@ export const HowItWorks: React.FC = () => {
                           <div className="flex items-center justify-between text-[10px] font-semibold text-brand-slate-light">
                             <span className="flex items-center gap-1">
                               <FileText className="w-3 h-3 text-brand-blue" />
-                              Incoming Claim Payload
+                              {t('howItWorksPipeline.incomingPayload')}
                             </span>
                             <span className="text-brand-blue font-mono">#CLM-8092</span>
                           </div>
@@ -494,10 +492,10 @@ export const HowItWorks: React.FC = () => {
                           </div>
                           <div className="flex items-center gap-1.5 text-[10px] text-brand-slate-light">
                             <span className="px-1.5 py-0.5 bg-blue-50 text-brand-blue rounded border border-blue-100 font-semibold">
-                              Context: Subsidies
+                              {t('howItWorksPipeline.contextSubsidies')}
                             </span>
                             <span className="px-1.5 py-0.5 bg-slate-100 text-brand-slate rounded border border-slate-200">
-                              Format: Text / PDF
+                              {t('howItWorksPipeline.formatTextPdf')}
                             </span>
                           </div>
                         </div>
@@ -512,9 +510,9 @@ export const HowItWorks: React.FC = () => {
                           <div className="text-[10px] font-semibold text-brand-slate-light flex items-center justify-between">
                             <span className="flex items-center gap-1">
                               <Database className="w-3 h-3 text-brand-blue" />
-                              Sovereign Registries
+                              {t('howItWorksPipeline.sovereignRegistries')}
                             </span>
-                            <span className="text-emerald-700 font-mono text-[9px] font-bold">● 3 Queried</span>
+                            <span className="text-emerald-700 font-mono text-[9px] font-bold">● {t('howItWorksPipeline.queriedCount')}</span>
                           </div>
                           <div className="space-y-1">
                             <div className="flex items-center justify-between p-1 bg-white rounded border border-brand-border text-[10px]">
@@ -539,14 +537,14 @@ export const HowItWorks: React.FC = () => {
                           <div className="text-[10px] font-semibold text-brand-slate-light flex items-center justify-between">
                             <span className="flex items-center gap-1">
                               <Scale className="w-3 h-3 text-brand-blue" />
-                              Assertion vs Clause
+                              {t('howItWorksPipeline.assertionVsClause')}
                             </span>
-                            <span className="text-brand-blue font-mono text-[9px]">3 Clauses</span>
+                            <span className="text-brand-blue font-mono text-[9px]">{t('howItWorksPipeline.clausesCount')}</span>
                           </div>
                           <div className="space-y-1 text-[10px]">
                             <div className="p-1 bg-white rounded border border-rose-200 bg-rose-50/40 flex items-center justify-between">
-                              <span className="truncate text-rose-950 font-medium">90% Subsidy Claim</span>
-                              <span className="text-[9px] font-bold text-rose-700 bg-rose-100 px-1 rounded shrink-0">Contradicted</span>
+                              <span className="truncate text-rose-950 font-medium">{t('howItWorksPipeline.subsidyClaim')}</span>
+                              <span className="text-[9px] font-bold text-rose-700 bg-rose-100 px-1 rounded shrink-0">{t('howItWorksPipeline.contradictedBadge')}</span>
                             </div>
                             <div className="p-1 bg-white rounded border border-rose-200 bg-rose-50/40 flex items-center justify-between">
                               <span className="truncate text-rose-950 font-medium">WhatsApp Link</span>
@@ -956,7 +954,7 @@ export const HowItWorks: React.FC = () => {
               href="#principles"
               className="text-xs font-bold text-brand-blue hover:text-brand-blue-hover flex items-center gap-1 group whitespace-nowrap"
             >
-              <span>Verification Principles</span>
+              <span>{t('principles.title')}</span>
               <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </a>
           </div>

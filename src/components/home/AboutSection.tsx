@@ -8,7 +8,7 @@ export const AboutSection: React.FC = () => {
   return (
     <section
       id="about"
-      aria-label="About GovVerify AI"
+      aria-label={t('nav.about')}
       className="py-16 md:py-24 bg-brand-bg-subtle border-b border-brand-border"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -78,21 +78,20 @@ export const AboutSection: React.FC = () => {
               <div className="flex items-center gap-2.5 pb-3 border-b border-brand-border">
                 <AlertOctagon className="w-5 h-5 text-amber-600 shrink-0" />
                 <h3 className="text-base font-bold text-brand-navy">
-                  Institutional Independence Disclaimer
+                  {t('footer.disclaimer')}
                 </h3>
               </div>
 
               <p className="text-xs sm:text-sm text-brand-slate leading-relaxed">
-                GovVerify AI is an independent civic technology system developed for public interest
-                demonstration and information literacy.
+                {t('footer.mission')}
               </p>
 
               <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-xl text-xs text-amber-950 space-y-2">
-                <div className="font-bold">Important Notice to Users:</div>
+                <div className="font-bold">{t('common.disclaimer')}:</div>
                 <ul className="list-disc list-inside space-y-1 text-amber-900">
-                  <li>GovVerify AI does NOT represent the Government of India or any State Administration.</li>
-                  <li>The platform does NOT issue legal decisions, eligibility certifications, or judicial verdicts.</li>
-                  <li>Official benefits must be confirmed directly through sovereign portals (.gov.in or .nic.in).</li>
+                  <li>{t('footer.sovereignNotice')}</li>
+                  <li>{t('guidance.statutoryDisclaimer')}</li>
+                  <li>{t('actionGuidance.officialPortalNotice')}</li>
                 </ul>
               </div>
 

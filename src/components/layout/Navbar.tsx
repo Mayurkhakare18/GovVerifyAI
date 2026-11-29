@@ -51,13 +51,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
               href="#home"
               onClick={(e) => handleNavClick(e, 'home')}
               className="flex items-center group focus-visible:outline-brand-blue rounded-lg py-1"
-              aria-label="GovVerify AI Home"
+              aria-label={t('nav.homeAria')}
             >
               <BrandLogo size={38} showText={true} showTagline={true} />
             </a>
 
             {/* Center: Primary Navigation Links */}
-            <nav className="hidden lg:flex items-center space-x-7" aria-label="Main Navigation">
+            <nav className="hidden lg:flex items-center space-x-7" aria-label={t('nav.mainNavAria')}>
               <a
                 href="#home"
                 onClick={(e) => handleNavClick(e, 'home')}
@@ -110,7 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
                 onClick={() => setVoiceAssistantOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-xs transition-all active:scale-95 cursor-pointer"
                 title={t('voice.title')}
-                aria-label="Open Multilingual Voice Assistant"
+                aria-label={t('voice.openAssistant')}
               >
                 <Mic className="w-3.5 h-3.5 text-white animate-pulse" />
                 <span>{t('voice.title')}</span>
@@ -122,7 +122,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
                   type="button"
                   onClick={() => setLangDropdownOpen(!langDropdownOpen)}
                   aria-expanded={langDropdownOpen}
-                  aria-label="Select interface language"
+                  aria-label={t('nav.selectLanguage')}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-brand-navy hover:text-brand-blue bg-brand-bg-subtle hover:bg-brand-softblue border border-brand-border rounded-lg transition-colors focus-visible:outline-brand-blue"
                 >
                   <Globe className="w-3.5 h-3.5 text-brand-slate" aria-hidden="true" />
@@ -171,7 +171,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
                     type="button"
                     onClick={() => openAuthNotice('profile')}
                     className="flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-brand-navy bg-brand-softblue hover:bg-blue-100 border border-brand-softblue-border rounded-lg transition-colors focus-visible:outline-brand-blue shadow-2xs"
-                    aria-label="View citizen account and profile"
+                    aria-label={t('nav.viewAccount')}
                   >
                     <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
                     <span className="max-w-[110px] truncate">
@@ -228,42 +228,42 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
                 onClick={(e) => handleNavClick(e, 'home')}
                 className="px-3 py-2 text-sm font-bold text-brand-navy hover:bg-brand-softblue rounded-lg"
               >
-                Home
+                {t('nav.home')}
               </a>
               <a
                 href="#how-it-works"
                 onClick={(e) => handleNavClick(e, 'how-it-works')}
                 className="px-3 py-2 text-sm font-bold text-brand-navy hover:bg-brand-softblue rounded-lg"
               >
-                How It Works
+                {t('nav.howItWorks')}
               </a>
               <a
                 href="#schemes"
                 onClick={(e) => handleNavClick(e, 'schemes')}
                 className="px-3 py-2 text-sm font-bold text-brand-navy hover:bg-brand-softblue rounded-lg"
               >
-                Schemes
+                {t('nav.schemes')}
               </a>
               <a
                 href="#features"
                 onClick={(e) => handleNavClick(e, 'features')}
                 className="px-3 py-2 text-sm font-bold text-brand-navy hover:bg-brand-softblue rounded-lg"
               >
-                Features
+                {t('nav.features')}
               </a>
               <a
                 href="#resources"
                 onClick={(e) => handleNavClick(e, 'resources')}
                 className="px-3 py-2 text-sm font-bold text-brand-navy hover:bg-brand-softblue rounded-lg"
               >
-                Resources
+                {t('nav.resources')}
               </a>
               <a
                 href="#about"
                 onClick={(e) => handleNavClick(e, 'about')}
                 className="px-3 py-2 text-sm font-bold text-brand-navy hover:bg-brand-softblue rounded-lg"
               >
-                About
+                {t('nav.about')}
               </a>
             </nav>
 
@@ -274,7 +274,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
                   {t('nav.selectLanguage')}:
                 </span>
                 <select
-                  aria-label="Mobile interface language"
+                  aria-label={t('nav.selectLanguage')}
                   value={language}
                   onChange={(e) => setLanguage(e.target.value as any)}
                   className="text-xs font-bold text-brand-navy bg-white border border-brand-border rounded px-2 py-1"

@@ -238,7 +238,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close authentication modal"
+            aria-label={t('auth.closeModalAria')}
             className="p-1 rounded-lg text-brand-slate hover:text-brand-navy hover:bg-slate-100 transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -309,14 +309,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
               {isEmailUnconfirmed && (
                 <div className="mt-1 pt-2 border-t border-rose-200/60 flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-rose-600 font-medium">Need a new verification link?</span>
+                  <span className="text-[11px] text-rose-600 font-medium">{t('auth.needNewLink')}</span>
                   <button
                     type="button"
                     onClick={handleResendConfirmation}
                     disabled={isSubmitting}
                     className="px-2.5 py-1 text-[11px] font-bold bg-brand-blue hover:bg-brand-blue-hover text-white rounded-md shadow-xs transition-colors disabled:opacity-50"
                   >
-                    Resend Email
+                    {t('auth.resendConfirmation')}
                   </button>
                 </div>
               )}
@@ -343,7 +343,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="email"
                   required
-                  placeholder="name@example.com"
+                  placeholder={t('auth.emailPlaceholder')}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue"
@@ -406,7 +406,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <User className="w-4 h-4 text-brand-slate absolute left-3 top-3" />
                 <input
                   type="text"
-                  placeholder="e.g. Ramesh Kumar"
+                  placeholder={t('auth.namePlaceholder')}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 text-xs border border-brand-border rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue"

@@ -48,6 +48,7 @@ import type {
 } from '../../server/services/actionGuidance';
 import { fetchJsonOrThrow } from '../../utils/safeFetch';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { ApplicationAssistanceModal } from '../guidance/ApplicationAssistanceModal';
 
 interface ActionGuidanceSectionProps {
@@ -148,6 +149,11 @@ export const ActionGuidanceSection: React.FC<ActionGuidanceSectionProps> = ({
 
   // Safe context resolution with graceful test fallback
   let authContext: any = null;
+  let langContext: any = null;
+  try {
+    langContext = useLanguage();
+  } catch {}
+  const t = langContext?.t || ((k: string, p?: any) => k);
   try {
     authContext = useAuth();
   } catch {
@@ -304,7 +310,7 @@ export const ActionGuidanceSection: React.FC<ActionGuidanceSectionProps> = ({
             className="px-3.5 py-1.5 bg-[#2457C5] hover:bg-[#1D46A6] text-white text-xs font-bold rounded-xl shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Retry Loading</span>
+            <span>{t('actionGuidanceData.retryLoading')}</span>
           </button>
         </div>
         <p className="text-xs text-[#526176] leading-relaxed">
@@ -372,28 +378,28 @@ export const ActionGuidanceSection: React.FC<ActionGuidanceSectionProps> = ({
                 {(roadmap?.isDynamicallyDiscovered || detectedScheme?.isDynamicallyDiscovered) && (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#027A48] text-white flex items-center gap-1">
                     <Sparkles className="w-3 h-3" />
-                    <span>Dynamically Discovered Scheme</span>
+                    <span>{t('actionGuidanceData.dynamicallyDiscovered')}</span>
                   </span>
                 )}
                 {isContradicted ? (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#D92D20] text-white flex items-center gap-1">
                     <ShieldAlert className="w-3 h-3" />
-                    <span>Refuted Statement Notice</span>
+                    <span>{t('actionGuidanceData.refutedNotice')}</span>
                   </span>
                 ) : isPartiallySupported ? (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#B54708] text-white flex items-center gap-1">
                     <AlertTriangle className="w-3 h-3" />
-                    <span>Conditional Prerequisites Apply</span>
+                    <span>{t('actionGuidanceData.conditionalNotice')}</span>
                   </span>
                 ) : isInsufficient ? (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#026AA2] text-white flex items-center gap-1">
                     <Info className="w-3 h-3" />
-                    <span>Unverified Claim Advisory</span>
+                    <span>{t('actionGuidanceData.unverifiedNotice')}</span>
                   </span>
                 ) : (
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#027A48] text-white flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
-                    <span>Verified Government Scheme</span>
+                    <span>{t('actionGuidanceData.verifiedNotice')}</span>
                   </span>
                 )}
                 <span className="text-xs font-semibold text-[#526176]">
@@ -532,7 +538,7 @@ export const ActionGuidanceSection: React.FC<ActionGuidanceSectionProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2457C5] hover:bg-[#1E48A6] text-white text-xs font-bold rounded-xl shadow-xs transition-colors self-start sm:self-auto shrink-0"
               >
                 <Compass className="w-4 h-4" />
-                <span>Smart Application Assistant</span>
+                <span>{t('actionGuidanceData.smartAssistant')}</span>
               </button>
             </div>
           </div>

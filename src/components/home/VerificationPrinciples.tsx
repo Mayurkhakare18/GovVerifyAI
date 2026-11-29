@@ -10,52 +10,50 @@ import {
   HelpCircle,
   XCircle,
   ChevronRight,
-  Shield,
 } from 'lucide-react';
-import { VERIFICATION_PRINCIPLES } from '../../data/principles';
-import { VERDICT_DEFINITIONS } from '../../data/verdicts';
+import { getLocalizedPrinciples } from '../../data/principles';
+import { getLocalizedVerdicts } from '../../data/verdicts';
 import { VerificationVerdict } from '../../types';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export const VerificationPrinciples: React.FC = () => {
+  const { t } = useLanguage();
   const [selectedVerdict, setSelectedVerdict] = useState<VerificationVerdict>('SUPPORTED');
 
   const principlesList = [
     {
-      title: 'Prefer Authoritative Sources',
-      description:
-        'Verification is anchored exclusively in primary sovereign records: The Gazette of India (egazette.gov.in), ministry notifications (.gov.in / .nic.in), statutory guidelines, and official Press Information Bureau (PIB) releases — never third-party blogs or social media commentary.',
-      benefit: 'Ensures factual claims are evaluated against sovereign, legally enacted public records.',
+      title: t('principles.p1Title'),
+      description: t('principles.p1Desc'),
+      benefit: t('principles.p1Desc'),
       icon: Building2,
     },
     {
-      title: 'Separate Relevance from Evidentiary Support',
-      description:
-        'A government document mentioning a welfare scheme does not automatically prove a viral claim true. The system rigorously distinguishes topical relevance from actual evidentiary confirmation of specific numbers or dates.',
-      benefit: 'Prevents misleading "partially related" citations from generating false credibility.',
+      title: t('principles.p2Title'),
+      description: t('principles.p2Desc'),
+      benefit: t('principles.p2Desc'),
       icon: FileCheck,
     },
     {
-      title: 'Explain Contradictory & Supporting Evidence',
-      description:
-        'Viral messages often wrap genuine program names around false numbers. The platform clarifies exactly which clauses are supported and precisely which figures or dates are contradicted by official records.',
-      benefit: 'Eliminates citizen confusion when a claim contains a grain of truth wrapped in error.',
+      title: t('principles.p3Title'),
+      description: t('principles.p3Desc'),
+      benefit: t('principles.p3Desc'),
       icon: SplitSquareVertical,
     },
     {
-      title: 'Show Source References When Available',
-      description:
-        'Every verification result will be accompanied by the exact official URL, circular reference number, notification date, and paragraph or clause where the fact is established, enabling independent citizen audits.',
-      benefit: 'Empowers citizens, journalists, and researchers to audit primary documents directly.',
+      title: t('principles.p4Title'),
+      description: t('principles.p4Desc'),
+      benefit: t('principles.p4Desc'),
       icon: BookmarkCheck,
     },
     {
-      title: 'State Clearly When Evidence Is Insufficient',
-      description:
-        'If official records have not addressed an unverified rumor or if sovereign gazettes do not corroborate a leak, the platform returns an explicit INSUFFICIENT_EVIDENCE finding rather than guessing or hallucinating.',
-      benefit: 'Upholds absolute epistemic honesty and prevents synthetic misdirection.',
+      title: t('principles.p5Title'),
+      description: t('principles.p5Desc'),
+      benefit: t('principles.p5Desc'),
       icon: AlertCircle,
     },
   ];
+
+  const verdicts = getLocalizedVerdicts(t);
 
   const getVerdictIcon = (verdict: VerificationVerdict) => {
     switch (verdict) {
@@ -71,12 +69,12 @@ export const VerificationPrinciples: React.FC = () => {
   };
 
   const currentVerdictDef =
-    VERDICT_DEFINITIONS.find((v) => v.verdict === selectedVerdict) || VERDICT_DEFINITIONS[0];
+    verdicts.find((v) => v.verdict === selectedVerdict) || verdicts[0];
 
   return (
     <section
       id="principles"
-      aria-label="Core Verification Principles"
+      aria-label={t('principles.title')}
       className="py-16 md:py-24 bg-white border-b border-brand-border"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -84,15 +82,13 @@ export const VerificationPrinciples: React.FC = () => {
         <div className="max-w-3xl mb-14 space-y-3">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-green bg-brand-green-light px-2.5 py-1 rounded-md border border-brand-green-border">
             <ShieldCheck className="w-3.5 h-3.5 text-brand-green" />
-            <span>Civic Integrity & Responsibility</span>
+            <span>{t('principles.badge')}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-brand-navy tracking-tight">
-            Verification Principles
+            {t('principles.title')}
           </h2>
           <p className="text-brand-slate text-sm sm:text-base leading-relaxed">
-            Every verification procedure in GovVerify AI is governed by strict civic integrity protocols
-            to guarantee accountability, eliminate hallucination, and empower citizens with primary
-            government records.
+            {t('principles.subtitle')}
           </p>
         </div>
 
@@ -125,7 +121,7 @@ export const VerificationPrinciples: React.FC = () => {
                 </div>
 
                 <div className="pt-4 mt-4 border-t border-brand-border text-xs font-medium text-brand-navy">
-                  <span className="text-brand-green font-bold">Standard: </span>
+                  <span className="text-brand-green font-bold">{t('principlesData.standard')} </span>
                   {principle.benefit}
                 </div>
               </div>
@@ -137,25 +133,25 @@ export const VerificationPrinciples: React.FC = () => {
         <div className="bg-brand-bg-subtle rounded-2xl border border-brand-border p-6 sm:p-8">
           <div className="max-w-2xl mb-6 space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-brand-blue">
-              Taxonomy of Outcomes
+              {t('principlesData.verdictsTitle')}
             </span>
             <h3 className="text-xl sm:text-2xl font-extrabold text-brand-navy">
-              The Four Eventual Verdicts
+              {t('principlesData.verdictsTitle')}
             </h3>
             <p className="text-xs sm:text-sm text-brand-slate">
-              GovVerify AI uses a calibrated 4-state verdict framework to prevent misleading binary labels.
+              {t('principlesData.verdictsSubtitle')}
             </p>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Verdict Tabs on Left */}
             <div className="lg:col-span-5 space-y-2">
-              {VERDICT_DEFINITIONS.map((v) => (
+              {verdicts.map((v) => (
                 <button
                   key={v.verdict}
                   type="button"
                   onClick={() => setSelectedVerdict(v.verdict)}
-                  className={`w-full text-left p-4 rounded-xl border transition-all flex items-center justify-between ${
+                  className={`w-full text-left p-4 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
                     selectedVerdict === v.verdict
                       ? 'bg-white border-brand-blue shadow-xs'
                       : 'bg-white/60 hover:bg-white border-brand-border text-brand-navy'
@@ -197,7 +193,7 @@ export const VerificationPrinciples: React.FC = () => {
 
               <div>
                 <div className="text-xs font-bold text-brand-slate uppercase tracking-wider mb-1">
-                  Definition & Evidentiary Standard
+                  {t('principlesData.standard')}
                 </div>
                 <p className="text-sm text-brand-slate leading-relaxed">
                   {currentVerdictDef.description}
@@ -205,15 +201,14 @@ export const VerificationPrinciples: React.FC = () => {
               </div>
 
               <div className="p-3.5 bg-brand-bg-subtle rounded-lg border border-brand-border text-xs space-y-1">
-                <div className="font-bold text-brand-navy">Typical Real-World Scenario:</div>
+                <div className="font-bold text-brand-navy">{t('principlesData.typicalScenario')}</div>
                 <div className="text-brand-slate italic">
                   "{currentVerdictDef.exampleScenario}"
                 </div>
               </div>
 
               <div className="text-[11px] text-brand-slate-light pt-2 border-t border-brand-border">
-                Note: In Phase 1, verdicts are not simulated for user queries. This taxonomy will be
-                populated once the Gemini API and Tavily source retrieval engine are activated in Phase 2.
+                {t('actionGuidance.officialPortalNotice')}
               </div>
             </div>
           </div>

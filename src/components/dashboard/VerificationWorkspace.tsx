@@ -59,12 +59,12 @@ export const VerificationWorkspace: React.FC = () => {
   const { t } = useLanguage();
 
   const categoryOptions = [
-    { key: 'All Categories', label: t('workspace.categories.all') || 'All Categories' },
-    { key: 'Government Scheme & Subsidy', label: t('workspace.categories.scheme') || 'Government Scheme & Subsidy' },
-    { key: 'Public Announcement & Circular', label: t('workspace.categories.announcement') || 'Public Announcement & Circular' },
-    { key: 'Eligibility & Direct Benefit', label: t('workspace.categories.eligibility') || 'Eligibility & Direct Benefit' },
-    { key: 'Policy, Gazette & Regulation', label: t('workspace.categories.policy') || 'Policy, Gazette & Regulation' },
-    { key: 'Other Citizen Inquiry', label: t('workspace.categories.other') || 'Other Citizen Inquiry' },
+    { key: 'All Categories', label: t('workspace.categories.all') },
+    { key: 'Government Scheme & Subsidy', label: t('workspace.categories.scheme') },
+    { key: 'Public Announcement & Circular', label: t('workspace.categories.announcement') },
+    { key: 'Eligibility & Direct Benefit', label: t('workspace.categories.eligibility') },
+    { key: 'Policy, Gazette & Regulation', label: t('workspace.categories.policy') },
+    { key: 'Other Citizen Inquiry', label: t('workspace.categories.other') },
   ];
 
   // Mode Switcher State: 'text' vs 'document'
@@ -481,12 +481,12 @@ export const VerificationWorkspace: React.FC = () => {
             <div className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <label htmlFor="claim-input" className="text-sm font-bold text-[#172B4D] flex items-center gap-2">
-                  <span>{t('workspace.inputLabel') || 'What would you like to verify?'}</span>
+                  <span>{t('workspace.inputLabel')}</span>
                 </label>
 
                 {/* Optional Category Selector */}
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-[#526176]">{t('workspace.categoryLabel') || 'Category:'}</span>
+                  <span className="text-xs text-[#526176]">{t('workspace.categoryLabel')}</span>
                   <select
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(e.target.value)}
@@ -513,11 +513,11 @@ export const VerificationWorkspace: React.FC = () => {
                     if (validationError) setValidationError(null);
                   }}
                   disabled={isProcessing}
-                  placeholder={t('workspace.intakePlaceholder') || "Paste a viral message, enter a news headline, or ask about government eligibility rules..."}
+                  placeholder={t('workspace.intakePlaceholder')}
                   className="w-full p-4 text-sm text-[#172B4D] bg-[#F5F7FA] border border-[#E1E7EF] rounded-xl placeholder-[#98A2B3] focus:outline-none focus:ring-2 focus:ring-[#2457C5] focus:bg-white transition-all disabled:opacity-60 resize-y"
                 />
                 <div className="flex items-center justify-between mt-1 text-[11px] text-[#526176]">
-                  <span>{t('workspace.charCountHint') || 'Be as specific as possible regarding scheme names or dates.'}</span>
+                  <span>{t('workspace.charCountHint')}</span>
                   <span className={claimText.length > 2500 ? 'text-[#B42318] font-bold' : ''}>
                     {claimText.length} / 2,500
                   </span>
@@ -537,7 +537,7 @@ export const VerificationWorkspace: React.FC = () => {
             <div className="flex items-center gap-2 p-3 rounded-xl bg-[#F5F7FA] border border-[#E1E7EF] text-xs text-[#526176]">
               <Info className="w-4 h-4 text-[#2457C5] shrink-0" />
               <span>
-                <strong>Privacy:</strong> {t('workspace.privacyNotice') || 'Please avoid submitting Aadhaar numbers, passwords, bank account numbers, or personal identifying data.'}
+                <strong>Privacy:</strong> {t('workspace.privacyNotice')}
               </span>
             </div>
 
@@ -549,7 +549,7 @@ export const VerificationWorkspace: React.FC = () => {
                 disabled={isProcessing || !claimText}
                 className="px-4 py-2.5 text-xs font-semibold text-[#526176] hover:text-[#172B4D] hover:bg-[#F0F4F9] rounded-xl transition-colors disabled:opacity-40"
               >
-                {t('workspace.clearButton') || 'Clear Text'}
+                {t('workspace.clearButton')}
               </button>
 
               <button
@@ -560,12 +560,12 @@ export const VerificationWorkspace: React.FC = () => {
                 {isProcessing ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin text-white" />
-                    <span>{t('workspace.verifying') || 'Checking Sovereign Records...'}</span>
+                    <span>{t('workspace.verifying')}</span>
                   </>
                 ) : (
                   <>
                     <ShieldCheck className="w-4 h-4 text-white" />
-                    <span>{t('workspace.verifyWithGovVerify') || 'Verify with GovVerify AI'}</span>
+                    <span>{t('workspace.verifyWithGovVerify')}</span>
                     <ArrowRight className="w-4 h-4 text-white/80" />
                   </>
                 )}
@@ -576,7 +576,7 @@ export const VerificationWorkspace: React.FC = () => {
           {/* Helpful Examples Section */}
           <div className="pt-4 border-t border-[#E1E7EF] space-y-2.5">
             <span className="text-xs font-bold text-[#526176] uppercase tracking-wider block">
-              {t('workspace.examplesLabel') || 'Common Inquiries to Try:'}
+              {t('workspace.examplesLabel')}
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {EXAMPLE_SUGGESTIONS.map((ex, idx) => (
@@ -626,7 +626,7 @@ export const VerificationWorkspace: React.FC = () => {
               <Loader2 className="w-5 h-5 animate-spin" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#172B4D]">{t('workspace.verifyingWithEvidence') || 'Verifying Claim with Sovereign Evidence'}</h3>
+              <h3 className="text-sm font-bold text-[#172B4D]">{t('workspace.verifyingWithEvidence')}</h3>
               <p className="text-xs text-[#526176]">{stepMessage}</p>
             </div>
           </div>
@@ -634,10 +634,10 @@ export const VerificationWorkspace: React.FC = () => {
           {/* 4 Citizen Steps */}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2">
             {[
-              { step: 1, title: t('workspace.step1Title') || 'Reviewing your claim', desc: t('workspace.step1Desc') || 'Analyzing statement facts' },
-              { step: 2, title: t('workspace.step2Title') || 'Looking for reliable sources', desc: t('workspace.step2Desc') || 'Searching .gov.in & PIB' },
-              { step: 3, title: t('workspace.step3Title') || 'Comparing the available evidence', desc: t('workspace.step3Desc') || 'Checking retrieved records' },
-              { step: 4, title: t('workspace.step4Title') || 'Preparing your result', desc: t('workspace.step4Desc') || 'Synthesizing plain guidance' },
+              { step: 1, title: t('workspace.step1Title'), desc: t('workspace.step1Desc') },
+              { step: 2, title: t('workspace.step2Title'), desc: t('workspace.step2Desc') },
+              { step: 3, title: t('workspace.step3Title'), desc: t('workspace.step3Desc') },
+              { step: 4, title: t('workspace.step4Title'), desc: t('workspace.step4Desc') },
             ].map((st) => {
               const isPast = currentStep > st.step;
               const isCurrent = currentStep === st.step;

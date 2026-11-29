@@ -9,13 +9,14 @@ import {
   ArrowRight,
   Info,
 } from 'lucide-react';
-import { SCHEME_CATEGORIES } from '../../data/categories';
+import { getLocalizedCategories } from '../../data/categories';
 import { SchemeCategory } from '../../types';
 import { StatusModal } from '../common/StatusModal';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export const CategoryExplorer: React.FC = () => {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
+  const categories = getLocalizedCategories(t);
   const [activeCategoryModal, setActiveCategoryModal] = useState<SchemeCategory | null>(null);
 
   const getCategoryIcon = (iconName: string) => {
@@ -41,27 +42,26 @@ export const CategoryExplorer: React.FC = () => {
     <>
       <section
         id="schemes"
-        aria-label="Explore by Category"
+        aria-label={t('categoryExplorer.title')}
         className="py-16 md:py-24 bg-brand-bg-subtle border-b border-brand-border"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
           <div className="max-w-3xl mb-14 space-y-3">
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-blue bg-brand-softblue px-2.5 py-1 rounded-md border border-brand-softblue-border">
-              <span>{t('categoryExplorer.badge') || 'Information Domains'}</span>
+              <span>{t('categoryExplorer.badge')}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-brand-navy tracking-tight">
-              {t('categoryExplorer.title') || 'Explore by Category'}
+              {t('categoryExplorer.title')}
             </h2>
             <p className="text-brand-slate text-sm sm:text-base leading-relaxed">
-              {t('categoryExplorer.subtitle') ||
-                'Explore major categories of citizen communications. Each domain maps directly to sovereign central and state government repositories for authoritative verification.'}
+              {t('categoryExplorer.subtitle')}
             </p>
           </div>
 
           {/* 6 Category Cards Responsive Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {SCHEME_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <div
                 key={cat.id}
                 className="bg-white rounded-2xl border border-brand-border p-6.5 flex flex-col justify-between hover:border-brand-blue hover:shadow-md transition-all duration-200"
@@ -83,7 +83,7 @@ export const CategoryExplorer: React.FC = () => {
                   {/* Common Schemes */}
                   <div className="pt-2 border-t border-brand-border">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-brand-slate-light block mb-1.5">
-                      Key Programs Covered:
+                      {t('schemes.popularLabel')}
                     </span>
                     <div className="flex flex-wrap gap-1.5 text-xs">
                       {cat.commonExamples.map((ex, i) => (
@@ -100,7 +100,7 @@ export const CategoryExplorer: React.FC = () => {
                   {/* Primary Sources */}
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-brand-slate-light block mb-1">
-                      Authoritative Repositories:
+                      {t('guidance.verifiedSourcesTitle')}
                     </span>
                     <div className="text-xs text-brand-slate font-mono space-y-0.5">
                       {cat.primarySources.map((src, i) => (
@@ -117,9 +117,9 @@ export const CategoryExplorer: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveCategoryModal(cat)}
-                    className="w-full inline-flex items-center justify-between text-xs font-bold text-brand-blue hover:text-brand-blue-hover p-2 rounded-lg hover:bg-brand-softblue transition-colors focus-visible:outline-brand-blue"
+                    className="w-full inline-flex items-center justify-between text-xs font-bold text-brand-blue hover:text-brand-blue-hover p-2 rounded-lg hover:bg-brand-softblue transition-colors focus-visible:outline-brand-blue cursor-pointer"
                   >
-                    <span>View Category Scope</span>
+                    <span>{t('categoriesData.viewScope')}</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
@@ -135,8 +135,8 @@ export const CategoryExplorer: React.FC = () => {
           isOpen={activeCategoryModal !== null}
           onClose={() => setActiveCategoryModal(null)}
           title={activeCategoryModal.name}
-          badgeText="Domain Architecture"
-          primaryActionLabel="Understood"
+          badgeText={t('common.disclaimer')}
+          primaryActionLabel={t('common.close')}
         >
           <div className="space-y-4">
             <p className="text-brand-slate text-sm leading-relaxed">
@@ -146,18 +146,16 @@ export const CategoryExplorer: React.FC = () => {
             <div className="p-3.5 bg-brand-softblue border border-brand-softblue-border rounded-xl text-xs space-y-1.5 text-brand-navy">
               <div className="font-bold text-brand-blue flex items-center gap-1.5">
                 <Info className="w-3.5 h-3.5 text-brand-blue" />
-                Category Directory Status (Phase 1):
+                <span>{t('schemes.sovereignRepositories')}</span>
               </div>
               <p className="text-brand-slate leading-relaxed">
-                Live filtering and dedicated directory indices are planned for{' '}
-                <strong className="text-brand-navy">Phase 2</strong>. In accordance with platform integrity
-                principles, we do not present fabricated mock search results.
+                {t('actionGuidance.officialPortalNotice')}
               </p>
             </div>
 
             <div className="space-y-2">
               <span className="text-xs font-bold text-brand-navy uppercase tracking-wider block">
-                Primary Government Repositories for this Domain:
+                {t('guidance.verifiedSourcesTitle')}
               </span>
               <ul className="text-xs font-mono text-brand-slate space-y-1 bg-brand-bg-subtle p-3 rounded-xl border border-brand-border">
                 {activeCategoryModal.primarySources.map((source, i) => (
@@ -171,7 +169,7 @@ export const CategoryExplorer: React.FC = () => {
 
             <div className="space-y-1">
               <span className="text-xs font-bold text-brand-navy uppercase tracking-wider block">
-                Key Inquiries in this Domain:
+                {t('schemes.popularLabel')}
               </span>
               <div className="text-xs text-brand-slate italic">
                 {activeCategoryModal.commonExamples.join(', ')}

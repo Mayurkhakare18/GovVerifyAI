@@ -187,17 +187,17 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
         <div className="space-y-1">
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-[#526176]">
             <Link href="/app" className="hover:text-[#2457C5] transition-colors">
-              {t('resultDetail.breadcrumbDashboard') || 'Dashboard'}
+              {t('resultDetail.breadcrumbDashboard')}
             </Link>
             <span>/</span>
             <Link href={breadcrumbParent?.href || "/app/verify"} className="hover:text-[#2457C5] transition-colors">
-              {breadcrumbParent?.label || t('resultDetail.breadcrumbVerify') || "Verify"}
+              {breadcrumbParent?.label || t('resultDetail.breadcrumbVerify')}
             </Link>
             <span>/</span>
-            <span className="font-semibold text-[#172B4D]">{t('resultDetail.breadcrumbResult') || 'Result'}</span>
+            <span className="font-semibold text-[#172B4D]">{t('resultDetail.breadcrumbResult')}</span>
           </nav>
           <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#172B4D]">
-            {t('resultDetail.title') || 'Verification Result'}
+            {t('resultDetail.title')}
           </h1>
         </div>
 
@@ -211,12 +211,12 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
             {copiedShare ? (
               <>
                 <Check className="w-3.5 h-3.5 text-[#0B7A48]" />
-                <span className="text-[#0B7A48]">{t('resultDetail.copiedBtn') || 'Copied'}</span>
+                <span className="text-[#0B7A48]">{t('resultDetail.copiedBtn')}</span>
               </>
             ) : (
               <>
                 <Share2 className="w-3.5 h-3.5 text-[#526176]" />
-                <span>{t('resultDetail.shareBtn') || 'Share'}</span>
+                <span>{t('resultDetail.shareBtn')}</span>
               </>
             )}
           </button>
@@ -228,7 +228,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
             title="Print or export report"
           >
             <Printer className="w-3.5 h-3.5 text-[#526176]" />
-            <span>{t('resultDetail.printBtn') || 'Print'}</span>
+            <span>{t('resultDetail.printBtn')}</span>
           </button>
 
           {onNewVerification && (
@@ -237,7 +237,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
               onClick={onNewVerification}
               className="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[#2457C5] hover:bg-[#1D46A6] text-white shadow-xs transition-colors flex items-center gap-1.5"
             >
-              <span>{t('resultDetail.newCheckBtn') || 'New Check'}</span>
+              <span>{t('resultDetail.newCheckBtn')}</span>
               <ArrowRight className="w-3 h-3" />
             </button>
           )}
@@ -251,7 +251,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-bold text-[#526176] uppercase tracking-wider flex items-center gap-1.5">
             <BookOpen className="w-3.5 h-3.5 text-[#2457C5]" />
-            <span>{t('resultDetail.evaluatedStatement') || 'Statement Evaluated'}</span>
+            <span>{t('resultDetail.evaluatedStatement')}</span>
           </span>
 
           <div className="flex items-center gap-3">
@@ -268,7 +268,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
               title="Copy statement text"
             >
               {copiedClaim ? <Check className="w-3 h-3 text-[#0B7A48]" /> : <Copy className="w-3 h-3" />}
-              <span>{copiedClaim ? t('resultDetail.copiedBtn') || 'Copied' : t('resultDetail.copyBtn') || 'Copy'}</span>
+              <span>{copiedClaim ? t('resultDetail.copiedBtn') : t('resultDetail.copyBtn')}</span>
             </button>
           </div>
         </div>
@@ -298,7 +298,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
 
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider opacity-75 block">
-                  {t('resultDetail.auditedVerdict') || 'Audited Citizen Verdict'}
+                  {t('resultDetail.auditedVerdict')}
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black tracking-tight">
                   {citizenVerdict.label}
@@ -310,10 +310,10 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
             {confidence !== undefined && confidence > 0 && (
               <div className="p-2.5 rounded-xl bg-white/80 border border-current/15 text-right self-start sm:self-auto">
                 <span className="text-[10px] font-bold block uppercase opacity-70">
-                  {t('resultDetail.modelAgreement') || 'Model Evidence Agreement'}
+                  {t('resultDetail.modelAgreement')}
                 </span>
                 <span className="text-xs font-bold">
-                  {confidence}% {t('resultDetail.confidenceLabel') || 'confidence'}
+                  {confidence}% {t('resultDetail.confidenceLabel')}
                 </span>
               </div>
             )}
@@ -331,7 +331,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
         <div className="p-6 sm:p-7 space-y-4">
           <div className="space-y-1.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#526176]">
-              {t('resultDetail.summaryTitle') || 'Plain-Language Summary'}
+              {t('resultDetail.summaryTitle')}
             </h3>
             <p className="text-sm text-[#172B4D] leading-relaxed font-medium bg-[#F5F7FA] p-4 rounded-xl border border-[#E1E7EF]">
               {formattedExplanation}
@@ -345,7 +345,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
               onClick={() => setShowWhyResult(!showWhyResult)}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2457C5] hover:text-[#1D46A6] transition-colors"
             >
-              <span>{t('resultDetail.whyThisResult') || 'Why this result?'}</span>
+              <span>{t('resultDetail.whyThisResult')}</span>
               {showWhyResult ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
 
@@ -383,7 +383,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#2457C5]" />
             <h3 className="text-sm sm:text-base font-bold text-[#172B4D]">
-              {t('resultDetail.evidenceTitle') || 'Key Evidence & Sovereign Sources'}
+              {t('resultDetail.evidenceTitle')}
             </h3>
           </div>
           <span className="text-xs text-[#526176]">
@@ -610,7 +610,7 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
         >
           <span className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#526176]" />
-            <span>{t('resultDetail.technicalDetails') || 'Technical Details & Audit Provenance'}</span>
+            <span>{t('resultDetail.technicalDetails')}</span>
           </span>
           {showTechnicalDetails ? (
             <ChevronUp className="w-4 h-4" />

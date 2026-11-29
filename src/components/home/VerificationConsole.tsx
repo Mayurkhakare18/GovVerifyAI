@@ -523,17 +523,17 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
           <div className="flex items-center gap-2.5">
             <div className="w-2.5 h-2.5 rounded-full bg-brand-blue" aria-hidden="true" />
             <h2 className="text-base font-extrabold tracking-tight text-brand-navy flex items-center gap-2">
-              <span>{t('console.title') || 'Verify the Claim'}</span>
+              <span>{t('console.title')}</span>
             </h2>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-brand-slate">
             <span className="w-2 h-2 rounded-full bg-brand-green" />
-            <span>{t('console.authoritativeBadge') || 'Authoritative Source Verification'}</span>
+            <span>{t('console.authoritativeBadge')}</span>
             <span>·</span>
             <span className="font-semibold text-brand-navy">
               {isAuthenticated
-                ? t('console.authenticatedCitizen') || 'Authenticated Citizen'
-                : t('console.publicAccess') || 'Public Access'}
+                ? t('console.authenticatedCitizen')
+                : t('console.publicAccess')}
             </span>
           </div>
         </div>
@@ -541,7 +541,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
         {/* Tab Switcher */}
         <div
           role="tablist"
-          aria-label="Verification Input Methods"
+          aria-label={t('workspace.title')}
           className="flex space-x-2 border-b border-transparent"
         >
           <button
@@ -561,7 +561,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
             }`}
           >
             <Search className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t('console.tabClaim') || 'Verify a Claim'}</span>
+            <span>{t('console.tabClaim')}</span>
           </button>
 
           <button
@@ -581,7 +581,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
             }`}
           >
             <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t('console.tabDocument') || 'Upload a Document'}</span>
+            <span>{t('console.tabDocument')}</span>
           </button>
 
           <button
@@ -601,7 +601,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
             }`}
           >
             <Globe className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t('console.tabUrl') || 'Verify Website / URL'}</span>
+            <span>{t('console.tabUrl')}</span>
           </button>
         </div>
       </div>
@@ -619,7 +619,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                     <div className="space-y-1 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-brand-blue flex items-center gap-1.5">
-                          <span>{t('console.queuedBadge') || 'Request Recorded in Database'}</span>
+                          <span>{t('console.queuedBadge')}</span>
                           <span className="w-1.5 h-1.5 rounded-full bg-brand-blue animate-pulse" />
                         </div>
                         <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wide bg-brand-blue text-white shadow-2xs">
@@ -628,12 +628,11 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                       </div>
 
                       <h3 className="text-base font-bold text-brand-navy">
-                        {t('console.queuedTitle') || 'Claim Queued for Official Verification'}
+                        {t('console.queuedTitle')}
                       </h3>
 
                       <p className="text-xs sm:text-sm text-brand-slate leading-relaxed">
-                        {t('console.queuedDesc') ||
-                          'Your statement has been validated and persisted in PostgreSQL. In accordance with sovereign design principles, no fabricated or simulated verdict is displayed.'}
+                        {t('console.queuedDesc')}
                       </p>
                     </div>
                   </div>
@@ -644,7 +643,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-brand-border/60 pb-2">
                     <div className="flex items-center gap-2">
                       <span className="text-[11px] font-bold text-brand-slate uppercase tracking-wider">
-                        {t('console.requestId') || 'Request ID:'}
+                        {t('console.requestId')}
                       </span>
                       <code className="text-xs font-mono font-bold text-brand-navy bg-white px-2 py-0.5 rounded border border-brand-border">
                         {submissionResult.id}
@@ -655,17 +654,17 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                       type="button"
                       onClick={handleCopyId}
                       className="inline-flex items-center gap-1 text-xs font-medium text-brand-blue hover:text-brand-blue-hover self-start sm:self-auto cursor-pointer"
-                      aria-label="Copy request ID"
+                      aria-label={t('console.copyId')}
                     >
                       {copiedId ? (
                         <>
                           <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span className="text-emerald-700 font-semibold">{t('console.copiedId') || 'Copied!'}</span>
+                          <span className="text-emerald-700 font-semibold">{t('console.copiedId')}</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>{t('console.copyId') || 'Copy ID'}</span>
+                          <span>{t('console.copyId')}</span>
                         </>
                       )}
                     </button>
@@ -729,23 +728,23 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-80">
-                              {t('resultDetail.title') || 'Verification Result'}
+                              {t('resultDetail.title')}
                             </span>
                             <div className="flex items-center gap-2">
                               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wide bg-white/95 shadow-2xs border border-current">
                                 {getCitizenVerdict(submissionResult.verdict, language).label}
                               </span>
                               <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-white/90 shadow-2xs text-brand-navy">
-                                {submissionResult.confidence}% {t('resultDetail.confidenceLabel') || 'Confidence'}
+                                {submissionResult.confidence}% {t('resultDetail.confidenceLabel')}
                               </span>
                             </div>
                           </div>
 
                           <h3 className="text-base font-extrabold tracking-tight">
-                            {submissionResult.verdict === 'SUPPORTED' && 'Claim Supported by Official Government Sources'}
-                            {submissionResult.verdict === 'CONTRADICTED' && 'Claim Contradicted by Official Government Records'}
-                            {submissionResult.verdict === 'PARTIALLY_SUPPORTED' && 'Claim Partially Supported / Qualified Finding'}
-                            {submissionResult.verdict === 'INSUFFICIENT_EVIDENCE' && 'Insufficient Official Evidence Available'}
+                            {submissionResult.verdict === 'SUPPORTED' && t('principlesData.vSupported')}
+                            {submissionResult.verdict === 'CONTRADICTED' && t('principlesData.vContradicted')}
+                            {submissionResult.verdict === 'PARTIALLY_SUPPORTED' && t('principlesData.vPartially')}
+                            {submissionResult.verdict === 'INSUFFICIENT_EVIDENCE' && t('principlesData.vInsufficient')}
                           </h3>
 
                           <p className="text-xs sm:text-sm leading-relaxed opacity-95">
@@ -760,7 +759,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                       <div className="p-3 rounded-xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900 flex items-start gap-2">
                         <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                         <div>
-                          <strong className="font-semibold">Retrieval Limitation:</strong>{' '}
+                          <strong className="font-semibold">{t('common.disclaimer')}:</strong>{' '}
                           {submissionResult.limitation}
                         </div>
                       </div>
@@ -782,9 +781,9 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-extrabold uppercase tracking-wider text-brand-navy flex items-center gap-1.5">
                             <Sparkles className="w-3.5 h-3.5 text-brand-blue" />
-                            <span>Decomposed Subclaims ({submissionResult.subclaims.length})</span>
+                            <span>{t('evidenceExplainer.breakdownTitle')} ({submissionResult.subclaims.length})</span>
                           </h4>
-                          <span className="text-[10px] text-brand-slate uppercase font-semibold">Atomic Propositions</span>
+                          <span className="text-[10px] text-brand-slate uppercase font-semibold">{t('evidenceExplainer.sampleInputType')}</span>
                         </div>
 
                         <div className="space-y-2">
@@ -822,7 +821,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                             <Database className="w-3.5 h-3.5 text-brand-blue" />
                             <span>Authoritative Citations ({submissionResult.citations.length})</span>
                           </h4>
-                          <span className="text-[10px] text-brand-slate uppercase font-semibold">Sovereign Evidence</span>
+                          <span className="text-[10px] text-brand-slate uppercase font-semibold">{t('common.sovereignFactVerification')}</span>
                         </div>
 
                         <div className="space-y-2">
@@ -919,14 +918,14 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                         onClick={handleCheckStatus}
                         disabled={isCheckingStatus || isAnalyzingVerdict}
                         className="py-2.5 px-4 rounded-xl border border-brand-border bg-white hover:bg-brand-softblue text-brand-navy text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
-                        title="Check latest status from database"
+                        title={t('common.refresh')}
                       >
                         {isCheckingStatus ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-blue" />
                         ) : (
                           <RotateCcw className="w-3.5 h-3.5 text-brand-slate" />
                         )}
-                        <span>Check Status</span>
+                        <span>{t('common.refresh')}</span>
                       </button>
                     </div>
                   </div>
@@ -943,7 +942,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                     className="px-4 py-2 text-xs sm:text-sm font-semibold text-brand-navy hover:bg-brand-softblue rounded-lg border border-brand-border transition-colors flex items-center gap-1.5"
                   >
                     <RotateCcw className="w-3.5 h-3.5 text-brand-slate" />
-                    <span>Edit Input</span>
+                    <span>{t('common.retry')}</span>
                   </button>
 
                   {submissionResult.verdict && (
@@ -951,10 +950,10 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                       type="button"
                       onClick={handleDownloadReport}
                       className="px-4 py-2 text-xs sm:text-sm font-bold text-brand-navy hover:text-brand-blue bg-white hover:bg-brand-softblue rounded-lg border border-brand-border transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                      title="Download structured sovereign verification audit report"
+                      title={t('console.downloadReport')}
                     >
                       <Download className="w-3.5 h-3.5 text-brand-blue" />
-                      <span>{t('console.downloadReport') || 'Download Audit Report'}</span>
+                      <span>{t('console.downloadReport')}</span>
                     </button>
                   )}
 
@@ -963,7 +962,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                     onClick={handleClearClaim}
                     className="px-4 py-2 text-xs sm:text-sm font-semibold text-brand-blue hover:text-brand-blue-hover bg-brand-softblue hover:bg-brand-softblue-border rounded-lg transition-colors cursor-pointer"
                   >
-                    {t('workspace.clearButton') || 'Verify Another Claim'}
+                    {t('console.clearButton')}
                   </button>
                 </div>
               </div>
@@ -979,7 +978,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                       htmlFor="claim-input"
                       className="block text-xs sm:text-sm font-bold text-brand-navy"
                     >
-                      {t('workspace.intakePlaceholder') || 'Enter a government-related claim or policy assertion...'}
+                      {t('workspace.intakePlaceholder')}
                     </label>
                     <span
                       id="char-counter"
@@ -1008,8 +1007,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                         if (submissionError) setSubmissionError(null);
                       }}
                       placeholder={
-                        t('console.claimPlaceholder') ||
-                        'e.g. Has the PM-KISAN installment been revised from ₹2,000 to ₹4,000 per installment for 2026? Paste text from a WhatsApp circular or news item...'
+                        t('console.claimPlaceholder')
                       }
                       aria-describedby={
                         claimError ? 'claim-error char-counter' : 'claim-hint char-counter'
@@ -1050,7 +1048,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                           onClick={() => setSubmissionError(null)}
                           className="px-2.5 py-1 text-[11px] text-rose-700 hover:text-rose-900 cursor-pointer"
                         >
-                          Dismiss
+                          {t('common.close')}
                         </button>
                         <button
                           type="button"
@@ -1059,7 +1057,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                           className="px-3 py-1 bg-rose-700 hover:bg-rose-800 text-white rounded text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" />
-                          <span>Retry Submission</span>
+                          <span>{t('common.retry')}</span>
                         </button>
                       </div>
                     </div>
@@ -1070,7 +1068,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                 <div>
                   <div className="text-[11px] font-semibold text-brand-slate mb-1.5 flex items-center gap-1">
                     <Sparkles className="w-3 h-3 text-brand-blue" />
-                    <span>{t('console.examplesLabel') || 'Try example claims:'}</span>
+                    <span>{t('console.examplesLabel')}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {EXAMPLE_CLAIMS.slice(0, 4).map((ex) => (
@@ -1096,7 +1094,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                     disabled={!claimText || isSubmittingClaim}
                     className="px-3 py-2 text-xs font-semibold text-brand-slate hover:text-brand-navy hover:bg-brand-bg-subtle disabled:opacity-40 disabled:cursor-not-allowed rounded-lg border border-brand-border transition-colors text-center cursor-pointer"
                   >
-                    {t('console.clearButton') || 'Clear Input'}
+                    {t('console.clearButton')}
                   </button>
 
                   <button
@@ -1107,12 +1105,12 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                     {isSubmittingClaim ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>{t('console.verifying') || 'Cross-Referencing Sovereign Gazettes...'}</span>
+                        <span>{t('console.verifying')}</span>
                       </>
                     ) : (
                       <>
                         <Search className="w-4 h-4" />
-                        <span>{t('console.verifyButton') || 'Run Sovereign Verification'}</span>
+                        <span>{t('console.verifyButton')}</span>
                       </>
                     )}
                   </button>
@@ -1159,7 +1157,7 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                             setUrlInput(e.target.value);
                             setUrlError(null);
                           }}
-                          placeholder={t('console.urlPlaceholder') || 'https://pmkisan-registration.org/apply'}
+                          placeholder={t('console.urlPlaceholder')}
                           disabled={isInspectingUrl || isSubmittingClaim}
                           className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-brand-border bg-white text-xs sm:text-sm font-medium text-brand-navy placeholder:text-brand-slate/60 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/15 outline-none transition-all disabled:opacity-60"
                         />
@@ -1172,12 +1170,12 @@ export const VerificationConsole: React.FC<VerificationConsoleProps> = ({
                         {isInspectingUrl ? (
                           <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            <span>{t('console.inspectingUrl') || 'Inspecting Domain...'}</span>
+                            <span>{t('console.inspectingUrl')}</span>
                           </>
                         ) : (
                           <>
                             <Search className="w-4 h-4" />
-                            <span>{t('console.inspectUrlButton') || 'Inspect URL'}</span>
+                            <span>{t('console.inspectUrlButton')}</span>
                           </>
                         )}
                       </button>

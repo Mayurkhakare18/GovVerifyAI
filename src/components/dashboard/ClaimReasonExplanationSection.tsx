@@ -214,7 +214,7 @@ function deriveFallbackExplanation(props: ClaimReasonExplanationSectionProps): C
 
 export const ClaimReasonExplanationSection: React.FC<ClaimReasonExplanationSectionProps> = (props) => {
   const { verdict, explanation } = props;
-  const { language } = useLanguage();
+  const { t, language } = useLanguage();
 
   const labels = {
     en: {
@@ -463,7 +463,7 @@ export const ClaimReasonExplanationSection: React.FC<ClaimReasonExplanationSecti
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#2457C5]">
                           <Quote className="w-3 h-3" />
-                          <span>Direct Sovereign Source Quotation</span>
+                          <span>{t('actionGuidanceData.directQuotation')}</span>
                         </span>
 
                         {assertion.officialPublisher && (
@@ -481,7 +481,7 @@ export const ClaimReasonExplanationSection: React.FC<ClaimReasonExplanationSecti
                       {assertion.sourceUrl && (
                         <div className="pt-1 flex items-center justify-between gap-2 border-t border-[#E2E8F0]/80">
                           <span className="text-[11px] font-medium text-[#475467] truncate">
-                            {assertion.sourceTitle || 'Sovereign Portal Record'}
+                            {assertion.sourceTitle || t('actionGuidanceData.sovereignPortalRecord')}
                           </span>
                           <a
                             href={assertion.sourceUrl}
@@ -490,7 +490,7 @@ export const ClaimReasonExplanationSection: React.FC<ClaimReasonExplanationSecti
                             className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2457C5] hover:text-[#1D46A6] hover:underline shrink-0"
                             title={`Open official source at ${assertion.sourceUrl}`}
                           >
-                            <span>Verify Source</span>
+                            <span>{t('actionGuidanceData.verifySource')}</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         </div>
@@ -513,7 +513,7 @@ export const ClaimReasonExplanationSection: React.FC<ClaimReasonExplanationSecti
           >
             <div className="flex items-center gap-2 text-xs font-bold text-[#2457C5]">
               <Info className="w-4 h-4 shrink-0" />
-              <span>Important Prerequisites, Conditions & Limitations</span>
+              <span>{t('actionGuidanceData.importantPrerequisites')}</span>
             </div>
             <ul className="text-xs text-[#172B4D] space-y-1.5 pl-6 list-disc">
               {data.conditionsOrLimitations.map((cond, i) => (
@@ -535,7 +535,7 @@ export const ClaimReasonExplanationSection: React.FC<ClaimReasonExplanationSecti
           >
             <div className="flex items-center gap-2 font-bold text-[#854D0E]">
               <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>Mandatory Integrity Safeguard: Absence of Proof ≠ Falsehood</span>
+              <span>{t('actionGuidanceData.absenceProofNotice')}</span>
             </div>
             <p className="leading-relaxed text-[#78350F] pl-6">
               {data.insufficientEvidenceNotice ||
@@ -543,7 +543,7 @@ export const ClaimReasonExplanationSection: React.FC<ClaimReasonExplanationSecti
             </p>
             {data.missingEvidenceReason && (
               <p className="text-[11px] text-[#92400E] pl-6 pt-0.5">
-                <strong>Missing Evidence Detail:</strong> {data.missingEvidenceReason}
+                <strong>{t('actionGuidanceData.missingEvidenceDetail')}</strong> {data.missingEvidenceReason}
               </p>
             )}
           </div>

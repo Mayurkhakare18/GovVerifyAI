@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { X, AlertCircle, Info, CheckCircle2, ArrowRight } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface StatusModalProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
   primaryActionLabel = 'Understood',
   onPrimaryAction,
 }) => {
+  const { t } = useLanguage();
   const modalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -92,7 +94,7 @@ export const StatusModal: React.FC<StatusModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            aria-label="Close dialog"
+            aria-label={t('common.close')}
             className="p-1.5 text-brand-slate hover:text-brand-navy hover:bg-slate-100 rounded-lg transition-colors focus-visible:outline-brand-blue"
           >
             <X className="w-5 h-5" />

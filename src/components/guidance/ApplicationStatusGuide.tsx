@@ -51,14 +51,14 @@ export const ApplicationStatusGuide: React.FC<ApplicationStatusGuideProps> = ({
   );
 
   const statusOptions = [
-    { value: 'NOT_STARTED', label: t('statusGuide.notStarted') || 'Not Started', color: 'slate' },
-    { value: 'DOCUMENTS_PENDING', label: t('statusGuide.documentsPending') || 'Documents Pending', color: 'amber' },
-    { value: 'READY_TO_APPLY', label: t('statusGuide.readyToApply') || 'Ready to Apply', color: 'blue' },
-    { value: 'SUBMITTED', label: t('statusGuide.submitted') || 'Submitted', color: 'indigo' },
-    { value: 'UNDER_REVIEW', label: t('statusGuide.underReview') || 'Under Review', color: 'purple' },
-    { value: 'APPROVED', label: t('statusGuide.approved') || 'Approved', color: 'emerald' },
-    { value: 'REJECTED', label: t('statusGuide.rejected') || 'Rejected', color: 'rose' },
-    { value: 'UNKNOWN', label: t('statusGuide.unknown') || 'Other / Unknown', color: 'slate' },
+    { value: 'NOT_STARTED', label: t('statusGuide.notStarted'), color: 'slate' },
+    { value: 'DOCUMENTS_PENDING', label: t('statusGuide.documentsPending'), color: 'amber' },
+    { value: 'READY_TO_APPLY', label: t('statusGuide.readyToApply'), color: 'blue' },
+    { value: 'SUBMITTED', label: t('statusGuide.submitted'), color: 'indigo' },
+    { value: 'UNDER_REVIEW', label: t('statusGuide.underReview'), color: 'purple' },
+    { value: 'APPROVED', label: t('statusGuide.approved'), color: 'emerald' },
+    { value: 'REJECTED', label: t('statusGuide.rejected'), color: 'rose' },
+    { value: 'UNKNOWN', label: t('statusGuide.unknown'), color: 'slate' },
   ];
 
   const handleSelectStatus = (status: string) => {
@@ -76,7 +76,7 @@ export const ApplicationStatusGuide: React.FC<ApplicationStatusGuideProps> = ({
       {/* 1. Status Selection Tabs */}
       <div>
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
-          {t('guidance.selectStatusLabel') || 'Select Your Current Official Application Status'}
+          {t('guidance.selectStatusLabel')}
         </label>
         <div className="flex flex-wrap gap-2">
           {statusOptions.map((opt) => {
