@@ -98,6 +98,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const maxDurationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isManuallyStoppedRef = useRef(false);
   const isStartingRef = useRef(false);
+  const silenceRetriesRef = useRef(0);
 
   // Baseline text accumulated before current recording cycle began
   const baseTranscriptRef = useRef('');
@@ -238,38 +239,32 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   }, [isAssistantSpeaking, stopRecording]);
 
   /**
-   * Probes microphone hardware to ensure track readiness
+   * Probes microphone hardware readiness without destructive track closure
    */
   const verifyMicrophoneHardware = async (): Promise<{ ready: boolean; micName?: string; error?: string }> => {
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return { ready: true };
+    // Non-destructive permission query
+    if (typeof navigator !== 'undefined' && navigator.permissions && navigator.permissions.query) {
+      try {
+        const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+        if (perm.state === 'denied') {
+          return { ready: false, error: 'PERMISSION_DENIED' };
+        }
+      } catch {}
     }
 
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const tracks = stream.getAudioTracks();
-      if (!tracks || tracks.length === 0) {
-        return { ready: false, error: 'NO_TRACKS' };
-      }
-
-      const activeTrack = tracks[0];
-      const micLabel = activeTrack.label || 'Default Microphone';
-      setActiveMicName(micLabel);
-
-      // Clean up probe tracks immediately so SpeechRecognition has uncontended hardware access
-      tracks.forEach((t) => t.stop());
-
-      return { ready: true, micName: micLabel };
-    } catch (err: any) {
-      console.warn('[VoiceInput] getUserMedia probe error:', err.name, err.message);
-      if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        return { ready: false, error: 'PERMISSION_DENIED' };
-      }
-      if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
-        return { ready: false, error: 'NO_DEVICE' };
-      }
-      return { ready: false, error: err.message || 'MIC_ERROR' };
+    // Inspect available input devices non-destructively
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const audioInputs = devices.filter((d) => d.kind === 'audioinput');
+        if (audioInputs.length > 0 && audioInputs[0].label) {
+          setActiveMicName(audioInputs[0].label);
+          return { ready: true, micName: audioInputs[0].label };
+        }
+      } catch {}
     }
+
+    return { ready: true };
   };
 
   /**
@@ -281,6 +276,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
     isStartingRef.current = true;
     isManuallyStoppedRef.current = false;
+    silenceRetriesRef.current = 0;
     setIsSpeechDetected(false);
     setMicError(null);
     setPiiWarning(null);
@@ -382,6 +378,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       // 5. onresult: Process interim and finalized text into live textarea
       recognition.onresult = (event: any) => {
         setIsSpeechDetected(true);
+        silenceRetriesRef.current = 0;
 
         let currentFinal = '';
         let currentInterim = '';
@@ -447,7 +444,14 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
           setMicError(t('voice.micPermissionDenied'));
           updateState('ERROR');
         } else if (event.error === 'no-speech') {
-          // If text was already recognized or typed, preserve it!
+          // If citizen is still actively recording and hasn't clicked stop,
+          // allow brief thinking pauses without killing recording immediately
+          if (!isManuallyStoppedRef.current && silenceRetriesRef.current < 2) {
+            silenceRetriesRef.current += 1;
+            console.log('[VoiceInput] Brief silence detected; keeping listening active (' + silenceRetriesRef.current + '/2)');
+            return;
+          }
+
           if (editableTranscriptRef.current.trim().length > 0) {
             updateState('TRANSCRIPT_READY');
           } else {
@@ -465,11 +469,27 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
       // 10. onend: Recognition ended cleanly - NEVER clear the transcript
       recognition.onend = () => {
-        console.log('[VoiceInput] Event: onend');
+        console.log('[VoiceInput] Event: onend, isManuallyStopped:', isManuallyStoppedRef.current);
         clearDurationTimer();
         isStartingRef.current = false;
         setIsSpeechDetected(false);
         recognitionRef.current = null;
+
+        // If recording is still active and citizen did not manually stop, seamlessly sustain
+        if (
+          !isManuallyStoppedRef.current &&
+          lifecycleStateRef.current === 'LISTENING' &&
+          silenceRetriesRef.current < 2
+        ) {
+          console.log('[VoiceInput] Sustaining active listening session after pause...');
+          try {
+            recognition.start();
+            recognitionRef.current = recognition;
+            return;
+          } catch (e: any) {
+            console.warn('[VoiceInput] Recognition resume warning:', e.message);
+          }
+        }
 
         // Consolidate final transcript
         const fullText = [

@@ -20,6 +20,7 @@ import {
   SlidersHorizontal,
   ChevronRight,
   Sparkles,
+  HelpCircle,
 } from 'lucide-react';
 
 interface StageData {
