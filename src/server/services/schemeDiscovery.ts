@@ -134,6 +134,56 @@ if (cacheEvictionTimer.unref) {
 // ==============================================================================
 export const VERIFIED_SOVEREIGN_SCHEMES: GovernmentScheme[] = [
   {
+    id: 'sch-maha-ladki-bahin',
+    schemeName: 'Mukhyamantri Majhi Ladki Bahin Yojana',
+    shortName: 'Majhi Ladki Bahin',
+    slug: 'majhi-ladki-bahin',
+    administeringMinistry: 'Women and Child Development Department, Government of Maharashtra',
+    department: 'Women and Child Development',
+    jurisdiction: 'STATE',
+    state: 'Maharashtra',
+    category: 'Women and Child Welfare',
+    description:
+      'Direct monthly financial assistance of Rs 1,500 to underprivileged women aged 21 to 65 years residing in Maharashtra for nutritional and economic empowerment.',
+    benefits:
+      'Rs 1,500 per month transferred directly to the beneficiary bank account via Direct Benefit Transfer (DBT).',
+    eligibilityConditions: [
+      'Resident woman of Maharashtra state aged 21 to 65 years',
+      'Annual family income must not exceed Rs 2.5 Lakhs (Orange or Yellow ration card holders)',
+      'Aadhaar-linked active bank account (DBT enabled)',
+      'Exclusion: Family members paying income tax or holding permanent government posts are not eligible',
+    ],
+    requiredDocuments: [
+      'Aadhaar Card of the applicant',
+      'Maharashtra Domicile Certificate or 15-year Ration Card / School Leaving Certificate',
+      'Income Certificate (family income under Rs 2.5 Lakh) or Yellow/Orange Ration Card',
+      'Aadhaar-linked Bank Passbook / Bank statement',
+      'Hamipatra (Self-declaration form)',
+    ],
+    applicationProcedure: {
+      mode: 'ONLINE',
+      steps: [
+        'Visit official portal ladkibahin.maharashtra.gov.in',
+        'Register applicant profile using mobile number and Aadhaar',
+        'Fill application form with family and income details',
+        'Upload required documents and Hamipatra',
+        'Submit online or through authorized Anganwadi / Maha e-Seva Kendra',
+      ],
+      officialPortalUrl: 'https://ladkibahin.maharashtra.gov.in',
+    },
+    officialUrl: 'https://ladkibahin.maharashtra.gov.in',
+    sourceCitations: [
+      {
+        title: 'Mukhyamantri Majhi Ladki Bahin Yojana Government Resolution',
+        url: 'https://womenchild.maharashtra.gov.in',
+        domain: 'womenchild.maharashtra.gov.in',
+        issuingAuthority: 'Women and Child Development Department, Government of Maharashtra',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2025-01-15T00:00:00.000Z',
+  },
+  {
     id: 'sch-pm-kisan',
     schemeName: 'Pradhan Mantri Kisan Samman Nidhi',
     shortName: 'PM-KISAN',

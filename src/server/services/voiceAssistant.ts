@@ -24,6 +24,13 @@ import { getApplicationRoadmap, getDocumentPreparationChecklist } from './applic
 import { decomposeClaimIntoSubclaims, evaluateEvidenceForSubclaims } from './verdictAnalysis';
 import { discoverAuthoritativeSources, DiscoveredSource } from './sourceDiscovery';
 import {
+  identifyRequestedScheme,
+  SchemeIdentity,
+  KNOWN_SCHEME_REGISTRY,
+  KnownSchemeDefinition,
+} from './schemeIdentity';
+import { validateSourceLink } from './linkVerification';
+import {
   VoiceDocumentItem,
   VoiceEvidenceSummary,
   VoiceRoadmap,
@@ -230,6 +237,157 @@ function formatDiscoveredDocuments(sources: DiscoveredSource[], query: string): 
 }
 
 /**
+ * Synthesizes a factual, evidence-grounded answer to the citizen's specific question
+ * using Gemini Flash (temperature: 0.0) with strict scheme identity isolation.
+ */
+async function synthesizeSchemeAnswer(params: {
+  schemeIdentity: SchemeIdentity;
+  userQuestion: string;
+  sources: DiscoveredSource[];
+  language: 'en' | 'hi' | 'mr';
+  knownDefinition?: KnownSchemeDefinition;
+}): Promise<{ answer: string; spokenText: string }> {
+  const { schemeIdentity, userQuestion, sources, language, knownDefinition } = params;
+
+  // 1. Nonexistent scheme guard: never invent or substitute
+  if (schemeIdentity.isDeliberatelyNonexistent || schemeIdentity.canonicalId === 'sch-unverified-nonexistent') {
+    const notFoundText =
+      language === 'mr'
+        ? `"${schemeIdentity.schemeName}" या नावाची कोणतीही अधिकृत शासकीय कल्याणकारी योजना अस्तित्वात नाही. शासकीय गॅझेट आणि अधिकृत नोंदीनुसार अशा कोणत्याही योजनेची पुष्टी होत नाही.`
+        : language === 'hi'
+        ? `"${schemeIdentity.schemeName}" नाम की कोई भी आधिकारिक सरकारी कल्याणकारी योजना नहीं मिली। आधिकारिक अभिलेखों में इस योजना का कोई रिकॉर्ड नहीं है।`
+        : `No official government welfare scheme was found matching "${schemeIdentity.schemeName}". Reliable information could not be confirmed from official government sources.`;
+
+    return {
+      answer: notFoundText,
+      spokenText: notFoundText,
+    };
+  }
+
+  // 2. Insufficient evidence guard
+  if (sources.length === 0 && !knownDefinition) {
+    const emptyText =
+      language === 'mr'
+        ? 'या योजनेबाबत उपलब्ध अधिकृत स्रोतांकडून खात्रीशीर माहितीची पुष्टी होऊ शकली नाही. कृपया संबंधित शासकीय विभागाशी संपर्क साधावा.'
+        : language === 'hi'
+        ? 'अनुरोधित योजना के लिए उपलब्ध स्रोतों से विश्वसनीय जानकारी की पुष्टि नहीं की जा सकी। कृपया संबंधित सरकारी विभाग से संपर्क करें।'
+        : 'Reliable information for the requested scheme could not be confirmed from the available sources. Please try again later or consult the relevant government department.';
+
+    return {
+      answer: emptyText,
+      spokenText: emptyText,
+    };
+  }
+
+  // 3. Evidence synthesis via Gemini Flash
+  const geminiStatus = getGeminiConfigStatus();
+  if (geminiStatus.isConfigured) {
+    try {
+      const langName = language === 'mr' ? 'Marathi (Devanagari)' : language === 'hi' ? 'Hindi (Devanagari)' : 'English';
+      const prompt = `You are GovVerify AI Sovereign Citizen Assistant (India).
+A citizen asked the following question: "${userQuestion}"
+
+Exact Target Scheme Identity:
+- Scheme Name: ${schemeIdentity.schemeName} (${schemeIdentity.commonName})
+- Jurisdiction: ${schemeIdentity.jurisdiction} ${schemeIdentity.state ? '(' + schemeIdentity.state + ')' : ''}
+- Department/Ministry: ${schemeIdentity.department || knownDefinition?.department || 'Government Department'}
+- Requested Information Type: ${schemeIdentity.requestedInformationType}
+
+Verified Source Evidence:
+${knownDefinition ? `[Known Statutory Profile]:\n- Summary: ${knownDefinition.summary}\n- Eligibility: ${knownDefinition.eligibilityKeyPoints.join('; ')}\n- Benefits: ${knownDefinition.benefitsKeyPoints.join('; ')}\n- Documents: ${knownDefinition.documentsKeyPoints.join('; ')}\n` : ''}
+${sources.map((s, i) => `[Source ${i + 1}: ${s.title} (${s.domain})]:\n${s.extractedText || s.title}`).join('\n\n')}
+
+Strict Rules:
+1. Grounded Facts Only: Answer ONLY what is explicitly stated in the evidence for "${schemeIdentity.schemeName}".
+2. ZERO CROSS-SCHEME CONTAMINATION: Never mention or mix rules, benefit amounts, or criteria from ANY other government scheme (e.g. if the scheme is Ladki Bahin, never mention PM-KISAN, 6000 rupees, or landholding!).
+3. Answer the specific question directly (Eligibility criteria, benefits amount, documents required, or application portal).
+4. Language: Respond in ${langName}.
+5. Provide:
+   - "displayText": Detailed, well-formatted response with clear bullet points.
+   - "spokenText": Concise, natural 2-sentence summary (under 40 words) for voice synthesis.
+Return valid JSON with keys "displayText" and "spokenText".`;
+
+      const geminiRes = await generateContentWithFallback({
+        model: GEMINI_FLASH_MODEL,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.0,
+        },
+      });
+
+      const parsed = JSON.parse(geminiRes.text || '{}');
+      if (parsed.displayText && parsed.spokenText) {
+        return {
+          answer: parsed.displayText.trim(),
+          spokenText: parsed.spokenText.trim(),
+        };
+      }
+    } catch (err: any) {
+      console.warn('[synthesizeSchemeAnswer] Gemini synthesis fallback:', err.message);
+    }
+  }
+
+  // 4. Grounded Template Fallback (if Gemini offline)
+  if (knownDefinition) {
+    let spoken = '';
+    let display = '';
+    if (schemeIdentity.requestedInformationType === 'ELIGIBILITY') {
+      if (language === 'mr') {
+        spoken = `${knownDefinition.commonName} साठी मुख्य पात्रता: ${knownDefinition.eligibilityKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} — पात्रता निकष\n\n` +
+          knownDefinition.eligibilityKeyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+          `\n\n*अधिकृत पोर्टल*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else if (language === 'hi') {
+        spoken = `${knownDefinition.commonName} के लिए मुख्य पात्रता: ${knownDefinition.eligibilityKeyPoints[0]}।`;
+        display = `### ${knownDefinition.schemeName} — पात्रता मानदंड\n\n` +
+          knownDefinition.eligibilityKeyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+          `\n\n*आधिकारिक पोर्टल*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else {
+        spoken = `Key eligibility for ${knownDefinition.commonName}: ${knownDefinition.eligibilityKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} — Eligibility Criteria\n\n` +
+          knownDefinition.eligibilityKeyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+          `\n\n*Official Portal*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      }
+    } else if (schemeIdentity.requestedInformationType === 'BENEFITS') {
+      if (language === 'mr') {
+        spoken = `${knownDefinition.commonName} चे लाभ: ${knownDefinition.benefitsKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} — लाभ आणि अनुदान\n\n` +
+          knownDefinition.benefitsKeyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+          `\n\n*अधिकृत पोर्टल*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else if (language === 'hi') {
+        spoken = `${knownDefinition.commonName} के लाभ: ${knownDefinition.benefitsKeyPoints[0]}।`;
+        display = `### ${knownDefinition.schemeName} — लाभ और सहायता राशि\n\n` +
+          knownDefinition.benefitsKeyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+          `\n\n*आधिकारिक पोर्टल*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else {
+        spoken = `Benefits under ${knownDefinition.commonName}: ${knownDefinition.benefitsKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} — Benefits and Financial Assistance\n\n` +
+          knownDefinition.benefitsKeyPoints.map((p, i) => `${i + 1}. ${p}`).join('\n') +
+          `\n\n*Official Portal*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      }
+    } else {
+      if (language === 'mr') {
+        spoken = `${knownDefinition.commonName}: ${knownDefinition.summary}`;
+        display = `### ${knownDefinition.schemeName}\n\n${knownDefinition.summary}\n\n*अधिकृत पोर्टल*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else if (language === 'hi') {
+        spoken = `${knownDefinition.commonName}: ${knownDefinition.summary}`;
+        display = `### ${knownDefinition.schemeName}\n\n${knownDefinition.summary}\n\n*आधिकारिक पोर्टल*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else {
+        spoken = `${knownDefinition.commonName}: ${knownDefinition.summary}`;
+        display = `### ${knownDefinition.schemeName}\n\n${knownDefinition.summary}\n\n*Official Portal*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      }
+    }
+    return { answer: display, spokenText: spoken };
+  }
+
+  return {
+    answer: 'Reliable information for the requested scheme could not be confirmed from the available sources. Please try again later or consult the relevant government department.',
+    spokenText: 'Reliable information for the requested scheme could not be confirmed.',
+  };
+}
+
+/**
  * Normalizes voice assistant response with top-level convenience aliases.
  */
 function normalizeVoiceResponse(
@@ -348,6 +506,84 @@ const SCHEME_PROGRESSIVE_QUESTIONS: Record<string, ProgressiveEligibilityQuestio
       },
     },
   ],
+  'sch-maha-ladki-bahin': [
+    {
+      field: 'isMaharashtraResidentWoman',
+      en: {
+        question: 'Is the applicant a resident woman of Maharashtra aged between 21 and 65 years?',
+        rationale: 'Mukhyamantri Majhi Ladki Bahin Yojana is statutory intended for resident women of Maharashtra aged 21-65.',
+        options: ['Yes, resident woman aged 21-65', 'No, other criteria'],
+      },
+      hi: {
+        question: 'क्या आवेदिका महाराष्ट्र की स्थायी निवासी महिला हैं और आयु 21 से 65 वर्ष के बीच है?',
+        rationale: 'मुख्यमंत्री माझी लाडकी बहीण योजना केवल 21 से 65 वर्ष की महाराष्ट्र निवासी महिलाओं के लिए है।',
+        options: ['हाँ, महाराष्ट्र निवासी (21-65 वर्ष)', 'नहीं, अन्य'],
+      },
+      mr: {
+        question: 'अर्जदार महिला महाराष्ट्राची रहिवासी असून वय २१ ते ६५ वर्षे दरम्यान आहे का?',
+        rationale: 'मुख्यमंत्री माझी लाडकी बहीण योजना ही महाराष्ट्रातील २१ ते ६५ वयोगटातील महिलांसाठी आहे.',
+        options: ['होय, रहिवासी महिला (वय २१-६५)', 'नाही, इतर'],
+      },
+    },
+    {
+      field: 'isFamilyIncomeUnderThreshold',
+      en: {
+        question: 'Is your total annual family income under Rs 2.5 Lakhs (or do you hold a Yellow/Orange ration card)?',
+        rationale: 'Income ceiling of Rs 2.5 Lakh per annum is mandatory under scheme guidelines.',
+        options: ['Yes, income under 2.5 Lakh', 'No, income above 2.5 Lakh'],
+      },
+      hi: {
+        question: 'क्या आपके परिवार की कुल वार्षिक आय ₹2.5 लाख से कम है (या पीला/केसरी राशन कार्ड है)?',
+        rationale: 'योजना के नियमानुसार परिवार की वार्षिक आय ₹2.5 लाख से अधिक नहीं होनी चाहिए।',
+        options: ['हाँ, आय 2.5 लाख से कम', 'नहीं, आय 2.5 लाख से अधिक'],
+      },
+      mr: {
+        question: 'तुमच्या कुटुंबाचे एकूण वार्षिक उत्पन्न ₹२.५ लाखांपेक्षा कमी आहे का (किंवा पिवळे/केशरी रेशन कार्ड आहे का)?',
+        rationale: 'शासकीय नियमांनुसार कुटुंबाचे वार्षिक उत्पन्न ₹२.५ लाखांच्या मर्यादेत असणे बंधनकारक आहे.',
+        options: ['होय, उत्पन्न २.५ लाखांपेक्षा कमी', 'नाही, उत्पन्न २.५ लाखांपेक्षा जास्त'],
+      },
+    },
+  ],
+  'sch-ab-pmjay': [
+    {
+      field: 'isSeccOrSenior70',
+      en: {
+        question: 'Is your family listed in the SECC deprivation / ration list, or is the beneficiary a senior citizen aged 70 or older?',
+        rationale: 'PM-JAY covers families identified under SECC criteria and all senior citizens aged 70+.',
+        options: ['Yes, eligible family or senior 70+', 'No, not in SECC list'],
+      },
+      hi: {
+        question: 'क्या आपका परिवार SECC/राशन कार्ड सूची में है, या लाभार्थी 70 वर्ष या उससे अधिक आयु के हैं?',
+        rationale: 'आयुष्मान भारत SECC सूची के परिवारों और 70+ वरिष्ठ नागरिकों को 5 लाख तक मुफ्त इलाज देता है।',
+        options: ['हाँ, पात्र परिवार या 70+ नागरिक', 'नहीं, सूची में नहीं हैं'],
+      },
+      mr: {
+        question: 'आपले कुटुंब SECC/रेशन कार्ड यादीत आहे का, किंवा लाभार्थी ७० वर्षे वा त्याहून अधिक वयाचे ज्येष्ठ नागरिक आहेत का?',
+        rationale: 'आयुष्मान भारत योजना SECC यादीतील कुटुंबे आणि ७० वर्षांवरील सर्व ज्येष्ठ नागरिकांना मोफत उपचार देते.',
+        options: ['होय, पात्र कुटुंब किंवा ज्येष्ठ नागरिक (७०+)', 'नाही, यादीत नाही'],
+      },
+    },
+  ],
+  'sch-mahadbt-scholarship': [
+    {
+      field: 'isMaharashtraStudent',
+      en: {
+        question: 'Are you a domicile of Maharashtra pursuing a recognized post-matric course with family income under Rs 8 Lakh?',
+        rationale: 'MahaDBT post-matric scholarships require Maharashtra domicile and category income limits.',
+        options: ['Yes, eligible Maharashtra student', 'No, other state or higher income'],
+      },
+      hi: {
+        question: 'क्या आप महाराष्ट्र के अधिवासी छात्र हैं और परिवार की आय ₹8 लाख से कम है?',
+        rationale: 'महाडीबीटी पोस्ट-मेट्रिक छात्रवृत्ति के लिए महाराष्ट्र अधिवास और आय सीमा अनिवार्य है।',
+        options: ['हाँ, पात्र महाराष्ट्र छात्र', 'नहीं, अन्य'],
+      },
+      mr: {
+        question: 'तुम्ही महाराष्ट्राचे रहिवासी विद्यार्थी आहात का आणि कुटुंबाचे उत्पन्न ₹८ लाखांच्या मर्यादेत आहे का?',
+        rationale: 'महाडीबीटी मॅट्रिकोत्तर शिष्यवृत्तीसाठी महाराष्ट्र अधिवास आणि उत्पन्न मर्यादा आवश्यक आहे.',
+        options: ['होय, पात्र विद्यार्थी', 'नाही, इतर राज्य किंवा जास्त उत्पन्न'],
+      },
+    },
+  ],
 };
 
 /**
@@ -397,32 +633,96 @@ export async function processVoiceCitizenRequest(
   // 3. Classify citizen intent
   const intent = classifyVoiceIntent(sanitizedMessage, sessionState);
 
+  // 4. Resolve exact requested scheme identity
+  const schemeIdentity = await identifyRequestedScheme(sanitizedMessage, lang);
+
+  // Guard: Deliberately nonexistent / fabricated scheme rejection
+  if (schemeIdentity.isDeliberatelyNonexistent || schemeIdentity.canonicalId === 'sch-unverified-nonexistent') {
+    const notFoundText =
+      lang === 'mr'
+        ? `"${schemeIdentity.schemeName}" या नावाची कोणतीही अधिकृत शासकीय कल्याणकारी योजना अस्तित्वात नाही. शासकीय गॅझेट आणि अधिकृत नोंदीनुसार अशा कोणत्याही योजनेची पुष्टी होत नाही.`
+        : lang === 'hi'
+        ? `"${schemeIdentity.schemeName}" नाम की कोई भी आधिकारिक सरकारी कल्याणकारी योजना नहीं मिली। आधिकारिक अभिलेखों में इस योजना का कोई रिकॉर्ड नहीं है।`
+        : `No official government welfare scheme was found matching "${schemeIdentity.schemeName}". Reliable information could not be confirmed from official government sources.`;
+
+    return normalizeVoiceResponse({
+      intent: 'GENERAL_QUERY',
+      spokenText: notFoundText,
+      displayText: notFoundText,
+      language: lang,
+      sessionState: { ...sessionState, mode: 'IDLE' },
+      documents: [],
+      citations: [],
+    }, lang);
+  }
+
   // ============================================================================
   // DISPATCH TO SPECIALIZED SOVEREIGN ENGINE
   // ============================================================================
 
   // --- MODE A: CONVERSATIONAL SCHEME DISCOVERY ---
   if (intent === 'SCHEME_DISCOVERY') {
+    const knownDef = KNOWN_SCHEME_REGISTRY.find((d) => d.canonicalId === schemeIdentity.canonicalId);
     let discoveredSources: DiscoveredSource[] = [];
-    let discoveryPromise = discoverAuthoritativeSources(sanitizedMessage, { provider: 'tavily' })
-      .then((res) => { discoveredSources = res.sources || []; })
-      .catch((err) => { console.warn('[voiceAssistant] Tavily discovery in scheme discovery:', err.message); });
+    try {
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+        provider: 'tavily',
+        tavilyOptions: { schemeIdentity },
+      });
+      discoveredSources = discovery.sources || [];
+    } catch (err: any) {
+      console.warn('[voiceAssistant] Tavily discovery in scheme discovery:', err.message);
+    }
 
-    const [_, discoveryResult] = await Promise.all([
-      discoveryPromise,
-      discoverSchemes({ query: sanitizedMessage }),
-    ]);
+    const discoveryResult = await discoverSchemes({ query: sanitizedMessage });
+    let schemes = discoveryResult.schemes;
 
-    const schemes = discoveryResult.schemes.slice(0, 3);
+    // Strict scheme isolation:
+    // If a specific scheme was identified, ensure that scheme is at the top of the list!
+    if (schemeIdentity.isRecognizedScheme && knownDef) {
+      const exactSchemeInList = schemes.find((s) => s.id === knownDef.canonicalId || s.slug === knownDef.canonicalId);
+      if (exactSchemeInList) {
+        schemes = [exactSchemeInList, ...schemes.filter((s) => s.id !== exactSchemeInList.id)].slice(0, 3);
+      } else {
+        const synthesizedScheme: any = {
+          id: knownDef.canonicalId,
+          schemeName: knownDef.schemeName,
+          shortName: knownDef.commonName,
+          slug: knownDef.canonicalId,
+          jurisdiction: knownDef.jurisdiction,
+          state: knownDef.state,
+          category: knownDef.department,
+          description: knownDef.summary,
+          benefits: knownDef.benefitsKeyPoints[0],
+          eligibilityConditions: knownDef.eligibilityKeyPoints,
+          requiredDocuments: knownDef.documentsKeyPoints,
+          officialUrl: knownDef.defaultPortalUrl,
+          applicationProcedure: {
+            mode: 'ONLINE',
+            steps: ['Visit official portal ' + knownDef.defaultPortalUrl],
+            officialPortalUrl: knownDef.defaultPortalUrl,
+          },
+          sourceCitations: knownDef.officialDomains.map((d) => ({
+            title: `${knownDef.commonName} Official Portal`,
+            url: `https://${d}`,
+            domain: d,
+            issuingAuthority: knownDef.department,
+          })),
+        };
+        schemes = [synthesizedScheme, ...schemes.filter((s) => s.id !== knownDef.canonicalId)].slice(0, 3);
+      }
+    } else {
+      schemes = schemes.slice(0, 3);
+    }
+
     const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
-
     const targetScheme = schemes[0];
     const [roadmapData, checklistData] = await Promise.all([
       targetScheme ? getApplicationRoadmap(targetScheme.id).catch(() => null) : null,
       targetScheme ? getDocumentPreparationChecklist(targetScheme.id).catch(() => null) : null,
     ]);
 
-    const portalUrl = roadmapData?.officialApplicationPortal || targetScheme?.officialUrl || documents[0]?.url || 'https://www.india.gov.in';
+    const portalUrl = knownDef?.defaultPortalUrl || roadmapData?.officialApplicationPortal || targetScheme?.officialUrl || documents[0]?.url || 'https://www.india.gov.in';
 
     const roadmap: VoiceRoadmap = {
       title: targetScheme ? `${targetScheme.schemeName} Application Roadmap` : 'Government Scheme Application Roadmap',
@@ -478,7 +778,17 @@ export async function processVoiceCitizenRequest(
     let spokenText = '';
     let displayText = '';
 
-    if (schemes.length === 0) {
+    if (schemeIdentity.isRecognizedScheme) {
+      const synthesized = await synthesizeSchemeAnswer({
+        schemeIdentity,
+        userQuestion: sanitizedMessage,
+        sources: discoveredSources,
+        language: lang,
+        knownDefinition: knownDef,
+      });
+      spokenText = synthesized.spokenText;
+      displayText = synthesized.answer;
+    } else if (schemes.length === 0) {
       if (lang === 'hi') {
         spokenText = 'मुझे आपकी खोज के अनुसार कोई आधिकारिक योजना नहीं मिली। कृपया अपने प्रश्न को थोड़ा बदलकर पूछें।';
       } else if (lang === 'mr') {
@@ -547,11 +857,54 @@ export async function processVoiceCitizenRequest(
 
   // --- MODE B: CONVERSATIONAL ELIGIBILITY ASSESSMENT ---
   if (intent === 'ELIGIBILITY_ASSESSMENT') {
-    // Identify scheme target
-    let targetScheme = sessionState.currentSchemeId
+    const knownDef = KNOWN_SCHEME_REGISTRY.find((d) => d.canonicalId === schemeIdentity.canonicalId);
+    const hasExplicitSchemeInMessage =
+      schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== 'sch-unknown';
+
+    let targetScheme = hasExplicitSchemeInMessage
+      ? await getSchemeByIdOrSlug(schemeIdentity.canonicalId)
+      : sessionState.currentSchemeId
       ? await getSchemeByIdOrSlug(sessionState.currentSchemeId)
       : null;
 
+    if (!targetScheme) {
+      if (schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== 'sch-unknown') {
+        targetScheme = await getSchemeByIdOrSlug(schemeIdentity.canonicalId);
+        if (!targetScheme && knownDef) {
+          targetScheme = {
+            id: knownDef.canonicalId,
+            schemeName: knownDef.schemeName,
+            shortName: knownDef.commonName,
+            slug: knownDef.canonicalId,
+            administeringMinistry: knownDef.department,
+            department: knownDef.department,
+            jurisdiction: knownDef.jurisdiction,
+            state: knownDef.state,
+            category: 'Welfare',
+            description: knownDef.summary,
+            benefits: knownDef.benefitsKeyPoints.join('; '),
+            eligibilityConditions: knownDef.eligibilityKeyPoints,
+            requiredDocuments: knownDef.documentsKeyPoints,
+            applicationProcedure: {
+              mode: 'ONLINE',
+              steps: ['Apply on official portal: ' + knownDef.defaultPortalUrl],
+              officialPortalUrl: knownDef.defaultPortalUrl,
+            },
+            officialUrl: knownDef.defaultPortalUrl,
+            sourceCitations: knownDef.officialDomains.map((d) => ({
+              title: `${knownDef.commonName} Guidelines`,
+              url: `https://${d}`,
+              domain: d,
+              issuingAuthority: knownDef.department,
+            })),
+            status: 'ACTIVE',
+            lastVerifiedDate: new Date().toISOString(),
+          };
+        }
+      }
+    }
+
+    // Fallback: If query specifically mentions kisan / solar / scholarship and no match yet
     if (!targetScheme) {
       const lmsg = sanitizedMessage.toLowerCase();
       if (lmsg.includes('kisan') || lmsg.includes('किसान') || lmsg.includes('शेतकरी')) {
@@ -559,19 +912,47 @@ export async function processVoiceCitizenRequest(
       } else if (lmsg.includes('solar') || lmsg.includes('सौर') || lmsg.includes('पंप')) {
         targetScheme = await getSchemeByIdOrSlug('sch-maha-saur-pump');
       } else if (lmsg.includes('scholarship') || lmsg.includes('शिष्यवृत्ती') || lmsg.includes('छात्रवृत्ति')) {
-        targetScheme = await getSchemeByIdOrSlug('sch-maha-shahu-maharaj');
-      } else {
-        // Fallback default scheme for eligibility demonstration
-        targetScheme = await getSchemeByIdOrSlug('sch-pm-kisan');
+        targetScheme = await getSchemeByIdOrSlug('sch-mahadbt-scholarship') || await getSchemeByIdOrSlug('sch-maha-shahu-maharaj');
       }
     }
 
-    const schemeId = targetScheme?.id || 'sch-pm-kisan';
+    if (!targetScheme) {
+      const notFoundMsg =
+        lang === 'mr'
+          ? `"${sanitizedMessage}" बाबत कोणतीही अधिकृत शासकीय पात्रता माहिती उपलब्ध नाही. कृपया अधिकृत योजनेचे नाव सांगा.`
+          : lang === 'hi'
+          ? `"${sanitizedMessage}" के लिए कोई आधिकारिक पात्रता जानकारी नहीं मिली। कृपया आधिकारिक योजना का नाम बताएं।`
+          : `No official eligibility information could be confirmed for "${sanitizedMessage}". Please check the official scheme name.`;
+
+      return normalizeVoiceResponse({
+        intent: 'ELIGIBILITY_ASSESSMENT',
+        spokenText: notFoundMsg,
+        displayText: notFoundMsg,
+        language: lang,
+        sessionState: { ...sessionState, mode: 'IDLE' },
+        documents: [],
+        citations: [],
+      }, lang);
+    }
+
+    let discoveredSources: DiscoveredSource[] = [];
+    try {
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+        provider: 'tavily',
+        tavilyOptions: { schemeIdentity },
+      });
+      discoveredSources = discovery.sources || [];
+    } catch (e: any) {
+      console.warn('[voiceAssistant] Tavily discovery in eligibility:', e.message);
+    }
+    const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
+
+    const schemeId = targetScheme.id;
     const questions = SCHEME_PROGRESSIVE_QUESTIONS[schemeId] || SCHEME_PROGRESSIVE_QUESTIONS['sch-pm-kisan'];
     const currentProfile = { ...(sessionState.eligibilityProfile || {}) };
     let qIdx = sessionState.activeQuestionIndex ?? 0;
 
-    // Process user's answer to the previous question if within flow
+    // Process user's answer to the previous question if within multi-turn flow
     if (sessionState.mode === 'ELIGIBILITY' && qIdx < questions.length) {
       const activeQ = questions[qIdx];
       const ansText = sanitizedMessage.toLowerCase();
@@ -596,6 +977,19 @@ export async function processVoiceCitizenRequest(
         currentProfile.state = isAffirmative ? 'Maharashtra' : 'Other';
       } else if (activeQ.field === 'hasElectricityConnection') {
         currentProfile.hasElectricityConnection = isAffirmative ? true : false;
+      } else if (activeQ.field === 'isMaharashtraResidentWoman') {
+        currentProfile.state = isAffirmative ? 'Maharashtra' : 'Other';
+        currentProfile.gender = isAffirmative ? 'FEMALE' : 'OTHER';
+        currentProfile.age = 30;
+      } else if (activeQ.field === 'isFamilyIncomeUnderThreshold') {
+        currentProfile.annualIncome = isAffirmative ? 150000 : 350000;
+        currentProfile.isTaxPayee = isAffirmative ? false : true;
+      } else if (activeQ.field === 'isSeccOrSenior70') {
+        currentProfile.isSeccDeprived = isAffirmative ? true : false;
+      } else if (activeQ.field === 'isMaharashtraStudent') {
+        currentProfile.state = isAffirmative ? 'Maharashtra' : 'Other';
+        currentProfile.isStudent = true;
+        currentProfile.annualIncome = isAffirmative ? 200000 : 900000;
       }
 
       qIdx++;
@@ -606,17 +1000,35 @@ export async function processVoiceCitizenRequest(
       const nextQ = questions[qIdx];
       const localized = nextQ[lang] || nextQ.en;
 
+      // Synthesize direct answer to citizen's factual question on first turn
+      let synthesizedAnswer: { answer: string; spokenText: string } | null = null;
+      if (sessionState.mode !== 'ELIGIBILITY') {
+        synthesizedAnswer = await synthesizeSchemeAnswer({
+          schemeIdentity,
+          userQuestion: sanitizedMessage,
+          sources: discoveredSources,
+          language: lang,
+          knownDefinition: knownDef,
+        });
+      }
+
+      const displayText = synthesizedAnswer
+        ? `${synthesizedAnswer.answer}\n\n---\n**Self-Assessment Step 1 of ${questions.length}**: ${localized.question}\n\n*Why this is required*: ${localized.rationale}`
+        : `**Question ${qIdx + 1} of ${questions.length}**: ${localized.question}\n\n*Why this is required*: ${localized.rationale}`;
+
+      const spokenText = synthesizedAnswer ? synthesizedAnswer.spokenText : `${localized.question} ${localized.rationale}`;
+
       return normalizeVoiceResponse({
         intent: 'ELIGIBILITY_ASSESSMENT',
-        spokenText: `${localized.question} ${localized.rationale}`,
-        displayText: `**Question ${qIdx + 1} of ${questions.length}**: ${localized.question}\n\n*Why this is required*: ${localized.rationale}`,
+        spokenText,
+        displayText,
         language: lang,
         sessionState: {
           ...sessionState,
           mode: 'ELIGIBILITY',
           currentSchemeId: schemeId,
           schemeId,
-          currentSchemeName: targetScheme?.schemeName,
+          currentSchemeName: targetScheme.schemeName,
           eligibilityProfile: currentProfile,
           activeQuestionIndex: qIdx,
           collectedAnswers: {
@@ -624,6 +1036,7 @@ export async function processVoiceCitizenRequest(
             ...(qIdx > 0 ? { [`step${qIdx}`]: sanitizedMessage } : {}),
           },
         },
+        documents,
         actionPayload: {
           eligibilityStep: {
             question: localized.question,
@@ -632,23 +1045,24 @@ export async function processVoiceCitizenRequest(
             options: localized.options,
             isComplete: false,
           },
+          documents,
         },
       }, lang);
     }
 
     // All questions answered: Execute formal statutory assessment
-    const assessment = await evaluatePersonalizedEligibility(targetScheme!, currentProfile);
+    const assessment = await evaluatePersonalizedEligibility(targetScheme, currentProfile);
 
     let spokenText = '';
     let displayText = '';
 
     if (assessment.overallStatus === 'POTENTIALLY_ELIGIBLE') {
       if (lang === 'hi') {
-        spokenText = `प्रारंभिक मूल्यांकन के अनुसार, आप ${targetScheme?.schemeName} के लिए संभावित रूप से पात्र हैं। सरकारी अंतिम स्वीकृति मूल दस्तावेजों के सत्यापन के बाद ही मिलती है।`;
+        spokenText = `प्रारंभिक मूल्यांकन के अनुसार, आप ${targetScheme.schemeName} के लिए संभावित रूप से पात्र हैं। सरकारी अंतिम स्वीकृति मूल दस्तावेजों के सत्यापन के बाद ही मिलती है।`;
       } else if (lang === 'mr') {
-        spokenText = `प्राथमिक मूल्यांकनानुसार, आपण ${targetScheme?.schemeName} साठी संभाव्यतः पात्र आहात. अंतिम मंजुरी मूळ कागदपत्रांच्या शासकीय पडताळणीनंतरच मिळते.`;
+        spokenText = `प्राथमिक मूल्यांकनानुसार, आपण ${targetScheme.schemeName} साठी संभाव्यतः पात्र आहात. अंतिम मंजुरी मूळ कागदपत्रांच्या शासकीय पडताळणीनंतरच मिळते.`;
       } else {
-        spokenText = `Based on statutory preliminary criteria, you are Potentially Eligible for ${targetScheme?.schemeName}. Government sanction is subject to physical verification.`;
+        spokenText = `Based on statutory preliminary criteria, you are Potentially Eligible for ${targetScheme.schemeName}. Government sanction is subject to physical verification.`;
       }
     } else if (assessment.overallStatus === 'CRITERIA_UNMET') {
       if (lang === 'hi') {
@@ -656,7 +1070,7 @@ export async function processVoiceCitizenRequest(
       } else if (lang === 'mr') {
         spokenText = `दिलेल्या माहितीनुसार, आपण या योजनेच्या काही अनिवार्य अटी पूर्ण करत नाही. कृपया तपशील तपासा.`;
       } else {
-        spokenText = `Based on your responses, certain mandatory statutory conditions for ${targetScheme?.schemeName} are unmet.`;
+        spokenText = `Based on your responses, certain mandatory statutory conditions for ${targetScheme.schemeName} are unmet.`;
       }
     } else {
       if (lang === 'hi') {
@@ -687,6 +1101,7 @@ export async function processVoiceCitizenRequest(
         mode: 'IDLE',
         activeQuestionIndex: 0,
       },
+      documents,
       actionPayload: {
         eligibilityStep: {
           question: 'Eligibility assessment completed',
@@ -695,8 +1110,9 @@ export async function processVoiceCitizenRequest(
           isComplete: true,
           finalAssessment: assessment,
         },
+        documents,
       },
-      citations: (targetScheme?.sourceCitations || []).map((c) => ({
+      citations: (targetScheme.sourceCitations || []).map((c) => ({
         title: c.title,
         url: c.url,
         domain: c.domain,
@@ -707,17 +1123,23 @@ export async function processVoiceCitizenRequest(
 
   // --- MODE C: VOICE-BASED APPLICATION ASSISTANCE ---
   if (intent === 'APPLICATION_ASSISTANCE') {
-    const lmsg = sanitizedMessage.toLowerCase();
-    let targetSchemeId = sessionState.currentSchemeId || 'sch-pm-kisan';
-    if (lmsg.includes('solar') || lmsg.includes('सौर')) {
-      targetSchemeId = 'sch-maha-saur-pump';
-    } else if (lmsg.includes('scholarship') || lmsg.includes('शिष्यवृत्ती') || lmsg.includes('महाडीबीटी') || lmsg.includes('mahadbt')) {
-      targetSchemeId = 'sch-maha-shahu-maharaj';
+    const knownDef = KNOWN_SCHEME_REGISTRY.find((d) => d.canonicalId === schemeIdentity.canonicalId);
+    const hasExplicitSchemeInMessage =
+      schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== 'sch-unknown';
+
+    let targetSchemeId = hasExplicitSchemeInMessage
+      ? schemeIdentity.canonicalId
+      : sessionState.currentSchemeId || schemeIdentity.canonicalId || 'sch-pm-kisan';
+    if (targetSchemeId === 'sch-unknown') {
+      targetSchemeId = 'sch-pm-kisan';
     }
 
     let discoveredSources: DiscoveredSource[] = [];
     try {
-      const discovery = await discoverAuthoritativeSources(sanitizedMessage, { provider: 'tavily' });
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+        provider: 'tavily',
+        tavilyOptions: { schemeIdentity },
+      });
       discoveredSources = discovery.sources || [];
     } catch (e: any) {
       console.warn('[voiceAssistant] Tavily discovery in application assistance:', e.message);
@@ -729,12 +1151,12 @@ export async function processVoiceCitizenRequest(
     ]);
 
     const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
-    const portalUrl = roadmapData?.officialApplicationPortal || documents[0]?.url || 'https://www.india.gov.in';
+    const portalUrl = knownDef?.defaultPortalUrl || roadmapData?.officialApplicationPortal || documents[0]?.url || 'https://www.india.gov.in';
     const portalName = portalUrl.replace(/^https?:\/\//, '').split('/')[0];
     const docList = ((checklistData as any)?.allDocuments || (checklistData as any)?.items || roadmapData?.requiredDocuments || []) as any[];
     const docNames = docList.slice(0, 3).map((d: any) => d.documentName).join(', ');
     const onlineSteps = (roadmapData?.stepByStepInstructions?.online || []) as string[];
-    const schemeName = roadmapData?.schemeName || targetSchemeId;
+    const schemeName = knownDef?.schemeName || roadmapData?.schemeName || targetSchemeId;
     const appMethod = roadmapData?.applicationMethod || 'ONLINE';
 
     const roadmap: VoiceRoadmap = {

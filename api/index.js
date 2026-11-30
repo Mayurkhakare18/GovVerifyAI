@@ -702,7 +702,31 @@ async function executeTavilySearch(query, options) {
       error.status = response.status;
       throw error;
     }
-    const data = await response.json();
+    let data = await response.json();
+    if ((!data.results || data.results.length === 0) && !options?.mockResults) {
+      try {
+        const fallbackRes = await fetch("https://api.tavily.com/search", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            api_key: apiKey,
+            query: `${query} site:gov.in OR site:nic.in`,
+            search_depth: "advanced",
+            include_raw_content: true,
+            max_results: 8
+          })
+        });
+        if (fallbackRes.ok) {
+          const fallbackData = await fallbackRes.json();
+          if (fallbackData.results && fallbackData.results.length > 0) {
+            data = fallbackData;
+          }
+        }
+      } catch {
+      }
+    }
     return data;
   } catch (err) {
     clearTimeout(timeoutId);
@@ -719,14 +743,81 @@ async function executeTavilySearch(query, options) {
     throw err;
   }
 }
+function validateSourceRelevance(source, schemeIdentity) {
+  if (!schemeIdentity) return { isRelevant: true };
+  if (schemeIdentity.isDeliberatelyNonexistent || schemeIdentity.canonicalId === "sch-unverified-nonexistent") {
+    return { isRelevant: false, rejectionReason: "Query refers to an unverified or nonexistent scheme." };
+  }
+  const titleLower = (source.title || "").toLowerCase();
+  const textLower = (source.extractedText || "").toLowerCase();
+  const urlLower = (source.url || "").toLowerCase();
+  const fullContent = `${titleLower} ${textLower} ${urlLower}`;
+  const allTargetTerms = [
+    schemeIdentity.schemeName.toLowerCase(),
+    schemeIdentity.commonName.toLowerCase(),
+    ...schemeIdentity.aliases.map((a) => a.toLowerCase())
+  ].filter((t) => t.length >= 3 && t !== "scheme" && t !== "yojana");
+  const hasTargetMention = allTargetTerms.some((term) => fullContent.includes(term));
+  if (!hasTargetMention) {
+    return {
+      isRelevant: false,
+      rejectionReason: `Source does not mention requested scheme "${schemeIdentity.commonName}".`
+    };
+  }
+  if (schemeIdentity.canonicalId === "sch-maha-ladki-bahin") {
+    if ((titleLower.includes("pm kisan") || titleLower.includes("pm-kisan") || titleLower.includes("pm kusum")) && !titleLower.includes("ladki") && !titleLower.includes("\u092C\u0939\u0940\u0923")) {
+      return {
+        isRelevant: false,
+        rejectionReason: "Source belongs to PM-KISAN / PM-KUSUM, not Ladki Bahin Yojana."
+      };
+    }
+  }
+  if (schemeIdentity.canonicalId === "sch-pm-kisan") {
+    if ((titleLower.includes("ladki") || titleLower.includes("\u092C\u0939\u0940\u0923") || titleLower.includes("ayushman")) && !titleLower.includes("kisan") && !titleLower.includes("\u0915\u093F\u0938\u093E\u0928")) {
+      return {
+        isRelevant: false,
+        rejectionReason: "Source belongs to another scheme, not PM-KISAN."
+      };
+    }
+  }
+  return { isRelevant: true };
+}
 function extractGroundedExcerpt(claimText, rawContent, _fallbackSnippet) {
   if (!rawContent || typeof rawContent !== "string" || rawContent.trim().length < 80) {
     return null;
   }
   const clean = rawContent.replace(/\s+/g, " ").trim();
   const lowerClaim = claimText.toLowerCase();
-  const stopWords = /* @__PURE__ */ new Set(["what", "this", "that", "from", "with", "about", "government", "will", "have", "been", "were", "also", "under", "into"]);
-  const keywords = lowerClaim.split(/[^a-zA-Z0-9]/).filter((w) => w.length >= 4 && !stopWords.has(w));
+  const stopWords = /* @__PURE__ */ new Set([
+    "what",
+    "this",
+    "that",
+    "from",
+    "with",
+    "about",
+    "government",
+    "will",
+    "have",
+    "been",
+    "were",
+    "also",
+    "under",
+    "into",
+    "\u0906\u0939\u0947",
+    "\u0939\u094B\u0924\u0947",
+    "\u092F\u093E\u0902\u091A\u0947",
+    "\u0938\u093E\u0920\u0940",
+    "\u0915\u093E\u092F",
+    "\u0906\u0939\u0947\u0924",
+    "\u0915\u0938\u0947",
+    "\u0906\u0923\u093F",
+    "\u0915\u093F\u0902\u0935\u093E",
+    "\u092F\u094B\u091C\u0928\u093E",
+    "scheme",
+    "yojana"
+    // exclude common scheme generic terms from sole match
+  ]);
+  const keywords = lowerClaim.split(/[^a-zA-Z0-9\u0900-\u097F]/).filter((w) => w.length >= 3 && !stopWords.has(w));
   const sentences = clean.split(/(?<=[.?!])\s+/);
   let bestSentence = "";
   let maxMatches = 0;
@@ -756,10 +847,11 @@ async function discoverSourcesWithTavily(claimText, options) {
   const trimmed = claimText.trim();
   let groundingStatus = "EMPTY_RESULTS";
   let groundingLimitation = void 0;
-  const searchQuery = `site:gov.in OR site:nic.in OR site:pib.gov.in "${trimmed.slice(0, 80)}"`;
+  const targetTerms = options?.schemeIdentity ? `${options.schemeIdentity.commonName} ${options.schemeIdentity.schemeName} ${trimmed}`.trim() : trimmed;
+  const searchQuery = `site:gov.in OR site:nic.in OR site:maharashtra.gov.in "${targetTerms.slice(0, 80)}"`;
   const searchQueries = [searchQuery];
   try {
-    const apiResponse = await executeTavilySearch(trimmed, options);
+    const apiResponse = await executeTavilySearch(targetTerms, options);
     const results = apiResponse.results || [];
     if (results.length === 0) {
       return {
@@ -853,6 +945,16 @@ async function discoverSourcesWithTavily(claimText, options) {
           authorityRationale: validation.authorityRationale
         });
         continue;
+      }
+      if (options?.schemeIdentity) {
+        const relevance = validateSourceRelevance(
+          { title: item.title, url: validation.safeUrl || normalizedUrl, extractedText: groundedExcerpt },
+          options.schemeIdentity
+        );
+        if (!relevance.isRelevant) {
+          technicalLimitations.push(`Discarded unrelated candidate source: ${relevance.rejectionReason}`);
+          continue;
+        }
       }
       verifiedSources.push({
         title: item.title || `Official Sovereign Source - ${validation.hostname}`,
@@ -7020,6 +7122,54 @@ if (cacheEvictionTimer.unref) {
 }
 var VERIFIED_SOVEREIGN_SCHEMES = [
   {
+    id: "sch-maha-ladki-bahin",
+    schemeName: "Mukhyamantri Majhi Ladki Bahin Yojana",
+    shortName: "Majhi Ladki Bahin",
+    slug: "majhi-ladki-bahin",
+    administeringMinistry: "Women and Child Development Department, Government of Maharashtra",
+    department: "Women and Child Development",
+    jurisdiction: "STATE",
+    state: "Maharashtra",
+    category: "Women and Child Welfare",
+    description: "Direct monthly financial assistance of Rs 1,500 to underprivileged women aged 21 to 65 years residing in Maharashtra for nutritional and economic empowerment.",
+    benefits: "Rs 1,500 per month transferred directly to the beneficiary bank account via Direct Benefit Transfer (DBT).",
+    eligibilityConditions: [
+      "Resident woman of Maharashtra state aged 21 to 65 years",
+      "Annual family income must not exceed Rs 2.5 Lakhs (Orange or Yellow ration card holders)",
+      "Aadhaar-linked active bank account (DBT enabled)",
+      "Exclusion: Family members paying income tax or holding permanent government posts are not eligible"
+    ],
+    requiredDocuments: [
+      "Aadhaar Card of the applicant",
+      "Maharashtra Domicile Certificate or 15-year Ration Card / School Leaving Certificate",
+      "Income Certificate (family income under Rs 2.5 Lakh) or Yellow/Orange Ration Card",
+      "Aadhaar-linked Bank Passbook / Bank statement",
+      "Hamipatra (Self-declaration form)"
+    ],
+    applicationProcedure: {
+      mode: "ONLINE",
+      steps: [
+        "Visit official portal ladkibahin.maharashtra.gov.in",
+        "Register applicant profile using mobile number and Aadhaar",
+        "Fill application form with family and income details",
+        "Upload required documents and Hamipatra",
+        "Submit online or through authorized Anganwadi / Maha e-Seva Kendra"
+      ],
+      officialPortalUrl: "https://ladkibahin.maharashtra.gov.in"
+    },
+    officialUrl: "https://ladkibahin.maharashtra.gov.in",
+    sourceCitations: [
+      {
+        title: "Mukhyamantri Majhi Ladki Bahin Yojana Government Resolution",
+        url: "https://womenchild.maharashtra.gov.in",
+        domain: "womenchild.maharashtra.gov.in",
+        issuingAuthority: "Women and Child Development Department, Government of Maharashtra"
+      }
+    ],
+    status: "ACTIVE",
+    lastVerifiedDate: "2025-01-15T00:00:00.000Z"
+  },
+  {
     id: "sch-pm-kisan",
     schemeName: "Pradhan Mantri Kisan Samman Nidhi",
     shortName: "PM-KISAN",
@@ -8646,6 +8796,11 @@ async function evaluatePersonalizedEligibility(scheme, rawProfile) {
 
 // src/server/services/applicationGuidance.ts
 var SCHEME_ALIAS_MAP = {
+  "sch-maha-ladki-bahin": "ladki-bahin",
+  "ladki-bahin": "ladki-bahin",
+  "majhi-ladki-bahin": "ladki-bahin",
+  "ladki-bahin-yojana": "ladki-bahin",
+  "ladli-behna": "ladki-bahin",
   "sch-pm-kisan": "pm-kisan",
   pmkisan: "pm-kisan",
   "kisan-samman": "pm-kisan",
@@ -8669,6 +8824,188 @@ var SCHEME_ALIAS_MAP = {
   "pmay-u": "pm-awas-yojana"
 };
 var EXTENDED_SCHEMES_CATALOG = [
+  {
+    id: "ladki-bahin",
+    keywords: [
+      "ladki bahin",
+      "majhi ladki bahin",
+      "mukhyamantri majhi ladki bahin",
+      "ladki bahin yojana",
+      "\u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923",
+      "\u092E\u093E\u091D\u0940 \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923"
+    ],
+    schemeOrServiceName: "Mukhyamantri Majhi Ladki Bahin Yojana",
+    alternativeNamesOrAbbreviations: ["Majhi Ladki Bahin", "Ladki Bahin Yojana", "\u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923"],
+    departmentOrMinistry: "Women and Child Development Department, Government of Maharashtra",
+    jurisdiction: "STATE",
+    stateOrUtName: "Maharashtra",
+    shortDescription: "Monthly direct financial support of Rs 1,500 for eligible women aged 21 to 65 residing in Maharashtra.",
+    benefitsDescription: "Rs 1,500 per month transferred directly to beneficiary bank account via DBT (Rs 18,000 annually).",
+    whoMayQualify: [
+      "Resident woman of Maharashtra state aged 21 to 65 years.",
+      "Family annual income under Rs 2.5 Lakhs (Orange/Yellow ration card holders).",
+      "Aadhaar-linked active bank account.",
+      "Not a taxpayer or permanent government employee family."
+    ],
+    officialInformationUrl: "https://ladkibahin.maharashtra.gov.in",
+    officialPortalUrl: "https://ladkibahin.maharashtra.gov.in",
+    applicationUrl: "https://ladkibahin.maharashtra.gov.in",
+    portalTitle: "Mukhyamantri Majhi Ladki Bahin Portal",
+    applicationSteps: [
+      "Visit official portal ladkibahin.maharashtra.gov.in or authorized Nari Shakti Doot mobile application.",
+      "Register mobile number and complete OTP verification.",
+      "Enter personal, Aadhaar, and family income details.",
+      "Upload Maharashtra Domicile / 15-year Ration card and Bank passbook scan.",
+      "Submit the Hamipatra self-declaration form online."
+    ],
+    offlineSteps: [
+      "Visit your local Anganwadi Kendra, Gram Panchayat, or Maha e-Seva Kendra.",
+      "Obtain physical application form and fill applicant details.",
+      "Attach self-attested photocopies of Aadhaar, Domicile, and Bank Passbook.",
+      "Anganwadi Sevika registers form on official portal and issues receipt."
+    ],
+    requiredDocuments: [
+      {
+        id: "doc-aadhaar-ladki",
+        name: "Aadhaar Card",
+        description: "Identity proof of female applicant with linked mobile number.",
+        isMandatory: true,
+        issuingAuthorityOrType: "Unique Identification Authority of India (UIDAI)",
+        whereToObtain: {
+          issuingAuthority: "UIDAI",
+          officialPortalOrOffice: "myAadhaar (https://myaadhaar.uidai.gov.in)",
+          sourceUrl: "https://myaadhaar.uidai.gov.in",
+          procedureSummary: "Download e-Aadhaar from myAadhaar portal or visit nearest Aadhaar Seva Kendra."
+        }
+      },
+      {
+        id: "doc-domicile-ladki",
+        name: "Maharashtra Domicile Certificate or 15-Year Ration Card",
+        description: "Proof of continuous residence in Maharashtra state for at least 15 years.",
+        isMandatory: true,
+        issuingAuthorityOrType: "Revenue Department / Tahsildar, Government of Maharashtra",
+        whereToObtain: {
+          issuingAuthority: "Revenue Department, Government of Maharashtra",
+          officialPortalOrOffice: "Aaple Sarkar (https://aaplesarkar.mahaonline.gov.in)",
+          sourceUrl: "https://aaplesarkar.mahaonline.gov.in",
+          procedureSummary: "Apply online on Aaple Sarkar or visit nearest Tahsil office/Maha e-Seva Kendra."
+        }
+      },
+      {
+        id: "doc-income-ladki",
+        name: "Income Certificate (under Rs 2.5 Lakh) or Yellow/Orange Ration Card",
+        description: "Proof that annual family income does not exceed Rs 2.5 Lakh.",
+        isMandatory: true,
+        issuingAuthorityOrType: "Revenue Department, Government of Maharashtra",
+        whereToObtain: {
+          issuingAuthority: "Revenue Department, Government of Maharashtra",
+          officialPortalOrOffice: "Aaple Sarkar / Tahsildar",
+          sourceUrl: "https://aaplesarkar.mahaonline.gov.in",
+          procedureSummary: "Obtain from Tahsildar or present valid Yellow/Orange Ration Card."
+        }
+      },
+      {
+        id: "doc-bank-ladki",
+        name: "Aadhaar-Linked Bank Account Passbook",
+        description: "Bank passbook copy showing active Aadhaar-seeded DBT bank account.",
+        isMandatory: true,
+        issuingAuthorityOrType: "Bank / Post Office",
+        whereToObtain: {
+          issuingAuthority: "Bank / Post Office",
+          officialPortalOrOffice: "Bank Branch",
+          procedureSummary: "Obtain passbook or bank statement showing active NPCI DBT mapping."
+        }
+      },
+      {
+        id: "doc-hamipatra-ladki",
+        name: "Hamipatra (Self-Declaration Form)",
+        description: "Standard self-declaration confirming eligibility conditions.",
+        isMandatory: true,
+        issuingAuthorityOrType: "Women and Child Development Department, Maharashtra",
+        whereToObtain: {
+          issuingAuthority: "Women and Child Development Department, Maharashtra",
+          officialPortalOrOffice: "ladkibahin.maharashtra.gov.in",
+          sourceUrl: "https://ladkibahin.maharashtra.gov.in",
+          procedureSummary: "Download from portal or obtain free copy from Anganwadi Kendra."
+        }
+      }
+    ],
+    applicationDeadline: null,
+    applicationFees: "Free of cost (No application fee)",
+    approvalStages: [
+      {
+        stageNumber: 1,
+        stageName: "Application Submission & Token Issuance",
+        responsibleEntity: "Anganwadi Sevika / Online Portal",
+        description: "Citizen submits online or offline application and receives reference token.",
+        estimatedTimelineOrNote: "Immediate upon online submission"
+      },
+      {
+        stageNumber: 2,
+        stageName: "Field Scrutiny & Scrutiny by Ward/Panchayat Committee",
+        responsibleEntity: "Ward / Gram Panchayat Committee & CDPO",
+        description: "Verification of age, domicile, and income documents against government databases.",
+        estimatedTimelineOrNote: "7 to 15 working days"
+      },
+      {
+        stageNumber: 3,
+        stageName: "Direct Benefit Transfer (DBT) Disbursement",
+        responsibleEntity: "Women and Child Development Department & NPCI",
+        description: "Monthly disbursement of \u20B91,500 directly into Aadhaar-seeded bank account.",
+        estimatedTimelineOrNote: "Monthly continuous transfer"
+      }
+    ],
+    grievanceOrContact: {
+      helplinePhone: "181",
+      grievancePortalName: "Women and Child Development Department, Maharashtra",
+      grievancePortalUrl: "https://womenchild.maharashtra.gov.in"
+    },
+    eligibilityCriteria: [
+      {
+        id: "ladki-crit-age",
+        title: "Age Eligibility (21 to 65 Years)",
+        question: "Are you a female resident of Maharashtra aged between 21 and 65 years?",
+        category: "age",
+        options: [
+          {
+            label: "Yes, I am a woman aged between 21 and 65",
+            value: "yes_age",
+            isEligibleMatch: true,
+            explanation: "Meets the statutory age window for Mukhyamantri Majhi Ladki Bahin Yojana."
+          },
+          {
+            label: "No, I am under 21 or above 65",
+            value: "no_age",
+            isEligibleMatch: false,
+            explanation: "Scheme guidelines restrict beneficiary eligibility to women aged 21-65 years."
+          }
+        ],
+        officialRequirementDescription: "Applicant must be a woman resident of Maharashtra aged between 21 and 65 years."
+      },
+      {
+        id: "ladki-crit-income",
+        title: "Family Annual Income Under \u20B92.5 Lakh",
+        question: "Is your family annual income under \u20B92.5 Lakh (or do you hold a Yellow/Orange Ration Card)?",
+        category: "income",
+        options: [
+          {
+            label: "Yes, family income is under \u20B92.5 Lakh (or Yellow/Orange ration cardholder)",
+            value: "yes_income",
+            isEligibleMatch: true,
+            explanation: "Meets the economic threshold for Ladki Bahin financial assistance."
+          },
+          {
+            label: "No, annual family income exceeds \u20B92.5 Lakh",
+            value: "no_income",
+            isEligibleMatch: false,
+            explanation: "Families with annual income exceeding \u20B92.5 Lakh are not eligible."
+          }
+        ],
+        officialRequirementDescription: "Annual family income must not exceed \u20B92,50,000."
+      }
+    ],
+    followUpAnswers: {}
+  },
   {
     id: "maha-solar-pump",
     keywords: ["maha solar pump", "saur krushi pump", "magel tyala", "solar pump maharashtra"],
@@ -9305,6 +9642,525 @@ Please visit ${portalUrl} to submit your form directly on the sovereign governme
   }
 }
 
+// src/server/services/schemeIdentity.ts
+var KNOWN_SCHEME_REGISTRY = [
+  // 1. Maharashtra: Mukhyamantri Majhi Ladki Bahin Yojana
+  {
+    canonicalId: "sch-maha-ladki-bahin",
+    schemeName: "Mukhyamantri Majhi Ladki Bahin Yojana",
+    commonName: "Ladki Bahin Yojana",
+    aliases: [
+      "ladki bahin",
+      "majhi ladki bahin",
+      "ladki bahin yojana",
+      "mukhyamantri majhi ladki bahin",
+      "ladli behna maharashtra",
+      "ladki behan",
+      "\u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923",
+      "\u092E\u093E\u091D\u0940 \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923",
+      "\u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923 \u092F\u094B\u091C\u0928\u093E",
+      "\u092E\u0941\u0916\u094D\u092F\u092E\u0902\u0924\u094D\u0930\u0940 \u092E\u093E\u091D\u0940 \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923 \u092F\u094B\u091C\u0928\u093E",
+      "\u0932\u0921\u093C\u0915\u0940 \u092C\u0939\u093F\u0928",
+      "\u0932\u0921\u093C\u0915\u0940 \u092C\u0939\u0928 \u092F\u094B\u091C\u0928\u093E"
+    ],
+    jurisdiction: "STATE",
+    state: "Maharashtra",
+    department: "Women and Child Development Department, Government of Maharashtra",
+    officialDomains: [
+      "ladkibahin.maharashtra.gov.in",
+      "womenchild.maharashtra.gov.in",
+      "maharashtra.gov.in",
+      "mahaonline.gov.in"
+    ],
+    defaultPortalUrl: "https://ladkibahin.maharashtra.gov.in",
+    summary: "Direct monthly financial support of Rs 1,500 for eligible women aged 21 to 65 residing in Maharashtra.",
+    eligibilityKeyPoints: [
+      "Resident woman of Maharashtra state aged 21 to 65 years",
+      "Annual family income must not exceed Rs 2.5 Lakhs (Orange or Yellow ration card holders)",
+      "Applicant must have an Aadhaar-seeded active bank account (DBT enabled)",
+      "Exclusion: Family members paying income tax or holding permanent government posts are not eligible"
+    ],
+    benefitsKeyPoints: [
+      "Rs 1,500 per month transferred directly to the beneficiary bank account via DBT",
+      "Annual financial empowerment support of Rs 18,000 per beneficiary"
+    ],
+    documentsKeyPoints: [
+      "Aadhaar Card of the applicant",
+      "Maharashtra Domicile Certificate or 15-year Ration Card / School Leaving Certificate",
+      "Income Certificate (family income under Rs 2.5 Lakh) or Yellow/Orange Ration Card",
+      "Aadhaar-linked Bank Passbook / Bank statement",
+      "Hamipatra (Self-declaration form)"
+    ]
+  },
+  // 2. Central: Pradhan Mantri Kisan Samman Nidhi (PM-KISAN)
+  {
+    canonicalId: "sch-pm-kisan",
+    schemeName: "Pradhan Mantri Kisan Samman Nidhi",
+    commonName: "PM-KISAN",
+    aliases: [
+      "pm kisan",
+      "pm-kisan",
+      "kisan samman nidhi",
+      "pm kisan yojana",
+      "kisan samman",
+      "\u092A\u0940\u090F\u092E \u0915\u093F\u0938\u093E\u0928",
+      "\u0915\u093F\u0938\u093E\u0928 \u0938\u092E\u094D\u092E\u093E\u0928 \u0928\u093F\u0927\u093F",
+      "\u092A\u0940\u090F\u092E \u0915\u093F\u0938\u093E\u0928 \u092F\u094B\u091C\u0928\u093E",
+      "\u0936\u0947\u0924\u0915\u0930\u0940 \u0938\u0928\u094D\u092E\u093E\u0928 \u0928\u093F\u0927\u0940"
+    ],
+    jurisdiction: "CENTRAL",
+    department: "Department of Agriculture and Farmers Welfare, Ministry of Agriculture and Farmers Welfare",
+    officialDomains: ["pmkisan.gov.in", "agricoop.nic.in", "india.gov.in"],
+    defaultPortalUrl: "https://pmkisan.gov.in",
+    summary: "Direct income support of Rs 6,000 per annum to all landholding farmer families across India.",
+    eligibilityKeyPoints: [
+      "All landholding farmer families with cultivable landholding registered in their names",
+      "Exclusion: Institutional landholders, income tax payees, constitutional post holders, and retired pensioners with pension >= Rs 10,000"
+    ],
+    benefitsKeyPoints: [
+      "Rs 6,000 per year transferred directly to bank accounts in three equal 4-monthly installments of Rs 2,000 each"
+    ],
+    documentsKeyPoints: [
+      "Aadhaar Card",
+      "Land Ownership Record (Khatauni / 7-12 / Patta)",
+      "Aadhaar-linked active bank account with NPCI mapping",
+      "Active mobile number"
+    ]
+  },
+  // 3. Central: Ayushman Bharat Pradhan Mantri Jan Arogya Yojana (PM-JAY)
+  {
+    canonicalId: "sch-ab-pmjay",
+    schemeName: "Ayushman Bharat Pradhan Mantri Jan Arogya Yojana",
+    commonName: "Ayushman Bharat PM-JAY",
+    aliases: [
+      "ayushman bharat",
+      "pmjay",
+      "pm-jay",
+      "ab-pmjay",
+      "ayushman card",
+      "ayushman bharat yojana",
+      "\u0906\u092F\u0941\u0937\u094D\u092E\u093E\u0928 \u092D\u093E\u0930\u0924",
+      "\u092A\u0940\u090F\u092E \u091C\u092F",
+      "\u0906\u092F\u0941\u0937\u094D\u092E\u093E\u0928 \u0915\u093E\u0930\u094D\u0921"
+    ],
+    jurisdiction: "CENTRAL",
+    department: "National Health Authority (NHA), Ministry of Health and Family Welfare",
+    officialDomains: ["nha.gov.in", "pmjay.gov.in", "ayushmanbharat.gov.in", "bis.pmjay.gov.in"],
+    defaultPortalUrl: "https://pmjay.gov.in",
+    summary: "World largest government-funded health assurance scheme providing health coverage of Rs 5 Lakh per family per year for secondary and tertiary care hospitalization.",
+    eligibilityKeyPoints: [
+      "Families identified under Socio-Economic Caste Census (SECC 2011) rural and urban deprivation criteria",
+      "All senior citizens aged 70 and above, regardless of income (expanded under Ayushman Vaya Vandana)",
+      "Active NFSA ration card holders in empaneled states"
+    ],
+    benefitsKeyPoints: [
+      "Cashless hospital coverage up to Rs 5,00,000 per family per year",
+      "Covers pre-existing conditions from day one and 3 days pre-hospitalization / 15 days post-hospitalization expenses"
+    ],
+    documentsKeyPoints: [
+      "Aadhaar Card",
+      "Ration Card / Family ID",
+      "PM-JAY letter / Ayushman Card or e-KYC authentication"
+    ]
+  },
+  // 4. Maharashtra: MahaDBT Scholarships (Direct Benefit Transfer Portal)
+  {
+    canonicalId: "sch-mahadbt-scholarship",
+    schemeName: "Maharashtra Direct Benefit Transfer (MahaDBT) Post-Matric Scholarship Schemes",
+    commonName: "MahaDBT Scholarship",
+    aliases: [
+      "mahadbt",
+      "mahadbt scholarship",
+      "maha dbt",
+      "mahadbt portal",
+      "rajarshi shahu maharaj scholarship",
+      "ebc scholarship maharashtra",
+      "post matric scholarship maharashtra",
+      "\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940",
+      "\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940 \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940",
+      "\u0930\u093E\u091C\u0930\u094D\u0937\u0940 \u0936\u093E\u0939\u0942 \u092E\u0939\u093E\u0930\u093E\u091C \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940"
+    ],
+    jurisdiction: "STATE",
+    state: "Maharashtra",
+    department: "Higher & Technical Education / Social Justice & Special Assistance Department, Maharashtra",
+    officialDomains: ["mahadbt.maharashtra.gov.in", "mahadbtmahait.gov.in", "maharashtra.gov.in"],
+    defaultPortalUrl: "https://mahadbt.maharashtra.gov.in",
+    summary: "State portal offering post-matric fee reimbursement, maintenance allowances, and tuition assistance for SC, ST, OBC, VJNT, EWS, and general category students in Maharashtra.",
+    eligibilityKeyPoints: [
+      "Domicile of Maharashtra pursuing recognized post-SSC/post-HSC higher education courses",
+      "Income thresholds: Under Rs 8 Lakh per annum for EBC/SEBC/OBC, under Rs 2.5 Lakh for SC/ST",
+      "Admission secured through CAP or merit quota in government-approved institutions"
+    ],
+    benefitsKeyPoints: [
+      "50% to 100% Tuition and Exam Fee Reimbursement depending on social category",
+      "Monthly Hostel / Maintenance Allowance for eligible hostelers"
+    ],
+    documentsKeyPoints: [
+      "Maharashtra Domicile Certificate",
+      "Competent Authority Income Certificate (Tahsildar)",
+      "Caste Certificate and Caste Validity (for reserved categories)",
+      "Current Year College Fee Receipt and Allotment Letter",
+      "Aadhaar Card linked to Bank Account (NPCI seeded)"
+    ]
+  },
+  // 5. Central: National Scholarship Portal (NSP)
+  {
+    canonicalId: "sch-nsp-scholarship",
+    schemeName: "National Scholarship Portal (Central Sector & Ministry Schemes)",
+    commonName: "National Scholarship Portal (NSP)",
+    aliases: [
+      "nsp",
+      "national scholarship portal",
+      "nsp scholarship",
+      "central sector scholarship",
+      "post matric central",
+      "\u0928\u0945\u0936\u0928\u0932 \u0938\u094D\u0915\u0949\u0932\u0930\u0936\u093F\u092A \u092A\u094B\u0930\u094D\u091F\u0932",
+      "\u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F"
+    ],
+    jurisdiction: "CENTRAL",
+    department: "Department of Higher Education, Ministry of Education / MeitY",
+    officialDomains: ["scholarships.gov.in", "education.gov.in"],
+    defaultPortalUrl: "https://scholarships.gov.in",
+    summary: "Single portal for all Central Government scholarship programs for pre-matric, post-matric, and higher technical education.",
+    eligibilityKeyPoints: [
+      "Indian students securing 80th percentile in Class 12 board examinations (for Central Sector Scheme)",
+      "Family income not exceeding Rs 4.5 Lakh to 8 Lakh depending on specific ministry program"
+    ],
+    benefitsKeyPoints: [
+      "Rs 12,000 to Rs 20,000 per annum direct stipend depending on undergraduate or postgraduate course level"
+    ],
+    documentsKeyPoints: [
+      "Aadhaar Number / Student ID",
+      "Previous Class Marks Certificate",
+      "Income Certificate",
+      "Bonafide Student Certificate from Institution"
+    ]
+  },
+  // 6. Maharashtra: Mukhyamantri Saur Krushi Pump Yojana (Magel Tyala)
+  {
+    canonicalId: "sch-maha-saur-pump",
+    schemeName: "Mukhyamantri Saur Krushi Pump Yojana (Magel Tyala Saur Krushi Pump)",
+    commonName: "Maha Solar Pump Yojana",
+    aliases: [
+      "maha solar pump",
+      "saur krushi pump",
+      "magel tyala solar",
+      "magel tyala saur pump",
+      "\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0938\u094C\u0930 \u092A\u0902\u092A",
+      "\u092E\u093E\u0917\u0947\u0932 \u0924\u094D\u092F\u093E\u0932\u093E \u0938\u094C\u0930 \u0915\u0943\u0937\u0940 \u092A\u0902\u092A"
+    ],
+    jurisdiction: "STATE",
+    state: "Maharashtra",
+    department: "Energy Department / MSEDCL, Government of Maharashtra",
+    officialDomains: ["mahadiscom.in", "maharashtra.gov.in"],
+    defaultPortalUrl: "https://www.mahadiscom.in/solar_MSKPY/",
+    summary: "Off-grid solar agriculture pumps for farmers in Maharashtra with 90-95% state subsidy.",
+    eligibilityKeyPoints: [
+      "Farmers with landholding having an assured water source (well, borewell, farm pond)",
+      "Agriculture land not energized with conventional electrical grid lines"
+    ],
+    benefitsKeyPoints: [
+      "90% subsidy for General category farmers (farmer pays 10%)",
+      "95% subsidy for SC/ST category farmers (farmer pays 5%)"
+    ],
+    documentsKeyPoints: [
+      "7/12 Extract and 8-A Extract",
+      "Aadhaar Card",
+      "Caste Certificate (if claiming 95% subsidy)",
+      "Water source availability self-declaration"
+    ]
+  },
+  // 7. Central: Pradhan Mantri Awas Yojana (PMAY-G / PMAY-U)
+  {
+    canonicalId: "sch-pm-awas",
+    schemeName: "Pradhan Mantri Awas Yojana",
+    commonName: "PM Awas Yojana",
+    aliases: [
+      "pm awas",
+      "pmay",
+      "pmay-g",
+      "pmay-u",
+      "awas yojana",
+      "pradhan mantri awas",
+      "\u092A\u0940\u090F\u092E \u0906\u0935\u093E\u0938",
+      "\u0918\u0930\u0915\u0941\u0932 \u092F\u094B\u091C\u0928\u093E"
+    ],
+    jurisdiction: "CENTRAL",
+    department: "Ministry of Housing and Urban Affairs / Ministry of Rural Development",
+    officialDomains: ["pmaymis.gov.in", "pmayg.nic.in", "mohua.gov.in"],
+    defaultPortalUrl: "https://pmaymis.gov.in",
+    summary: "Housing for All initiative providing financial assistance to construct pucca houses with basic amenities.",
+    eligibilityKeyPoints: [
+      "Houseless households and families living in kutcha or dilapidated houses",
+      "Beneficiary family must not own a pucca house in any part of India"
+    ],
+    benefitsKeyPoints: [
+      "Financial grant of Rs 1.20 Lakh in plains / Rs 1.30 Lakh in hilly areas (Rural)",
+      "Interest subsidy up to Rs 2.67 Lakh under Credit Linked Subsidy Scheme (Urban)"
+    ],
+    documentsKeyPoints: [
+      "Aadhaar Card of all family members",
+      "Bank Account details",
+      "Job Card / MGNREGA registration (for rural labor component)",
+      "Land ownership or possession certificate"
+    ]
+  },
+  // 8. Central: PM Surya Ghar Muft Bijli Yojana
+  {
+    canonicalId: "sch-pm-surya-ghar",
+    schemeName: "PM Surya Ghar Muft Bijli Yojana",
+    commonName: "PM Surya Ghar",
+    aliases: [
+      "pm surya ghar",
+      "surya ghar",
+      "rooftop solar",
+      "muft bijli yojana",
+      "\u092A\u0940\u090F\u092E \u0938\u0942\u0930\u094D\u092F \u0918\u0930",
+      "\u0938\u0942\u0930\u094D\u092F \u0918\u0930 \u092F\u094B\u091C\u0928\u093E"
+    ],
+    jurisdiction: "CENTRAL",
+    department: "Ministry of New and Renewable Energy (MNRE)",
+    officialDomains: ["pmsuryaghar.gov.in", "mnre.gov.in"],
+    defaultPortalUrl: "https://pmsuryaghar.gov.in",
+    summary: "Rooftop solar initiative providing up to 300 units of free electricity per month for 1 crore households across India.",
+    eligibilityKeyPoints: [
+      "Applicant must be an Indian citizen with a residential home having suitable roof space",
+      "Active residential electricity connection with clean billing history"
+    ],
+    benefitsKeyPoints: [
+      "Subsidy of Rs 30,000 for 1 kW, Rs 60,000 for 2 kW, and up to Rs 78,000 for systems 3 kW or higher"
+    ],
+    documentsKeyPoints: [
+      "Recent Electricity Bill with Consumer Account ID",
+      "Aadhaar Card",
+      "Bank details / cancelled cheque",
+      "Proof of roof ownership / NOC"
+    ]
+  },
+  // 9. Maharashtra: Sanjay Gandhi Niradhar Anudan Yojana
+  {
+    canonicalId: "sch-maha-sanjay-gandhi",
+    schemeName: "Sanjay Gandhi Niradhar Anudan Yojana",
+    commonName: "Sanjay Gandhi Niradhar Yojana",
+    aliases: [
+      "sanjay gandhi niradhar",
+      "niradhar anudan",
+      "sanjay gandhi yojana maharashtra",
+      "\u0938\u0902\u091C\u092F \u0917\u093E\u0902\u0927\u0940 \u0928\u093F\u0930\u093E\u0927\u093E\u0930",
+      "\u0928\u093F\u0930\u093E\u0927\u093E\u0930 \u0905\u0928\u0941\u0926\u093E\u0928 \u092F\u094B\u091C\u0928\u093E"
+    ],
+    jurisdiction: "STATE",
+    state: "Maharashtra",
+    department: "Social Justice and Special Assistance Department, Maharashtra",
+    officialDomains: ["maharashtra.gov.in", "sjsa.maharashtra.gov.in"],
+    defaultPortalUrl: "https://sjsa.maharashtra.gov.in",
+    summary: "Monthly financial assistance to destitute persons, blind, disabled, widows, and people suffering from severe diseases in Maharashtra.",
+    eligibilityKeyPoints: [
+      "Resident of Maharashtra for at least 15 years",
+      "Annual family income must not exceed Rs 21,000 per annum (or BPL card holder)",
+      "Age criteria: Destitute/disabled persons below 65 years"
+    ],
+    benefitsKeyPoints: [
+      "Rs 1,500 per month for single beneficiary, Rs 2,000 per month for family with two or more beneficiaries"
+    ],
+    documentsKeyPoints: [
+      "15-year Maharashtra Domicile / Residence Proof",
+      "Tahsildar certified Income Certificate (under Rs 21,000) or BPL card",
+      "Medical Disability Certificate (40%+ disability) where applicable",
+      "Aadhaar Card and Bank Account details"
+    ]
+  }
+];
+function determineInformationType(query) {
+  const lquery = query.toLowerCase();
+  if (lquery.includes("eligible") || lquery.includes("eligibility") || lquery.includes("\u092A\u093E\u0924\u094D\u0930\u0924\u093E") || lquery.includes("\u092A\u093E\u0924\u094D\u0930") || lquery.includes("\u092E\u093F\u0933\u0947\u0932 \u0915\u093E") || lquery.includes("\u092E\u093F\u0932\u0947\u0917\u093E \u0915\u094D\u092F\u093E") || lquery.includes("qualify") || lquery.includes("criteria")) {
+    return "ELIGIBILITY";
+  }
+  if (lquery.includes("benefit") || lquery.includes("amount") || lquery.includes("how much") || lquery.includes("\u092A\u0948\u0938\u093E") || lquery.includes("\u092A\u0948\u0938\u0947") || lquery.includes("\u0930\u0915\u094D\u0915\u092E") || lquery.includes("\u0932\u093E\u092D") || lquery.includes("\u0905\u0928\u0941\u0926\u093E\u0928") || lquery.includes("subsidy") || lquery.includes("installment") || lquery.includes("\u0939\u092B\u094D\u0924\u093E") || lquery.includes("\u0915\u093F\u0938\u094D\u0924")) {
+    return "BENEFITS";
+  }
+  if (lquery.includes("document") || lquery.includes("paper") || lquery.includes("proof") || lquery.includes("checklist") || lquery.includes("\u0915\u093E\u0917\u0926\u092A\u0924\u094D\u0930") || lquery.includes("\u0915\u093E\u0917\u0926\u092A\u0924\u094D\u0930\u0947") || lquery.includes("\u0926\u0938\u094D\u0924\u093E\u0935\u0947\u091C") || lquery.includes("\u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930") || lquery.includes("\u0926\u093E\u0916\u0932\u093E")) {
+    return "DOCUMENTS";
+  }
+  if (lquery.includes("how to apply") || lquery.includes("apply") || lquery.includes("process") || lquery.includes("portal") || lquery.includes("website") || lquery.includes("registration") || lquery.includes("form") || lquery.includes("\u0905\u0930\u094D\u091C \u0915\u0938\u093E \u0915\u0930\u093E\u0935\u093E") || lquery.includes("\u0905\u0930\u094D\u091C") || lquery.includes("\u0928\u094B\u0902\u0926\u0923\u0940") || lquery.includes("\u0906\u0935\u0947\u0926\u0928") || lquery.includes("\u092B\u0949\u0930\u094D\u092E")) {
+    return "APPLICATION_PROCESS";
+  }
+  if (lquery.includes("status") || lquery.includes("track") || lquery.includes("check status") || lquery.includes("\u0938\u094D\u0925\u093F\u0924\u0940") || lquery.includes("\u0938\u094D\u091F\u0947\u091F\u0938")) {
+    return "STATUS_CHECK";
+  }
+  return "GENERAL_DISCOVERY";
+}
+function isFabricatedQuery(query) {
+  const lquery = query.toLowerCase();
+  const fictionalMarkers = [
+    "flying carpet",
+    "magic rocket",
+    "rocket subsidy",
+    "flying saucer",
+    "free gold brick",
+    "alien subsidy",
+    "moon land grant",
+    "time travel allowance",
+    "free bitcoin yojana",
+    "fake scheme sample",
+    "nonexistent scheme",
+    "xyz123 fake",
+    "\u0935\u093F\u092E\u093E\u0928 \u0917\u093E\u0932\u0940\u091A\u093E \u092F\u094B\u091C\u0928\u093E",
+    "\u0909\u0921\u093C\u0928 \u0916\u091F\u094B\u0932\u093E \u092F\u094B\u091C\u0928\u093E"
+  ];
+  return fictionalMarkers.some((m) => lquery.includes(m));
+}
+async function identifyRequestedScheme(rawQuery, language = "en") {
+  const query = (rawQuery || "").trim();
+  const lquery = query.toLowerCase();
+  const infoType = determineInformationType(query);
+  if (isFabricatedQuery(query)) {
+    return {
+      canonicalId: "sch-unverified-nonexistent",
+      schemeName: query,
+      commonName: query,
+      aliases: [query],
+      jurisdiction: "CENTRAL",
+      userQuestion: query,
+      requestedInformationType: infoType,
+      officialDomains: [],
+      isRecognizedScheme: false,
+      isDeliberatelyNonexistent: true,
+      isAmbiguous: false,
+      clarificationPrompt: language === "mr" ? "\u0905\u0936\u093E \u0915\u094B\u0923\u0924\u094D\u092F\u093E\u0939\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u0947\u091A\u0940 \u0936\u093E\u0938\u0915\u0940\u092F \u0928\u094B\u0902\u0926 \u0928\u093E\u0939\u0940. \u0915\u0943\u092A\u092F\u093E \u0905\u0927\u093F\u0915\u0943\u0924 \u092F\u094B\u091C\u0928\u0947\u091A\u0947 \u0928\u093E\u0935 \u0924\u092A\u093E\u0938\u093E." : language === "hi" ? "\u0910\u0938\u0940 \u0915\u093F\u0938\u0940 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0915\u094B\u0908 \u0930\u093F\u0915\u0949\u0930\u094D\u0921 \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E\u0964 \u0915\u0943\u092A\u092F\u093E \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0928\u093E\u092E \u091C\u093E\u0902\u091A\u0947\u0902\u0964" : "No official government record was found for this scheme. Please check the official scheme name.",
+      confidence: 0
+    };
+  }
+  let bestMatch = null;
+  let bestScore = 0;
+  for (const def of KNOWN_SCHEME_REGISTRY) {
+    for (const alias of def.aliases) {
+      const lalias = alias.toLowerCase();
+      if (lquery.includes(lalias)) {
+        const score = lalias.length * 2;
+        if (score > bestScore) {
+          bestScore = score;
+          bestMatch = def;
+        }
+      }
+    }
+  }
+  if (bestMatch && bestScore > 0) {
+    return {
+      canonicalId: bestMatch.canonicalId,
+      schemeName: bestMatch.schemeName,
+      commonName: bestMatch.commonName,
+      aliases: bestMatch.aliases,
+      jurisdiction: bestMatch.jurisdiction,
+      state: bestMatch.state,
+      department: bestMatch.department,
+      userQuestion: query,
+      requestedInformationType: infoType,
+      officialDomains: bestMatch.officialDomains,
+      isRecognizedScheme: true,
+      isDeliberatelyNonexistent: false,
+      isAmbiguous: false,
+      confidence: 0.95
+    };
+  }
+  if ((lquery.includes("scholarship") || lquery.includes("\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940") || lquery.includes("\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F")) && !lquery.includes("mahadbt") && !lquery.includes("nsp") && !lquery.includes("shahu")) {
+    if (lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930")) {
+      const mahaMatch = KNOWN_SCHEME_REGISTRY.find((s) => s.canonicalId === "sch-mahadbt-scholarship");
+      return {
+        canonicalId: mahaMatch.canonicalId,
+        schemeName: mahaMatch.schemeName,
+        commonName: mahaMatch.commonName,
+        aliases: mahaMatch.aliases,
+        jurisdiction: "STATE",
+        state: "Maharashtra",
+        department: mahaMatch.department,
+        userQuestion: query,
+        requestedInformationType: infoType,
+        officialDomains: mahaMatch.officialDomains,
+        isRecognizedScheme: true,
+        isDeliberatelyNonexistent: false,
+        isAmbiguous: false,
+        confidence: 0.85
+      };
+    }
+    return {
+      canonicalId: "sch-general-scholarships",
+      schemeName: "Government Scholarship Schemes (Central & State Portals)",
+      commonName: "Government Scholarships",
+      aliases: ["scholarship", "scholarships", "\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940", "\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F"],
+      jurisdiction: "CENTRAL",
+      userQuestion: query,
+      requestedInformationType: infoType,
+      officialDomains: ["scholarships.gov.in", "mahadbt.maharashtra.gov.in", "education.gov.in"],
+      isRecognizedScheme: true,
+      isDeliberatelyNonexistent: false,
+      isAmbiguous: true,
+      clarificationPrompt: language === "mr" ? "\u0906\u092A\u0923 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0936\u093E\u0938\u0928\u093E\u091A\u0940 (MahaDBT) \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940 \u0936\u094B\u0927\u0924 \u0906\u0939\u093E\u0924 \u0915\u0940 \u0915\u0947\u0902\u0926\u094D\u0930 \u0936\u093E\u0938\u0928\u093E\u091A\u0940 (NSP) \u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940?" : language === "hi" ? "\u0915\u094D\u092F\u093E \u0906\u092A \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0936\u093E\u0938\u0928 \u0915\u0940 (MahaDBT) \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F \u0916\u094B\u091C \u0930\u0939\u0947 \u0939\u0948\u0902 \u092F\u093E \u0915\u0947\u0902\u0926\u094D\u0930 \u0938\u0930\u0915\u093E\u0930 \u0915\u0940 \u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F (NSP) \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F?" : "Are you looking for Maharashtra state scholarships (MahaDBT) or Central Government scholarships (NSP)?",
+      confidence: 0.75
+    };
+  }
+  const geminiStatus = getGeminiConfigStatus();
+  if (geminiStatus.isConfigured) {
+    try {
+      const extractionPrompt = `You are a Government Scheme Entity Extractor for GovVerify AI (India).
+Analyze the citizen's query: "${query}"
+
+Extract in JSON:
+{
+  "extractedSchemeName": "Extracted official scheme name, or empty string if no specific scheme is mentioned",
+  "jurisdiction": "CENTRAL" or "STATE",
+  "state": "State name if mentioned (e.g. Maharashtra), else null",
+  "isRecognizedScheme": true or false,
+  "isDeliberatelyNonexistent": true or false
+}
+Return ONLY valid JSON.`;
+      const response = await generateContentWithFallback({
+        model: GEMINI_FLASH_MODEL,
+        contents: extractionPrompt,
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0
+        }
+      });
+      const parsed = JSON.parse(response.text || "{}");
+      if (parsed.extractedSchemeName && parsed.extractedSchemeName.trim()) {
+        const cleanName = parsed.extractedSchemeName.trim();
+        const isFictional = Boolean(parsed.isDeliberatelyNonexistent);
+        return {
+          canonicalId: `sch-dyn-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+          schemeName: cleanName,
+          commonName: cleanName,
+          aliases: [cleanName.toLowerCase()],
+          jurisdiction: parsed.jurisdiction === "STATE" ? "STATE" : "CENTRAL",
+          state: parsed.state || void 0,
+          userQuestion: query,
+          requestedInformationType: infoType,
+          officialDomains: parsed.state?.toLowerCase() === "maharashtra" ? ["maharashtra.gov.in", "gov.in", "nic.in"] : ["gov.in", "nic.in", "pib.gov.in"],
+          isRecognizedScheme: !isFictional,
+          isDeliberatelyNonexistent: isFictional,
+          isAmbiguous: false,
+          confidence: isFictional ? 0 : 0.65
+        };
+      }
+    } catch {
+    }
+  }
+  return {
+    canonicalId: "sch-unknown",
+    schemeName: query,
+    commonName: query,
+    aliases: [lquery],
+    jurisdiction: "CENTRAL",
+    userQuestion: query,
+    requestedInformationType: infoType,
+    officialDomains: ["gov.in", "nic.in", "pib.gov.in"],
+    isRecognizedScheme: false,
+    isDeliberatelyNonexistent: false,
+    isAmbiguous: true,
+    confidence: 0.3
+  };
+}
+
 // src/utils/sensitiveIdentifiers.ts
 function checkSensitiveIdentifierViolation(text, lang = "en") {
   if (!text) return { isViolated: false };
@@ -9379,6 +10235,153 @@ function formatDiscoveredDocuments(sources, query) {
       tier: s.tier || 1
     };
   });
+}
+async function synthesizeSchemeAnswer(params) {
+  const { schemeIdentity, userQuestion, sources, language, knownDefinition } = params;
+  if (schemeIdentity.isDeliberatelyNonexistent || schemeIdentity.canonicalId === "sch-unverified-nonexistent") {
+    const notFoundText = language === "mr" ? `"${schemeIdentity.schemeName}" \u092F\u093E \u0928\u093E\u0935\u093E\u091A\u0940 \u0915\u094B\u0923\u0924\u0940\u0939\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u0936\u093E\u0938\u0915\u0940\u092F \u0915\u0932\u094D\u092F\u093E\u0923\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0905\u0938\u094D\u0924\u093F\u0924\u094D\u0935\u093E\u0924 \u0928\u093E\u0939\u0940. \u0936\u093E\u0938\u0915\u0940\u092F \u0917\u0945\u091D\u0947\u091F \u0906\u0923\u093F \u0905\u0927\u093F\u0915\u0943\u0924 \u0928\u094B\u0902\u0926\u0940\u0928\u0941\u0938\u093E\u0930 \u0905\u0936\u093E \u0915\u094B\u0923\u0924\u094D\u092F\u093E\u0939\u0940 \u092F\u094B\u091C\u0928\u0947\u091A\u0940 \u092A\u0941\u0937\u094D\u091F\u0940 \u0939\u094B\u0924 \u0928\u093E\u0939\u0940.` : language === "hi" ? `"${schemeIdentity.schemeName}" \u0928\u093E\u092E \u0915\u0940 \u0915\u094B\u0908 \u092D\u0940 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0938\u0930\u0915\u093E\u0930\u0940 \u0915\u0932\u094D\u092F\u093E\u0923\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940\u0964 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0905\u092D\u093F\u0932\u0947\u0916\u094B\u0902 \u092E\u0947\u0902 \u0907\u0938 \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0915\u094B\u0908 \u0930\u093F\u0915\u0949\u0930\u094D\u0921 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964` : `No official government welfare scheme was found matching "${schemeIdentity.schemeName}". Reliable information could not be confirmed from official government sources.`;
+    return {
+      answer: notFoundText,
+      spokenText: notFoundText
+    };
+  }
+  if (sources.length === 0 && !knownDefinition) {
+    const emptyText = language === "mr" ? "\u092F\u093E \u092F\u094B\u091C\u0928\u0947\u092C\u093E\u092C\u0924 \u0909\u092A\u0932\u092C\u094D\u0927 \u0905\u0927\u093F\u0915\u0943\u0924 \u0938\u094D\u0930\u094B\u0924\u093E\u0902\u0915\u0921\u0942\u0928 \u0916\u093E\u0924\u094D\u0930\u0940\u0936\u0940\u0930 \u092E\u093E\u0939\u093F\u0924\u0940\u091A\u0940 \u092A\u0941\u0937\u094D\u091F\u0940 \u0939\u094B\u090A \u0936\u0915\u0932\u0940 \u0928\u093E\u0939\u0940. \u0915\u0943\u092A\u092F\u093E \u0938\u0902\u092C\u0902\u0927\u093F\u0924 \u0936\u093E\u0938\u0915\u0940\u092F \u0935\u093F\u092D\u093E\u0917\u093E\u0936\u0940 \u0938\u0902\u092A\u0930\u094D\u0915 \u0938\u093E\u0927\u093E\u0935\u093E." : language === "hi" ? "\u0905\u0928\u0941\u0930\u094B\u0927\u093F\u0924 \u092F\u094B\u091C\u0928\u093E \u0915\u0947 \u0932\u093F\u090F \u0909\u092A\u0932\u092C\u094D\u0927 \u0938\u094D\u0930\u094B\u0924\u094B\u0902 \u0938\u0947 \u0935\u093F\u0936\u094D\u0935\u0938\u0928\u0940\u092F \u091C\u093E\u0928\u0915\u093E\u0930\u0940 \u0915\u0940 \u092A\u0941\u0937\u094D\u091F\u093F \u0928\u0939\u0940\u0902 \u0915\u0940 \u091C\u093E \u0938\u0915\u0940\u0964 \u0915\u0943\u092A\u092F\u093E \u0938\u0902\u092C\u0902\u0927\u093F\u0924 \u0938\u0930\u0915\u093E\u0930\u0940 \u0935\u093F\u092D\u093E\u0917 \u0938\u0947 \u0938\u0902\u092A\u0930\u094D\u0915 \u0915\u0930\u0947\u0902\u0964" : "Reliable information for the requested scheme could not be confirmed from the available sources. Please try again later or consult the relevant government department.";
+    return {
+      answer: emptyText,
+      spokenText: emptyText
+    };
+  }
+  const geminiStatus = getGeminiConfigStatus();
+  if (geminiStatus.isConfigured) {
+    try {
+      const langName = language === "mr" ? "Marathi (Devanagari)" : language === "hi" ? "Hindi (Devanagari)" : "English";
+      const prompt = `You are GovVerify AI Sovereign Citizen Assistant (India).
+A citizen asked the following question: "${userQuestion}"
+
+Exact Target Scheme Identity:
+- Scheme Name: ${schemeIdentity.schemeName} (${schemeIdentity.commonName})
+- Jurisdiction: ${schemeIdentity.jurisdiction} ${schemeIdentity.state ? "(" + schemeIdentity.state + ")" : ""}
+- Department/Ministry: ${schemeIdentity.department || knownDefinition?.department || "Government Department"}
+- Requested Information Type: ${schemeIdentity.requestedInformationType}
+
+Verified Source Evidence:
+${knownDefinition ? `[Known Statutory Profile]:
+- Summary: ${knownDefinition.summary}
+- Eligibility: ${knownDefinition.eligibilityKeyPoints.join("; ")}
+- Benefits: ${knownDefinition.benefitsKeyPoints.join("; ")}
+- Documents: ${knownDefinition.documentsKeyPoints.join("; ")}
+` : ""}
+${sources.map((s, i) => `[Source ${i + 1}: ${s.title} (${s.domain})]:
+${s.extractedText || s.title}`).join("\n\n")}
+
+Strict Rules:
+1. Grounded Facts Only: Answer ONLY what is explicitly stated in the evidence for "${schemeIdentity.schemeName}".
+2. ZERO CROSS-SCHEME CONTAMINATION: Never mention or mix rules, benefit amounts, or criteria from ANY other government scheme (e.g. if the scheme is Ladki Bahin, never mention PM-KISAN, 6000 rupees, or landholding!).
+3. Answer the specific question directly (Eligibility criteria, benefits amount, documents required, or application portal).
+4. Language: Respond in ${langName}.
+5. Provide:
+   - "displayText": Detailed, well-formatted response with clear bullet points.
+   - "spokenText": Concise, natural 2-sentence summary (under 40 words) for voice synthesis.
+Return valid JSON with keys "displayText" and "spokenText".`;
+      const geminiRes = await generateContentWithFallback({
+        model: GEMINI_FLASH_MODEL,
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0
+        }
+      });
+      const parsed = JSON.parse(geminiRes.text || "{}");
+      if (parsed.displayText && parsed.spokenText) {
+        return {
+          answer: parsed.displayText.trim(),
+          spokenText: parsed.spokenText.trim()
+        };
+      }
+    } catch (err) {
+      console.warn("[synthesizeSchemeAnswer] Gemini synthesis fallback:", err.message);
+    }
+  }
+  if (knownDefinition) {
+    let spoken = "";
+    let display = "";
+    if (schemeIdentity.requestedInformationType === "ELIGIBILITY") {
+      if (language === "mr") {
+        spoken = `${knownDefinition.commonName} \u0938\u093E\u0920\u0940 \u092E\u0941\u0916\u094D\u092F \u092A\u093E\u0924\u094D\u0930\u0924\u093E: ${knownDefinition.eligibilityKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} \u2014 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u0928\u093F\u0915\u0937
+
+` + knownDefinition.eligibilityKeyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n") + `
+
+*\u0905\u0927\u093F\u0915\u0943\u0924 \u092A\u094B\u0930\u094D\u091F\u0932*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else if (language === "hi") {
+        spoken = `${knownDefinition.commonName} \u0915\u0947 \u0932\u093F\u090F \u092E\u0941\u0916\u094D\u092F \u092A\u093E\u0924\u094D\u0930\u0924\u093E: ${knownDefinition.eligibilityKeyPoints[0]}\u0964`;
+        display = `### ${knownDefinition.schemeName} \u2014 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u092E\u093E\u0928\u0926\u0902\u0921
+
+` + knownDefinition.eligibilityKeyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n") + `
+
+*\u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092A\u094B\u0930\u094D\u091F\u0932*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else {
+        spoken = `Key eligibility for ${knownDefinition.commonName}: ${knownDefinition.eligibilityKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} \u2014 Eligibility Criteria
+
+` + knownDefinition.eligibilityKeyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n") + `
+
+*Official Portal*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      }
+    } else if (schemeIdentity.requestedInformationType === "BENEFITS") {
+      if (language === "mr") {
+        spoken = `${knownDefinition.commonName} \u091A\u0947 \u0932\u093E\u092D: ${knownDefinition.benefitsKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} \u2014 \u0932\u093E\u092D \u0906\u0923\u093F \u0905\u0928\u0941\u0926\u093E\u0928
+
+` + knownDefinition.benefitsKeyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n") + `
+
+*\u0905\u0927\u093F\u0915\u0943\u0924 \u092A\u094B\u0930\u094D\u091F\u0932*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else if (language === "hi") {
+        spoken = `${knownDefinition.commonName} \u0915\u0947 \u0932\u093E\u092D: ${knownDefinition.benefitsKeyPoints[0]}\u0964`;
+        display = `### ${knownDefinition.schemeName} \u2014 \u0932\u093E\u092D \u0914\u0930 \u0938\u0939\u093E\u092F\u0924\u093E \u0930\u093E\u0936\u093F
+
+` + knownDefinition.benefitsKeyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n") + `
+
+*\u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092A\u094B\u0930\u094D\u091F\u0932*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else {
+        spoken = `Benefits under ${knownDefinition.commonName}: ${knownDefinition.benefitsKeyPoints[0]}.`;
+        display = `### ${knownDefinition.schemeName} \u2014 Benefits and Financial Assistance
+
+` + knownDefinition.benefitsKeyPoints.map((p, i) => `${i + 1}. ${p}`).join("\n") + `
+
+*Official Portal*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      }
+    } else {
+      if (language === "mr") {
+        spoken = `${knownDefinition.commonName}: ${knownDefinition.summary}`;
+        display = `### ${knownDefinition.schemeName}
+
+${knownDefinition.summary}
+
+*\u0905\u0927\u093F\u0915\u0943\u0924 \u092A\u094B\u0930\u094D\u091F\u0932*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else if (language === "hi") {
+        spoken = `${knownDefinition.commonName}: ${knownDefinition.summary}`;
+        display = `### ${knownDefinition.schemeName}
+
+${knownDefinition.summary}
+
+*\u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092A\u094B\u0930\u094D\u091F\u0932*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      } else {
+        spoken = `${knownDefinition.commonName}: ${knownDefinition.summary}`;
+        display = `### ${knownDefinition.schemeName}
+
+${knownDefinition.summary}
+
+*Official Portal*: [${knownDefinition.defaultPortalUrl}](${knownDefinition.defaultPortalUrl})`;
+      }
+    }
+    return { answer: display, spokenText: spoken };
+  }
+  return {
+    answer: "Reliable information for the requested scheme could not be confirmed from the available sources. Please try again later or consult the relevant government department.",
+    spokenText: "Reliable information for the requested scheme could not be confirmed."
+  };
 }
 function normalizeVoiceResponse(res, lang) {
   const progressive = res.actionPayload?.eligibilityStep ? {
@@ -9487,6 +10490,84 @@ var SCHEME_PROGRESSIVE_QUESTIONS = {
         options: ["\u0928\u093E\u0939\u0940, \u0935\u0940\u091C \u091C\u094B\u0921\u0923\u0940 \u0928\u093E\u0939\u0940", "\u0939\u094B\u092F, \u0935\u0940\u091C \u091C\u094B\u0921\u0923\u0940 \u0906\u0939\u0947"]
       }
     }
+  ],
+  "sch-maha-ladki-bahin": [
+    {
+      field: "isMaharashtraResidentWoman",
+      en: {
+        question: "Is the applicant a resident woman of Maharashtra aged between 21 and 65 years?",
+        rationale: "Mukhyamantri Majhi Ladki Bahin Yojana is statutory intended for resident women of Maharashtra aged 21-65.",
+        options: ["Yes, resident woman aged 21-65", "No, other criteria"]
+      },
+      hi: {
+        question: "\u0915\u094D\u092F\u093E \u0906\u0935\u0947\u0926\u093F\u0915\u093E \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0915\u0940 \u0938\u094D\u0925\u093E\u092F\u0940 \u0928\u093F\u0935\u093E\u0938\u0940 \u092E\u0939\u093F\u0932\u093E \u0939\u0948\u0902 \u0914\u0930 \u0906\u092F\u0941 21 \u0938\u0947 65 \u0935\u0930\u094D\u0937 \u0915\u0947 \u092C\u0940\u091A \u0939\u0948?",
+        rationale: "\u092E\u0941\u0916\u094D\u092F\u092E\u0902\u0924\u094D\u0930\u0940 \u092E\u093E\u091D\u0940 \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923 \u092F\u094B\u091C\u0928\u093E \u0915\u0947\u0935\u0932 21 \u0938\u0947 65 \u0935\u0930\u094D\u0937 \u0915\u0940 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0928\u093F\u0935\u093E\u0938\u0940 \u092E\u0939\u093F\u0932\u093E\u0913\u0902 \u0915\u0947 \u0932\u093F\u090F \u0939\u0948\u0964",
+        options: ["\u0939\u093E\u0901, \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0928\u093F\u0935\u093E\u0938\u0940 (21-65 \u0935\u0930\u094D\u0937)", "\u0928\u0939\u0940\u0902, \u0905\u0928\u094D\u092F"]
+      },
+      mr: {
+        question: "\u0905\u0930\u094D\u091C\u0926\u093E\u0930 \u092E\u0939\u093F\u0932\u093E \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930\u093E\u091A\u0940 \u0930\u0939\u093F\u0935\u093E\u0938\u0940 \u0905\u0938\u0942\u0928 \u0935\u092F \u0968\u0967 \u0924\u0947 \u096C\u096B \u0935\u0930\u094D\u0937\u0947 \u0926\u0930\u092E\u094D\u092F\u093E\u0928 \u0906\u0939\u0947 \u0915\u093E?",
+        rationale: "\u092E\u0941\u0916\u094D\u092F\u092E\u0902\u0924\u094D\u0930\u0940 \u092E\u093E\u091D\u0940 \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923 \u092F\u094B\u091C\u0928\u093E \u0939\u0940 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930\u093E\u0924\u0940\u0932 \u0968\u0967 \u0924\u0947 \u096C\u096B \u0935\u092F\u094B\u0917\u091F\u093E\u0924\u0940\u0932 \u092E\u0939\u093F\u0932\u093E\u0902\u0938\u093E\u0920\u0940 \u0906\u0939\u0947.",
+        options: ["\u0939\u094B\u092F, \u0930\u0939\u093F\u0935\u093E\u0938\u0940 \u092E\u0939\u093F\u0932\u093E (\u0935\u092F \u0968\u0967-\u096C\u096B)", "\u0928\u093E\u0939\u0940, \u0907\u0924\u0930"]
+      }
+    },
+    {
+      field: "isFamilyIncomeUnderThreshold",
+      en: {
+        question: "Is your total annual family income under Rs 2.5 Lakhs (or do you hold a Yellow/Orange ration card)?",
+        rationale: "Income ceiling of Rs 2.5 Lakh per annum is mandatory under scheme guidelines.",
+        options: ["Yes, income under 2.5 Lakh", "No, income above 2.5 Lakh"]
+      },
+      hi: {
+        question: "\u0915\u094D\u092F\u093E \u0906\u092A\u0915\u0947 \u092A\u0930\u093F\u0935\u093E\u0930 \u0915\u0940 \u0915\u0941\u0932 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0906\u092F \u20B92.5 \u0932\u093E\u0916 \u0938\u0947 \u0915\u092E \u0939\u0948 (\u092F\u093E \u092A\u0940\u0932\u093E/\u0915\u0947\u0938\u0930\u0940 \u0930\u093E\u0936\u0928 \u0915\u093E\u0930\u094D\u0921 \u0939\u0948)?",
+        rationale: "\u092F\u094B\u091C\u0928\u093E \u0915\u0947 \u0928\u093F\u092F\u092E\u093E\u0928\u0941\u0938\u093E\u0930 \u092A\u0930\u093F\u0935\u093E\u0930 \u0915\u0940 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0906\u092F \u20B92.5 \u0932\u093E\u0916 \u0938\u0947 \u0905\u0927\u093F\u0915 \u0928\u0939\u0940\u0902 \u0939\u094B\u0928\u0940 \u091A\u093E\u0939\u093F\u090F\u0964",
+        options: ["\u0939\u093E\u0901, \u0906\u092F 2.5 \u0932\u093E\u0916 \u0938\u0947 \u0915\u092E", "\u0928\u0939\u0940\u0902, \u0906\u092F 2.5 \u0932\u093E\u0916 \u0938\u0947 \u0905\u0927\u093F\u0915"]
+      },
+      mr: {
+        question: "\u0924\u0941\u092E\u091A\u094D\u092F\u093E \u0915\u0941\u091F\u0941\u0902\u092C\u093E\u091A\u0947 \u090F\u0915\u0942\u0923 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u20B9\u0968.\u096B \u0932\u093E\u0916\u093E\u0902\u092A\u0947\u0915\u094D\u0937\u093E \u0915\u092E\u0940 \u0906\u0939\u0947 \u0915\u093E (\u0915\u093F\u0902\u0935\u093E \u092A\u093F\u0935\u0933\u0947/\u0915\u0947\u0936\u0930\u0940 \u0930\u0947\u0936\u0928 \u0915\u093E\u0930\u094D\u0921 \u0906\u0939\u0947 \u0915\u093E)?",
+        rationale: "\u0936\u093E\u0938\u0915\u0940\u092F \u0928\u093F\u092F\u092E\u093E\u0902\u0928\u0941\u0938\u093E\u0930 \u0915\u0941\u091F\u0941\u0902\u092C\u093E\u091A\u0947 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u20B9\u0968.\u096B \u0932\u093E\u0916\u093E\u0902\u091A\u094D\u092F\u093E \u092E\u0930\u094D\u092F\u093E\u0926\u0947\u0924 \u0905\u0938\u0923\u0947 \u092C\u0902\u0927\u0928\u0915\u093E\u0930\u0915 \u0906\u0939\u0947.",
+        options: ["\u0939\u094B\u092F, \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u0968.\u096B \u0932\u093E\u0916\u093E\u0902\u092A\u0947\u0915\u094D\u0937\u093E \u0915\u092E\u0940", "\u0928\u093E\u0939\u0940, \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u0968.\u096B \u0932\u093E\u0916\u093E\u0902\u092A\u0947\u0915\u094D\u0937\u093E \u091C\u093E\u0938\u094D\u0924"]
+      }
+    }
+  ],
+  "sch-ab-pmjay": [
+    {
+      field: "isSeccOrSenior70",
+      en: {
+        question: "Is your family listed in the SECC deprivation / ration list, or is the beneficiary a senior citizen aged 70 or older?",
+        rationale: "PM-JAY covers families identified under SECC criteria and all senior citizens aged 70+.",
+        options: ["Yes, eligible family or senior 70+", "No, not in SECC list"]
+      },
+      hi: {
+        question: "\u0915\u094D\u092F\u093E \u0906\u092A\u0915\u093E \u092A\u0930\u093F\u0935\u093E\u0930 SECC/\u0930\u093E\u0936\u0928 \u0915\u093E\u0930\u094D\u0921 \u0938\u0942\u091A\u0940 \u092E\u0947\u0902 \u0939\u0948, \u092F\u093E \u0932\u093E\u092D\u093E\u0930\u094D\u0925\u0940 70 \u0935\u0930\u094D\u0937 \u092F\u093E \u0909\u0938\u0938\u0947 \u0905\u0927\u093F\u0915 \u0906\u092F\u0941 \u0915\u0947 \u0939\u0948\u0902?",
+        rationale: "\u0906\u092F\u0941\u0937\u094D\u092E\u093E\u0928 \u092D\u093E\u0930\u0924 SECC \u0938\u0942\u091A\u0940 \u0915\u0947 \u092A\u0930\u093F\u0935\u093E\u0930\u094B\u0902 \u0914\u0930 70+ \u0935\u0930\u093F\u0937\u094D\u0920 \u0928\u093E\u0917\u0930\u093F\u0915\u094B\u0902 \u0915\u094B 5 \u0932\u093E\u0916 \u0924\u0915 \u092E\u0941\u092B\u094D\u0924 \u0907\u0932\u093E\u091C \u0926\u0947\u0924\u093E \u0939\u0948\u0964",
+        options: ["\u0939\u093E\u0901, \u092A\u093E\u0924\u094D\u0930 \u092A\u0930\u093F\u0935\u093E\u0930 \u092F\u093E 70+ \u0928\u093E\u0917\u0930\u093F\u0915", "\u0928\u0939\u0940\u0902, \u0938\u0942\u091A\u0940 \u092E\u0947\u0902 \u0928\u0939\u0940\u0902 \u0939\u0948\u0902"]
+      },
+      mr: {
+        question: "\u0906\u092A\u0932\u0947 \u0915\u0941\u091F\u0941\u0902\u092C SECC/\u0930\u0947\u0936\u0928 \u0915\u093E\u0930\u094D\u0921 \u092F\u093E\u0926\u0940\u0924 \u0906\u0939\u0947 \u0915\u093E, \u0915\u093F\u0902\u0935\u093E \u0932\u093E\u092D\u093E\u0930\u094D\u0925\u0940 \u096D\u0966 \u0935\u0930\u094D\u0937\u0947 \u0935\u093E \u0924\u094D\u092F\u093E\u0939\u0942\u0928 \u0905\u0927\u093F\u0915 \u0935\u092F\u093E\u091A\u0947 \u091C\u094D\u092F\u0947\u0937\u094D\u0920 \u0928\u093E\u0917\u0930\u093F\u0915 \u0906\u0939\u0947\u0924 \u0915\u093E?",
+        rationale: "\u0906\u092F\u0941\u0937\u094D\u092E\u093E\u0928 \u092D\u093E\u0930\u0924 \u092F\u094B\u091C\u0928\u093E SECC \u092F\u093E\u0926\u0940\u0924\u0940\u0932 \u0915\u0941\u091F\u0941\u0902\u092C\u0947 \u0906\u0923\u093F \u096D\u0966 \u0935\u0930\u094D\u0937\u093E\u0902\u0935\u0930\u0940\u0932 \u0938\u0930\u094D\u0935 \u091C\u094D\u092F\u0947\u0937\u094D\u0920 \u0928\u093E\u0917\u0930\u093F\u0915\u093E\u0902\u0928\u093E \u092E\u094B\u092B\u0924 \u0909\u092A\u091A\u093E\u0930 \u0926\u0947\u0924\u0947.",
+        options: ["\u0939\u094B\u092F, \u092A\u093E\u0924\u094D\u0930 \u0915\u0941\u091F\u0941\u0902\u092C \u0915\u093F\u0902\u0935\u093E \u091C\u094D\u092F\u0947\u0937\u094D\u0920 \u0928\u093E\u0917\u0930\u093F\u0915 (\u096D\u0966+)", "\u0928\u093E\u0939\u0940, \u092F\u093E\u0926\u0940\u0924 \u0928\u093E\u0939\u0940"]
+      }
+    }
+  ],
+  "sch-mahadbt-scholarship": [
+    {
+      field: "isMaharashtraStudent",
+      en: {
+        question: "Are you a domicile of Maharashtra pursuing a recognized post-matric course with family income under Rs 8 Lakh?",
+        rationale: "MahaDBT post-matric scholarships require Maharashtra domicile and category income limits.",
+        options: ["Yes, eligible Maharashtra student", "No, other state or higher income"]
+      },
+      hi: {
+        question: "\u0915\u094D\u092F\u093E \u0906\u092A \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0915\u0947 \u0905\u0927\u093F\u0935\u093E\u0938\u0940 \u091B\u093E\u0924\u094D\u0930 \u0939\u0948\u0902 \u0914\u0930 \u092A\u0930\u093F\u0935\u093E\u0930 \u0915\u0940 \u0906\u092F \u20B98 \u0932\u093E\u0916 \u0938\u0947 \u0915\u092E \u0939\u0948?",
+        rationale: "\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940 \u092A\u094B\u0938\u094D\u091F-\u092E\u0947\u091F\u094D\u0930\u093F\u0915 \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F \u0915\u0947 \u0932\u093F\u090F \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0905\u0927\u093F\u0935\u093E\u0938 \u0914\u0930 \u0906\u092F \u0938\u0940\u092E\u093E \u0905\u0928\u093F\u0935\u093E\u0930\u094D\u092F \u0939\u0948\u0964",
+        options: ["\u0939\u093E\u0901, \u092A\u093E\u0924\u094D\u0930 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u091B\u093E\u0924\u094D\u0930", "\u0928\u0939\u0940\u0902, \u0905\u0928\u094D\u092F"]
+      },
+      mr: {
+        question: "\u0924\u0941\u092E\u094D\u0939\u0940 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930\u093E\u091A\u0947 \u0930\u0939\u093F\u0935\u093E\u0938\u0940 \u0935\u093F\u0926\u094D\u092F\u093E\u0930\u094D\u0925\u0940 \u0906\u0939\u093E\u0924 \u0915\u093E \u0906\u0923\u093F \u0915\u0941\u091F\u0941\u0902\u092C\u093E\u091A\u0947 \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u20B9\u096E \u0932\u093E\u0916\u093E\u0902\u091A\u094D\u092F\u093E \u092E\u0930\u094D\u092F\u093E\u0926\u0947\u0924 \u0906\u0939\u0947 \u0915\u093E?",
+        rationale: "\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940 \u092E\u0945\u091F\u094D\u0930\u093F\u0915\u094B\u0924\u094D\u0924\u0930 \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940\u0938\u093E\u0920\u0940 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0905\u0927\u093F\u0935\u093E\u0938 \u0906\u0923\u093F \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u092E\u0930\u094D\u092F\u093E\u0926\u093E \u0906\u0935\u0936\u094D\u092F\u0915 \u0906\u0939\u0947.",
+        options: ["\u0939\u094B\u092F, \u092A\u093E\u0924\u094D\u0930 \u0935\u093F\u0926\u094D\u092F\u093E\u0930\u094D\u0925\u0940", "\u0928\u093E\u0939\u0940, \u0907\u0924\u0930 \u0930\u093E\u091C\u094D\u092F \u0915\u093F\u0902\u0935\u093E \u091C\u093E\u0938\u094D\u0924 \u0909\u0924\u094D\u092A\u0928\u094D\u0928"]
+      }
+    }
   ]
 };
 async function processVoiceCitizenRequest(request) {
@@ -9522,25 +10603,75 @@ async function processVoiceCitizenRequest(request) {
     ...request.sessionState
   };
   const intent = classifyVoiceIntent(sanitizedMessage, sessionState);
+  const schemeIdentity = await identifyRequestedScheme(sanitizedMessage, lang);
+  if (schemeIdentity.isDeliberatelyNonexistent || schemeIdentity.canonicalId === "sch-unverified-nonexistent") {
+    const notFoundText = lang === "mr" ? `"${schemeIdentity.schemeName}" \u092F\u093E \u0928\u093E\u0935\u093E\u091A\u0940 \u0915\u094B\u0923\u0924\u0940\u0939\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u0936\u093E\u0938\u0915\u0940\u092F \u0915\u0932\u094D\u092F\u093E\u0923\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0905\u0938\u094D\u0924\u093F\u0924\u094D\u0935\u093E\u0924 \u0928\u093E\u0939\u0940. \u0936\u093E\u0938\u0915\u0940\u092F \u0917\u0945\u091D\u0947\u091F \u0906\u0923\u093F \u0905\u0927\u093F\u0915\u0943\u0924 \u0928\u094B\u0902\u0926\u0940\u0928\u0941\u0938\u093E\u0930 \u0905\u0936\u093E \u0915\u094B\u0923\u0924\u094D\u092F\u093E\u0939\u0940 \u092F\u094B\u091C\u0928\u0947\u091A\u0940 \u092A\u0941\u0937\u094D\u091F\u0940 \u0939\u094B\u0924 \u0928\u093E\u0939\u0940.` : lang === "hi" ? `"${schemeIdentity.schemeName}" \u0928\u093E\u092E \u0915\u0940 \u0915\u094B\u0908 \u092D\u0940 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0938\u0930\u0915\u093E\u0930\u0940 \u0915\u0932\u094D\u092F\u093E\u0923\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940\u0964 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0905\u092D\u093F\u0932\u0947\u0916\u094B\u0902 \u092E\u0947\u0902 \u0907\u0938 \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0915\u094B\u0908 \u0930\u093F\u0915\u0949\u0930\u094D\u0921 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964` : `No official government welfare scheme was found matching "${schemeIdentity.schemeName}". Reliable information could not be confirmed from official government sources.`;
+    return normalizeVoiceResponse({
+      intent: "GENERAL_QUERY",
+      spokenText: notFoundText,
+      displayText: notFoundText,
+      language: lang,
+      sessionState: { ...sessionState, mode: "IDLE" },
+      documents: [],
+      citations: []
+    }, lang);
+  }
   if (intent === "SCHEME_DISCOVERY") {
+    const knownDef = KNOWN_SCHEME_REGISTRY.find((d) => d.canonicalId === schemeIdentity.canonicalId);
     let discoveredSources = [];
-    let discoveryPromise = discoverAuthoritativeSources(sanitizedMessage, { provider: "tavily" }).then((res) => {
-      discoveredSources = res.sources || [];
-    }).catch((err) => {
+    try {
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+        provider: "tavily",
+        tavilyOptions: { schemeIdentity }
+      });
+      discoveredSources = discovery.sources || [];
+    } catch (err) {
       console.warn("[voiceAssistant] Tavily discovery in scheme discovery:", err.message);
-    });
-    const [_, discoveryResult] = await Promise.all([
-      discoveryPromise,
-      discoverSchemes({ query: sanitizedMessage })
-    ]);
-    const schemes = discoveryResult.schemes.slice(0, 3);
+    }
+    const discoveryResult = await discoverSchemes({ query: sanitizedMessage });
+    let schemes = discoveryResult.schemes;
+    if (schemeIdentity.isRecognizedScheme && knownDef) {
+      const exactSchemeInList = schemes.find((s) => s.id === knownDef.canonicalId || s.slug === knownDef.canonicalId);
+      if (exactSchemeInList) {
+        schemes = [exactSchemeInList, ...schemes.filter((s) => s.id !== exactSchemeInList.id)].slice(0, 3);
+      } else {
+        const synthesizedScheme = {
+          id: knownDef.canonicalId,
+          schemeName: knownDef.schemeName,
+          shortName: knownDef.commonName,
+          slug: knownDef.canonicalId,
+          jurisdiction: knownDef.jurisdiction,
+          state: knownDef.state,
+          category: knownDef.department,
+          description: knownDef.summary,
+          benefits: knownDef.benefitsKeyPoints[0],
+          eligibilityConditions: knownDef.eligibilityKeyPoints,
+          requiredDocuments: knownDef.documentsKeyPoints,
+          officialUrl: knownDef.defaultPortalUrl,
+          applicationProcedure: {
+            mode: "ONLINE",
+            steps: ["Visit official portal " + knownDef.defaultPortalUrl],
+            officialPortalUrl: knownDef.defaultPortalUrl
+          },
+          sourceCitations: knownDef.officialDomains.map((d) => ({
+            title: `${knownDef.commonName} Official Portal`,
+            url: `https://${d}`,
+            domain: d,
+            issuingAuthority: knownDef.department
+          }))
+        };
+        schemes = [synthesizedScheme, ...schemes.filter((s) => s.id !== knownDef.canonicalId)].slice(0, 3);
+      }
+    } else {
+      schemes = schemes.slice(0, 3);
+    }
     const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
     const targetScheme = schemes[0];
     const [roadmapData, checklistData] = await Promise.all([
       targetScheme ? getApplicationRoadmap(targetScheme.id).catch(() => null) : null,
       targetScheme ? getDocumentPreparationChecklist(targetScheme.id).catch(() => null) : null
     ]);
-    const portalUrl = roadmapData?.officialApplicationPortal || targetScheme?.officialUrl || documents[0]?.url || "https://www.india.gov.in";
+    const portalUrl = knownDef?.defaultPortalUrl || roadmapData?.officialApplicationPortal || targetScheme?.officialUrl || documents[0]?.url || "https://www.india.gov.in";
     const roadmap = {
       title: targetScheme ? `${targetScheme.schemeName} Application Roadmap` : "Government Scheme Application Roadmap",
       isSchemeSpecific: Boolean(targetScheme),
@@ -9592,7 +10723,17 @@ async function processVoiceCitizenRequest(request) {
     };
     let spokenText = "";
     let displayText = "";
-    if (schemes.length === 0) {
+    if (schemeIdentity.isRecognizedScheme) {
+      const synthesized = await synthesizeSchemeAnswer({
+        schemeIdentity,
+        userQuestion: sanitizedMessage,
+        sources: discoveredSources,
+        language: lang,
+        knownDefinition: knownDef
+      });
+      spokenText = synthesized.spokenText;
+      displayText = synthesized.answer;
+    } else if (schemes.length === 0) {
       if (lang === "hi") {
         spokenText = "\u092E\u0941\u091D\u0947 \u0906\u092A\u0915\u0940 \u0916\u094B\u091C \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930 \u0915\u094B\u0908 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092F\u094B\u091C\u0928\u093E \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940\u0964 \u0915\u0943\u092A\u092F\u093E \u0905\u092A\u0928\u0947 \u092A\u094D\u0930\u0936\u094D\u0928 \u0915\u094B \u0925\u094B\u0921\u093C\u093E \u092C\u0926\u0932\u0915\u0930 \u092A\u0942\u091B\u0947\u0902\u0964";
       } else if (lang === "mr") {
@@ -9657,7 +10798,45 @@ async function processVoiceCitizenRequest(request) {
     }, lang);
   }
   if (intent === "ELIGIBILITY_ASSESSMENT") {
-    let targetScheme = sessionState.currentSchemeId ? await getSchemeByIdOrSlug(sessionState.currentSchemeId) : null;
+    const knownDef = KNOWN_SCHEME_REGISTRY.find((d) => d.canonicalId === schemeIdentity.canonicalId);
+    const hasExplicitSchemeInMessage = schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== "sch-unknown";
+    let targetScheme = hasExplicitSchemeInMessage ? await getSchemeByIdOrSlug(schemeIdentity.canonicalId) : sessionState.currentSchemeId ? await getSchemeByIdOrSlug(sessionState.currentSchemeId) : null;
+    if (!targetScheme) {
+      if (schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== "sch-unknown") {
+        targetScheme = await getSchemeByIdOrSlug(schemeIdentity.canonicalId);
+        if (!targetScheme && knownDef) {
+          targetScheme = {
+            id: knownDef.canonicalId,
+            schemeName: knownDef.schemeName,
+            shortName: knownDef.commonName,
+            slug: knownDef.canonicalId,
+            administeringMinistry: knownDef.department,
+            department: knownDef.department,
+            jurisdiction: knownDef.jurisdiction,
+            state: knownDef.state,
+            category: "Welfare",
+            description: knownDef.summary,
+            benefits: knownDef.benefitsKeyPoints.join("; "),
+            eligibilityConditions: knownDef.eligibilityKeyPoints,
+            requiredDocuments: knownDef.documentsKeyPoints,
+            applicationProcedure: {
+              mode: "ONLINE",
+              steps: ["Apply on official portal: " + knownDef.defaultPortalUrl],
+              officialPortalUrl: knownDef.defaultPortalUrl
+            },
+            officialUrl: knownDef.defaultPortalUrl,
+            sourceCitations: knownDef.officialDomains.map((d) => ({
+              title: `${knownDef.commonName} Guidelines`,
+              url: `https://${d}`,
+              domain: d,
+              issuingAuthority: knownDef.department
+            })),
+            status: "ACTIVE",
+            lastVerifiedDate: (/* @__PURE__ */ new Date()).toISOString()
+          };
+        }
+      }
+    }
     if (!targetScheme) {
       const lmsg = sanitizedMessage.toLowerCase();
       if (lmsg.includes("kisan") || lmsg.includes("\u0915\u093F\u0938\u093E\u0928") || lmsg.includes("\u0936\u0947\u0924\u0915\u0930\u0940")) {
@@ -9665,12 +10844,33 @@ async function processVoiceCitizenRequest(request) {
       } else if (lmsg.includes("solar") || lmsg.includes("\u0938\u094C\u0930") || lmsg.includes("\u092A\u0902\u092A")) {
         targetScheme = await getSchemeByIdOrSlug("sch-maha-saur-pump");
       } else if (lmsg.includes("scholarship") || lmsg.includes("\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940") || lmsg.includes("\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F")) {
-        targetScheme = await getSchemeByIdOrSlug("sch-maha-shahu-maharaj");
-      } else {
-        targetScheme = await getSchemeByIdOrSlug("sch-pm-kisan");
+        targetScheme = await getSchemeByIdOrSlug("sch-mahadbt-scholarship") || await getSchemeByIdOrSlug("sch-maha-shahu-maharaj");
       }
     }
-    const schemeId = targetScheme?.id || "sch-pm-kisan";
+    if (!targetScheme) {
+      const notFoundMsg = lang === "mr" ? `"${sanitizedMessage}" \u092C\u093E\u092C\u0924 \u0915\u094B\u0923\u0924\u0940\u0939\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u0936\u093E\u0938\u0915\u0940\u092F \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u092E\u093E\u0939\u093F\u0924\u0940 \u0909\u092A\u0932\u092C\u094D\u0927 \u0928\u093E\u0939\u0940. \u0915\u0943\u092A\u092F\u093E \u0905\u0927\u093F\u0915\u0943\u0924 \u092F\u094B\u091C\u0928\u0947\u091A\u0947 \u0928\u093E\u0935 \u0938\u093E\u0902\u0917\u093E.` : lang === "hi" ? `"${sanitizedMessage}" \u0915\u0947 \u0932\u093F\u090F \u0915\u094B\u0908 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u091C\u093E\u0928\u0915\u093E\u0930\u0940 \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940\u0964 \u0915\u0943\u092A\u092F\u093E \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0928\u093E\u092E \u092C\u0924\u093E\u090F\u0902\u0964` : `No official eligibility information could be confirmed for "${sanitizedMessage}". Please check the official scheme name.`;
+      return normalizeVoiceResponse({
+        intent: "ELIGIBILITY_ASSESSMENT",
+        spokenText: notFoundMsg,
+        displayText: notFoundMsg,
+        language: lang,
+        sessionState: { ...sessionState, mode: "IDLE" },
+        documents: [],
+        citations: []
+      }, lang);
+    }
+    let discoveredSources = [];
+    try {
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+        provider: "tavily",
+        tavilyOptions: { schemeIdentity }
+      });
+      discoveredSources = discovery.sources || [];
+    } catch (e) {
+      console.warn("[voiceAssistant] Tavily discovery in eligibility:", e.message);
+    }
+    const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
+    const schemeId = targetScheme.id;
     const questions = SCHEME_PROGRESSIVE_QUESTIONS[schemeId] || SCHEME_PROGRESSIVE_QUESTIONS["sch-pm-kisan"];
     const currentProfile = { ...sessionState.eligibilityProfile || {} };
     let qIdx = sessionState.activeQuestionIndex ?? 0;
@@ -9687,25 +10887,55 @@ async function processVoiceCitizenRequest(request) {
         currentProfile.state = isAffirmative ? "Maharashtra" : "Other";
       } else if (activeQ.field === "hasElectricityConnection") {
         currentProfile.hasElectricityConnection = isAffirmative ? true : false;
+      } else if (activeQ.field === "isMaharashtraResidentWoman") {
+        currentProfile.state = isAffirmative ? "Maharashtra" : "Other";
+        currentProfile.gender = isAffirmative ? "FEMALE" : "OTHER";
+        currentProfile.age = 30;
+      } else if (activeQ.field === "isFamilyIncomeUnderThreshold") {
+        currentProfile.annualIncome = isAffirmative ? 15e4 : 35e4;
+        currentProfile.isTaxPayee = isAffirmative ? false : true;
+      } else if (activeQ.field === "isSeccOrSenior70") {
+        currentProfile.isSeccDeprived = isAffirmative ? true : false;
+      } else if (activeQ.field === "isMaharashtraStudent") {
+        currentProfile.state = isAffirmative ? "Maharashtra" : "Other";
+        currentProfile.isStudent = true;
+        currentProfile.annualIncome = isAffirmative ? 2e5 : 9e5;
       }
       qIdx++;
     }
     if (qIdx < questions.length) {
       const nextQ = questions[qIdx];
       const localized = nextQ[lang] || nextQ.en;
+      let synthesizedAnswer = null;
+      if (sessionState.mode !== "ELIGIBILITY") {
+        synthesizedAnswer = await synthesizeSchemeAnswer({
+          schemeIdentity,
+          userQuestion: sanitizedMessage,
+          sources: discoveredSources,
+          language: lang,
+          knownDefinition: knownDef
+        });
+      }
+      const displayText2 = synthesizedAnswer ? `${synthesizedAnswer.answer}
+
+---
+**Self-Assessment Step 1 of ${questions.length}**: ${localized.question}
+
+*Why this is required*: ${localized.rationale}` : `**Question ${qIdx + 1} of ${questions.length}**: ${localized.question}
+
+*Why this is required*: ${localized.rationale}`;
+      const spokenText2 = synthesizedAnswer ? synthesizedAnswer.spokenText : `${localized.question} ${localized.rationale}`;
       return normalizeVoiceResponse({
         intent: "ELIGIBILITY_ASSESSMENT",
-        spokenText: `${localized.question} ${localized.rationale}`,
-        displayText: `**Question ${qIdx + 1} of ${questions.length}**: ${localized.question}
-
-*Why this is required*: ${localized.rationale}`,
+        spokenText: spokenText2,
+        displayText: displayText2,
         language: lang,
         sessionState: {
           ...sessionState,
           mode: "ELIGIBILITY",
           currentSchemeId: schemeId,
           schemeId,
-          currentSchemeName: targetScheme?.schemeName,
+          currentSchemeName: targetScheme.schemeName,
           eligibilityProfile: currentProfile,
           activeQuestionIndex: qIdx,
           collectedAnswers: {
@@ -9713,6 +10943,7 @@ async function processVoiceCitizenRequest(request) {
             ...qIdx > 0 ? { [`step${qIdx}`]: sanitizedMessage } : {}
           }
         },
+        documents,
         actionPayload: {
           eligibilityStep: {
             question: localized.question,
@@ -9720,7 +10951,8 @@ async function processVoiceCitizenRequest(request) {
             rationale: localized.rationale,
             options: localized.options,
             isComplete: false
-          }
+          },
+          documents
         }
       }, lang);
     }
@@ -9729,11 +10961,11 @@ async function processVoiceCitizenRequest(request) {
     let displayText = "";
     if (assessment.overallStatus === "POTENTIALLY_ELIGIBLE") {
       if (lang === "hi") {
-        spokenText = `\u092A\u094D\u0930\u093E\u0930\u0902\u092D\u093F\u0915 \u092E\u0942\u0932\u094D\u092F\u093E\u0902\u0915\u0928 \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930, \u0906\u092A ${targetScheme?.schemeName} \u0915\u0947 \u0932\u093F\u090F \u0938\u0902\u092D\u093E\u0935\u093F\u0924 \u0930\u0942\u092A \u0938\u0947 \u092A\u093E\u0924\u094D\u0930 \u0939\u0948\u0902\u0964 \u0938\u0930\u0915\u093E\u0930\u0940 \u0905\u0902\u0924\u093F\u092E \u0938\u094D\u0935\u0940\u0915\u0943\u0924\u093F \u092E\u0942\u0932 \u0926\u0938\u094D\u0924\u093E\u0935\u0947\u091C\u094B\u0902 \u0915\u0947 \u0938\u0924\u094D\u092F\u093E\u092A\u0928 \u0915\u0947 \u092C\u093E\u0926 \u0939\u0940 \u092E\u093F\u0932\u0924\u0940 \u0939\u0948\u0964`;
+        spokenText = `\u092A\u094D\u0930\u093E\u0930\u0902\u092D\u093F\u0915 \u092E\u0942\u0932\u094D\u092F\u093E\u0902\u0915\u0928 \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930, \u0906\u092A ${targetScheme.schemeName} \u0915\u0947 \u0932\u093F\u090F \u0938\u0902\u092D\u093E\u0935\u093F\u0924 \u0930\u0942\u092A \u0938\u0947 \u092A\u093E\u0924\u094D\u0930 \u0939\u0948\u0902\u0964 \u0938\u0930\u0915\u093E\u0930\u0940 \u0905\u0902\u0924\u093F\u092E \u0938\u094D\u0935\u0940\u0915\u0943\u0924\u093F \u092E\u0942\u0932 \u0926\u0938\u094D\u0924\u093E\u0935\u0947\u091C\u094B\u0902 \u0915\u0947 \u0938\u0924\u094D\u092F\u093E\u092A\u0928 \u0915\u0947 \u092C\u093E\u0926 \u0939\u0940 \u092E\u093F\u0932\u0924\u0940 \u0939\u0948\u0964`;
       } else if (lang === "mr") {
-        spokenText = `\u092A\u094D\u0930\u093E\u0925\u092E\u093F\u0915 \u092E\u0942\u0932\u094D\u092F\u093E\u0902\u0915\u0928\u093E\u0928\u0941\u0938\u093E\u0930, \u0906\u092A\u0923 ${targetScheme?.schemeName} \u0938\u093E\u0920\u0940 \u0938\u0902\u092D\u093E\u0935\u094D\u092F\u0924\u0903 \u092A\u093E\u0924\u094D\u0930 \u0906\u0939\u093E\u0924. \u0905\u0902\u0924\u093F\u092E \u092E\u0902\u091C\u0941\u0930\u0940 \u092E\u0942\u0933 \u0915\u093E\u0917\u0926\u092A\u0924\u094D\u0930\u093E\u0902\u091A\u094D\u092F\u093E \u0936\u093E\u0938\u0915\u0940\u092F \u092A\u0921\u0924\u093E\u0933\u0923\u0940\u0928\u0902\u0924\u0930\u091A \u092E\u093F\u0933\u0924\u0947.`;
+        spokenText = `\u092A\u094D\u0930\u093E\u0925\u092E\u093F\u0915 \u092E\u0942\u0932\u094D\u092F\u093E\u0902\u0915\u0928\u093E\u0928\u0941\u0938\u093E\u0930, \u0906\u092A\u0923 ${targetScheme.schemeName} \u0938\u093E\u0920\u0940 \u0938\u0902\u092D\u093E\u0935\u094D\u092F\u0924\u0903 \u092A\u093E\u0924\u094D\u0930 \u0906\u0939\u093E\u0924. \u0905\u0902\u0924\u093F\u092E \u092E\u0902\u091C\u0941\u0930\u0940 \u092E\u0942\u0933 \u0915\u093E\u0917\u0926\u092A\u0924\u094D\u0930\u093E\u0902\u091A\u094D\u092F\u093E \u0936\u093E\u0938\u0915\u0940\u092F \u092A\u0921\u0924\u093E\u0933\u0923\u0940\u0928\u0902\u0924\u0930\u091A \u092E\u093F\u0933\u0924\u0947.`;
       } else {
-        spokenText = `Based on statutory preliminary criteria, you are Potentially Eligible for ${targetScheme?.schemeName}. Government sanction is subject to physical verification.`;
+        spokenText = `Based on statutory preliminary criteria, you are Potentially Eligible for ${targetScheme.schemeName}. Government sanction is subject to physical verification.`;
       }
     } else if (assessment.overallStatus === "CRITERIA_UNMET") {
       if (lang === "hi") {
@@ -9741,7 +10973,7 @@ async function processVoiceCitizenRequest(request) {
       } else if (lang === "mr") {
         spokenText = `\u0926\u093F\u0932\u0947\u0932\u094D\u092F\u093E \u092E\u093E\u0939\u093F\u0924\u0940\u0928\u0941\u0938\u093E\u0930, \u0906\u092A\u0923 \u092F\u093E \u092F\u094B\u091C\u0928\u0947\u091A\u094D\u092F\u093E \u0915\u093E\u0939\u0940 \u0905\u0928\u093F\u0935\u093E\u0930\u094D\u092F \u0905\u091F\u0940 \u092A\u0942\u0930\u094D\u0923 \u0915\u0930\u0924 \u0928\u093E\u0939\u0940. \u0915\u0943\u092A\u092F\u093E \u0924\u092A\u0936\u0940\u0932 \u0924\u092A\u093E\u0938\u093E.`;
       } else {
-        spokenText = `Based on your responses, certain mandatory statutory conditions for ${targetScheme?.schemeName} are unmet.`;
+        spokenText = `Based on your responses, certain mandatory statutory conditions for ${targetScheme.schemeName} are unmet.`;
       }
     } else {
       if (lang === "hi") {
@@ -9769,6 +11001,7 @@ ${assessment.summaryExplanation}
         mode: "IDLE",
         activeQuestionIndex: 0
       },
+      documents,
       actionPayload: {
         eligibilityStep: {
           question: "Eligibility assessment completed",
@@ -9776,9 +11009,10 @@ ${assessment.summaryExplanation}
           rationale: "All statutory preliminary conditions evaluated.",
           isComplete: true,
           finalAssessment: assessment
-        }
+        },
+        documents
       },
-      citations: (targetScheme?.sourceCitations || []).map((c) => ({
+      citations: (targetScheme.sourceCitations || []).map((c) => ({
         title: c.title,
         url: c.url,
         domain: c.domain,
@@ -9787,16 +11021,18 @@ ${assessment.summaryExplanation}
     }, lang);
   }
   if (intent === "APPLICATION_ASSISTANCE") {
-    const lmsg = sanitizedMessage.toLowerCase();
-    let targetSchemeId = sessionState.currentSchemeId || "sch-pm-kisan";
-    if (lmsg.includes("solar") || lmsg.includes("\u0938\u094C\u0930")) {
-      targetSchemeId = "sch-maha-saur-pump";
-    } else if (lmsg.includes("scholarship") || lmsg.includes("\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940") || lmsg.includes("\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940") || lmsg.includes("mahadbt")) {
-      targetSchemeId = "sch-maha-shahu-maharaj";
+    const knownDef = KNOWN_SCHEME_REGISTRY.find((d) => d.canonicalId === schemeIdentity.canonicalId);
+    const hasExplicitSchemeInMessage = schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== "sch-unknown";
+    let targetSchemeId = hasExplicitSchemeInMessage ? schemeIdentity.canonicalId : sessionState.currentSchemeId || schemeIdentity.canonicalId || "sch-pm-kisan";
+    if (targetSchemeId === "sch-unknown") {
+      targetSchemeId = "sch-pm-kisan";
     }
     let discoveredSources = [];
     try {
-      const discovery = await discoverAuthoritativeSources(sanitizedMessage, { provider: "tavily" });
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+        provider: "tavily",
+        tavilyOptions: { schemeIdentity }
+      });
       discoveredSources = discovery.sources || [];
     } catch (e) {
       console.warn("[voiceAssistant] Tavily discovery in application assistance:", e.message);
@@ -9806,12 +11042,12 @@ ${assessment.summaryExplanation}
       getDocumentPreparationChecklist(targetSchemeId)
     ]);
     const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
-    const portalUrl = roadmapData?.officialApplicationPortal || documents[0]?.url || "https://www.india.gov.in";
+    const portalUrl = knownDef?.defaultPortalUrl || roadmapData?.officialApplicationPortal || documents[0]?.url || "https://www.india.gov.in";
     const portalName = portalUrl.replace(/^https?:\/\//, "").split("/")[0];
     const docList = checklistData?.allDocuments || checklistData?.items || roadmapData?.requiredDocuments || [];
     const docNames = docList.slice(0, 3).map((d) => d.documentName).join(", ");
     const onlineSteps = roadmapData?.stepByStepInstructions?.online || [];
-    const schemeName = roadmapData?.schemeName || targetSchemeId;
+    const schemeName = knownDef?.schemeName || roadmapData?.schemeName || targetSchemeId;
     const appMethod = roadmapData?.applicationMethod || "ONLINE";
     const roadmap = {
       title: `${schemeName} \u2014 Official Application Roadmap`,
@@ -12183,6 +13419,14 @@ export {
  * 
  * Strictly grounded in verified official sovereign sources (.gov.in, .nic.in).
  * Never claims live tracking or unauthorized government approval authority.
+ */
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ * 
+ * GovVerify AI — Production Scheme Identity & Entity Resolution Service
+ * Resolves exact government schemes across Central and State jurisdictions.
+ * Prevents cross-scheme contamination (e.g., returning PM-KISAN for Ladki Bahin).
  */
 /**
  * @license

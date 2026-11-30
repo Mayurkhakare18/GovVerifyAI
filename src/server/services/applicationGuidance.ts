@@ -192,6 +192,11 @@ export interface AIAssistantResponse {
 // ==============================================================================
 
 const SCHEME_ALIAS_MAP: Record<string, string> = {
+  'sch-maha-ladki-bahin': 'ladki-bahin',
+  'ladki-bahin': 'ladki-bahin',
+  'majhi-ladki-bahin': 'ladki-bahin',
+  'ladki-bahin-yojana': 'ladki-bahin',
+  'ladli-behna': 'ladki-bahin',
   'sch-pm-kisan': 'pm-kisan',
   pmkisan: 'pm-kisan',
   'kisan-samman': 'pm-kisan',
@@ -217,6 +222,190 @@ const SCHEME_ALIAS_MAP: Record<string, string> = {
 
 // Additional verified schemes catalog (Maharashtra state + Central MSME)
 const EXTENDED_SCHEMES_CATALOG: KnownServiceRecord[] = [
+  {
+    id: 'ladki-bahin',
+    keywords: [
+      'ladki bahin',
+      'majhi ladki bahin',
+      'mukhyamantri majhi ladki bahin',
+      'ladki bahin yojana',
+      'लाडकी बहीण',
+      'माझी लाडकी बहीण',
+    ],
+    schemeOrServiceName: 'Mukhyamantri Majhi Ladki Bahin Yojana',
+    alternativeNamesOrAbbreviations: ['Majhi Ladki Bahin', 'Ladki Bahin Yojana', 'लाडकी बहीण'],
+    departmentOrMinistry: 'Women and Child Development Department, Government of Maharashtra',
+    jurisdiction: 'STATE',
+    stateOrUtName: 'Maharashtra',
+    shortDescription:
+      'Monthly direct financial support of Rs 1,500 for eligible women aged 21 to 65 residing in Maharashtra.',
+    benefitsDescription:
+      'Rs 1,500 per month transferred directly to beneficiary bank account via DBT (Rs 18,000 annually).',
+    whoMayQualify: [
+      'Resident woman of Maharashtra state aged 21 to 65 years.',
+      'Family annual income under Rs 2.5 Lakhs (Orange/Yellow ration card holders).',
+      'Aadhaar-linked active bank account.',
+      'Not a taxpayer or permanent government employee family.',
+    ],
+    officialInformationUrl: 'https://ladkibahin.maharashtra.gov.in',
+    officialPortalUrl: 'https://ladkibahin.maharashtra.gov.in',
+    applicationUrl: 'https://ladkibahin.maharashtra.gov.in',
+    portalTitle: 'Mukhyamantri Majhi Ladki Bahin Portal',
+    applicationSteps: [
+      'Visit official portal ladkibahin.maharashtra.gov.in or authorized Nari Shakti Doot mobile application.',
+      'Register mobile number and complete OTP verification.',
+      'Enter personal, Aadhaar, and family income details.',
+      'Upload Maharashtra Domicile / 15-year Ration card and Bank passbook scan.',
+      'Submit the Hamipatra self-declaration form online.',
+    ],
+    offlineSteps: [
+      'Visit your local Anganwadi Kendra, Gram Panchayat, or Maha e-Seva Kendra.',
+      'Obtain physical application form and fill applicant details.',
+      'Attach self-attested photocopies of Aadhaar, Domicile, and Bank Passbook.',
+      'Anganwadi Sevika registers form on official portal and issues receipt.',
+    ],
+    requiredDocuments: [
+      {
+        id: 'doc-aadhaar-ladki',
+        name: 'Aadhaar Card',
+        description: 'Identity proof of female applicant with linked mobile number.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Unique Identification Authority of India (UIDAI)',
+        whereToObtain: {
+          issuingAuthority: 'UIDAI',
+          officialPortalOrOffice: 'myAadhaar (https://myaadhaar.uidai.gov.in)',
+          sourceUrl: 'https://myaadhaar.uidai.gov.in',
+          procedureSummary: 'Download e-Aadhaar from myAadhaar portal or visit nearest Aadhaar Seva Kendra.',
+        },
+      },
+      {
+        id: 'doc-domicile-ladki',
+        name: 'Maharashtra Domicile Certificate or 15-Year Ration Card',
+        description: 'Proof of continuous residence in Maharashtra state for at least 15 years.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Revenue Department / Tahsildar, Government of Maharashtra',
+        whereToObtain: {
+          issuingAuthority: 'Revenue Department, Government of Maharashtra',
+          officialPortalOrOffice: 'Aaple Sarkar (https://aaplesarkar.mahaonline.gov.in)',
+          sourceUrl: 'https://aaplesarkar.mahaonline.gov.in',
+          procedureSummary: 'Apply online on Aaple Sarkar or visit nearest Tahsil office/Maha e-Seva Kendra.',
+        },
+      },
+      {
+        id: 'doc-income-ladki',
+        name: 'Income Certificate (under Rs 2.5 Lakh) or Yellow/Orange Ration Card',
+        description: 'Proof that annual family income does not exceed Rs 2.5 Lakh.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Revenue Department, Government of Maharashtra',
+        whereToObtain: {
+          issuingAuthority: 'Revenue Department, Government of Maharashtra',
+          officialPortalOrOffice: 'Aaple Sarkar / Tahsildar',
+          sourceUrl: 'https://aaplesarkar.mahaonline.gov.in',
+          procedureSummary: 'Obtain from Tahsildar or present valid Yellow/Orange Ration Card.',
+        },
+      },
+      {
+        id: 'doc-bank-ladki',
+        name: 'Aadhaar-Linked Bank Account Passbook',
+        description: 'Bank passbook copy showing active Aadhaar-seeded DBT bank account.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Bank / Post Office',
+        whereToObtain: {
+          issuingAuthority: 'Bank / Post Office',
+          officialPortalOrOffice: 'Bank Branch',
+          procedureSummary: 'Obtain passbook or bank statement showing active NPCI DBT mapping.',
+        },
+      },
+      {
+        id: 'doc-hamipatra-ladki',
+        name: 'Hamipatra (Self-Declaration Form)',
+        description: 'Standard self-declaration confirming eligibility conditions.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Women and Child Development Department, Maharashtra',
+        whereToObtain: {
+          issuingAuthority: 'Women and Child Development Department, Maharashtra',
+          officialPortalOrOffice: 'ladkibahin.maharashtra.gov.in',
+          sourceUrl: 'https://ladkibahin.maharashtra.gov.in',
+          procedureSummary: 'Download from portal or obtain free copy from Anganwadi Kendra.',
+        },
+      },
+    ],
+    applicationDeadline: null,
+    applicationFees: 'Free of cost (No application fee)',
+    approvalStages: [
+      {
+        stageNumber: 1,
+        stageName: 'Application Submission & Token Issuance',
+        responsibleEntity: 'Anganwadi Sevika / Online Portal',
+        description: 'Citizen submits online or offline application and receives reference token.',
+        estimatedTimelineOrNote: 'Immediate upon online submission',
+      },
+      {
+        stageNumber: 2,
+        stageName: 'Field Scrutiny & Scrutiny by Ward/Panchayat Committee',
+        responsibleEntity: 'Ward / Gram Panchayat Committee & CDPO',
+        description: 'Verification of age, domicile, and income documents against government databases.',
+        estimatedTimelineOrNote: '7 to 15 working days',
+      },
+      {
+        stageNumber: 3,
+        stageName: 'Direct Benefit Transfer (DBT) Disbursement',
+        responsibleEntity: 'Women and Child Development Department & NPCI',
+        description: 'Monthly disbursement of ₹1,500 directly into Aadhaar-seeded bank account.',
+        estimatedTimelineOrNote: 'Monthly continuous transfer',
+      },
+    ],
+    grievanceOrContact: {
+      helplinePhone: '181',
+      grievancePortalName: 'Women and Child Development Department, Maharashtra',
+      grievancePortalUrl: 'https://womenchild.maharashtra.gov.in',
+    },
+    eligibilityCriteria: [
+      {
+        id: 'ladki-crit-age',
+        title: 'Age Eligibility (21 to 65 Years)',
+        question: 'Are you a female resident of Maharashtra aged between 21 and 65 years?',
+        category: 'age',
+        options: [
+          {
+            label: 'Yes, I am a woman aged between 21 and 65',
+            value: 'yes_age',
+            isEligibleMatch: true,
+            explanation: 'Meets the statutory age window for Mukhyamantri Majhi Ladki Bahin Yojana.',
+          },
+          {
+            label: 'No, I am under 21 or above 65',
+            value: 'no_age',
+            isEligibleMatch: false,
+            explanation: 'Scheme guidelines restrict beneficiary eligibility to women aged 21-65 years.',
+          },
+        ],
+        officialRequirementDescription: 'Applicant must be a woman resident of Maharashtra aged between 21 and 65 years.',
+      },
+      {
+        id: 'ladki-crit-income',
+        title: 'Family Annual Income Under ₹2.5 Lakh',
+        question: 'Is your family annual income under ₹2.5 Lakh (or do you hold a Yellow/Orange Ration Card)?',
+        category: 'income',
+        options: [
+          {
+            label: 'Yes, family income is under ₹2.5 Lakh (or Yellow/Orange ration cardholder)',
+            value: 'yes_income',
+            isEligibleMatch: true,
+            explanation: 'Meets the economic threshold for Ladki Bahin financial assistance.',
+          },
+          {
+            label: 'No, annual family income exceeds ₹2.5 Lakh',
+            value: 'no_income',
+            isEligibleMatch: false,
+            explanation: 'Families with annual income exceeding ₹2.5 Lakh are not eligible.',
+          },
+        ],
+        officialRequirementDescription: 'Annual family income must not exceed ₹2,50,000.',
+      },
+    ],
+    followUpAnswers: {},
+  },
   {
     id: 'maha-solar-pump',
     keywords: ['maha solar pump', 'saur krushi pump', 'magel tyala', 'solar pump maharashtra'],

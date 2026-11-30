@@ -43,6 +43,13 @@ export interface TavilyDiscoveryOptions {
   mockResults?: TavilySearchResultItem[];
   mockError?: { status: number; message: string };
   timeoutMs?: number;
+  schemeIdentity?: {
+    canonicalId: string;
+    schemeName: string;
+    commonName: string;
+    aliases: string[];
+    isDeliberatelyNonexistent?: boolean;
+  };
 }
 
 export class TavilySearchError extends Error {
@@ -94,6 +101,11 @@ export const OFFICIAL_INDIAN_DOMAINS = [
   'rbi.org.in',
   'sebi.gov.in',
   'sci.gov.in',
+  'maharashtra.gov.in',
+  'pmkisan.gov.in',
+  'pmjay.gov.in',
+  'scholarships.gov.in',
+  'mahadiscom.in',
 ];
 
 /**
@@ -169,7 +181,35 @@ export async function executeTavilySearch(
       throw error;
     }
 
-    const data: TavilySearchApiResponse = await response.json();
+    let data: TavilySearchApiResponse = await response.json();
+
+    // If official domain restriction returned 0 results, execute a broadened fallback search
+    if ((!data.results || data.results.length === 0) && !options?.mockResults) {
+      try {
+        const fallbackRes = await fetch('https://api.tavily.com/search', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            api_key: apiKey,
+            query: `${query} site:gov.in OR site:nic.in`,
+            search_depth: 'advanced',
+            include_raw_content: true,
+            max_results: 8,
+          }),
+        });
+        if (fallbackRes.ok) {
+          const fallbackData = await fallbackRes.json();
+          if (fallbackData.results && fallbackData.results.length > 0) {
+            data = fallbackData;
+          }
+        }
+      } catch {
+        // Keep initial empty data if fallback fails
+      }
+    }
+
     return data;
   } catch (err: any) {
     clearTimeout(timeoutId);
@@ -185,6 +225,80 @@ export async function executeTavilySearch(
     }
     throw err;
   }
+}
+
+/**
+ * Strict Scheme Relevance Guardrail:
+ * Validates that candidate page content belongs to the EXACT requested scheme.
+ * Prevents cross-scheme contamination (e.g., rejecting PM-KISAN pages for Ladki Bahin).
+ */
+export function validateSourceRelevance(
+  source: { title: string; url: string; extractedText?: string },
+  schemeIdentity?: {
+    canonicalId: string;
+    schemeName: string;
+    commonName: string;
+    aliases: string[];
+    isDeliberatelyNonexistent?: boolean;
+  }
+): { isRelevant: boolean; rejectionReason?: string } {
+  if (!schemeIdentity) return { isRelevant: true };
+
+  if (schemeIdentity.isDeliberatelyNonexistent || schemeIdentity.canonicalId === 'sch-unverified-nonexistent') {
+    return { isRelevant: false, rejectionReason: 'Query refers to an unverified or nonexistent scheme.' };
+  }
+
+  const titleLower = (source.title || '').toLowerCase();
+  const textLower = (source.extractedText || '').toLowerCase();
+  const urlLower = (source.url || '').toLowerCase();
+  const fullContent = `${titleLower} ${textLower} ${urlLower}`;
+
+  // Check if candidate source mentions ANY alias or name of the target scheme
+  const allTargetTerms = [
+    schemeIdentity.schemeName.toLowerCase(),
+    schemeIdentity.commonName.toLowerCase(),
+    ...schemeIdentity.aliases.map((a) => a.toLowerCase()),
+  ].filter((t) => t.length >= 3 && t !== 'scheme' && t !== 'yojana');
+
+  const hasTargetMention = allTargetTerms.some((term) => fullContent.includes(term));
+
+  if (!hasTargetMention) {
+    return {
+      isRelevant: false,
+      rejectionReason: `Source does not mention requested scheme "${schemeIdentity.commonName}".`,
+    };
+  }
+
+  // Cross-scheme protection:
+  // If target is Ladki Bahin, reject pages focused on PM-KISAN or PM-KUSUM
+  if (schemeIdentity.canonicalId === 'sch-maha-ladki-bahin') {
+    if (
+      (titleLower.includes('pm kisan') || titleLower.includes('pm-kisan') || titleLower.includes('pm kusum')) &&
+      !titleLower.includes('ladki') &&
+      !titleLower.includes('बहीण')
+    ) {
+      return {
+        isRelevant: false,
+        rejectionReason: 'Source belongs to PM-KISAN / PM-KUSUM, not Ladki Bahin Yojana.',
+      };
+    }
+  }
+
+  // If target is PM-KISAN, reject pages focused on Ladki Bahin or PM-JAY
+  if (schemeIdentity.canonicalId === 'sch-pm-kisan') {
+    if (
+      (titleLower.includes('ladki') || titleLower.includes('बहीण') || titleLower.includes('ayushman')) &&
+      !titleLower.includes('kisan') &&
+      !titleLower.includes('किसान')
+    ) {
+      return {
+        isRelevant: false,
+        rejectionReason: 'Source belongs to another scheme, not PM-KISAN.',
+      };
+    }
+  }
+
+  return { isRelevant: true };
 }
 
 /**
@@ -204,11 +318,15 @@ export function extractGroundedExcerpt(
   const clean = rawContent.replace(/\s+/g, ' ').trim();
   const lowerClaim = claimText.toLowerCase();
 
-  // Find significant keywords from claim (words with length >= 4)
-  const stopWords = new Set(['what', 'this', 'that', 'from', 'with', 'about', 'government', 'will', 'have', 'been', 'were', 'also', 'under', 'into']);
+  // Find significant keywords from claim (supporting English, Hindi, and Marathi Devanagari characters)
+  const stopWords = new Set([
+    'what', 'this', 'that', 'from', 'with', 'about', 'government', 'will', 'have', 'been', 'were', 'also', 'under', 'into',
+    'आहे', 'होते', 'यांचे', 'साठी', 'काय', 'आहेत', 'कसे', 'आणि', 'किंवा',
+    'योजना', 'scheme', 'yojana' // exclude common scheme generic terms from sole match
+  ]);
   const keywords = lowerClaim
-    .split(/[^a-zA-Z0-9]/)
-    .filter((w) => w.length >= 4 && !stopWords.has(w));
+    .split(/[^a-zA-Z0-9\u0900-\u097F]/)
+    .filter((w) => w.length >= 3 && !stopWords.has(w));
 
   // Search for the paragraph/sentence that has highest keyword overlap
   const sentences = clean.split(/(?<=[.?!])\s+/);
@@ -261,11 +379,14 @@ export async function discoverSourcesWithTavily(
   let groundingStatus: GroundingStatus = 'EMPTY_RESULTS';
   let groundingLimitation: string | undefined = undefined;
 
-  const searchQuery = `site:gov.in OR site:nic.in OR site:pib.gov.in "${trimmed.slice(0, 80)}"`;
+  const targetTerms = options?.schemeIdentity
+    ? `${options.schemeIdentity.commonName} ${options.schemeIdentity.schemeName} ${trimmed}`.trim()
+    : trimmed;
+  const searchQuery = `site:gov.in OR site:nic.in OR site:maharashtra.gov.in "${targetTerms.slice(0, 80)}"`;
   const searchQueries: string[] = [searchQuery];
 
   try {
-    const apiResponse = await executeTavilySearch(trimmed, options);
+    const apiResponse = await executeTavilySearch(targetTerms, options);
     const results = apiResponse.results || [];
 
     if (results.length === 0) {
@@ -376,6 +497,18 @@ export async function discoverSourcesWithTavily(
           authorityRationale: validation.authorityRationale,
         });
         continue;
+      }
+
+      // Guardrail 2.5: Scheme Relevance Filter (Prevents cross-scheme contamination)
+      if (options?.schemeIdentity) {
+        const relevance = validateSourceRelevance(
+          { title: item.title, url: validation.safeUrl || normalizedUrl, extractedText: groundedExcerpt },
+          options.schemeIdentity
+        );
+        if (!relevance.isRelevant) {
+          technicalLimitations.push(`Discarded unrelated candidate source: ${relevance.rejectionReason}`);
+          continue;
+        }
       }
 
       // Guardrail 3: Genuine Grounded Sovereign Evidence
