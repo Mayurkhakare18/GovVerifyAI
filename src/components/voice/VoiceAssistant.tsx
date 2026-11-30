@@ -317,22 +317,23 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
                 isLoading={isLoading}
                 onSpeakingChange={setIsAssistantSpeaking}
                 onSelectOption={(option) => handleSendMessage(option)}
-                onSelectSchemeAction={(schemeId, action) => {
+                onSelectSchemeAction={(schemeId, action, schemeName) => {
+                  const displayTitle = schemeName || schemeId;
                   if (action === 'eligibility') {
                     handleSendMessage(
                       language === 'mr'
-                        ? `या योजनेसाठी पात्रता तपासा: ${schemeId}`
+                        ? `या योजनेसाठी पात्रता तपासा: ${displayTitle} (${schemeId})`
                         : language === 'hi'
-                        ? `इस योजना के लिए पात्रता जांचें: ${schemeId}`
-                        : `Check eligibility criteria for scheme ID: ${schemeId}`
+                        ? `इस योजना के लिए पात्रता जांचें: ${displayTitle} (${schemeId})`
+                        : `Check eligibility criteria for ${displayTitle} (${schemeId})`
                     );
                   } else {
                     handleSendMessage(
                       language === 'mr'
-                        ? `या योजनेचा अर्ज मार्गदर्शक आणि कागदपत्रे दाखवा: ${schemeId}`
+                        ? `या योजनेचा अर्ज मार्गदर्शक आणि कागदपत्रे दाखवा: ${displayTitle} (${schemeId})`
                         : language === 'hi'
-                        ? `इस योजना का आवेदन रोडमैप और दस्तावेज दिखाएं: ${schemeId}`
-                        : `Show application roadmap and documents for scheme ID: ${schemeId}`
+                        ? `इस योजना का आवेदन रोडमैप और दस्तावेज दिखाएं: ${displayTitle} (${schemeId})`
+                        : `Show application roadmap and documents for ${displayTitle} (${schemeId})`
                     );
                   }
                 }}

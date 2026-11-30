@@ -237,4 +237,27 @@ describe('Scheme Search Integrity & Anti-Contamination Test Suite', () => {
     const relResultCorrect = validateSourceRelevance(correctResult, ladkiBahinIdentity);
     assert.strictEqual(relResultCorrect.isRelevant, true, 'Must accept Ladki Bahin result for Ladki Bahin query');
   });
+
+  // Action Chip Eligibility Test: "या योजनेसाठी पात्रता तपासा: sch-maha-ladki-bahin"
+  it('Action Chip: Successfully processes Marathi eligibility click for sch-maha-ladki-bahin', async () => {
+    const rawChipMessage = 'या योजनेसाठी पात्रता तपासा: sch-maha-ladki-bahin';
+    const identity = await identifyRequestedScheme(rawChipMessage, 'mr');
+    assert.strictEqual(identity.canonicalId, 'sch-maha-ladki-bahin', 'Must identify Ladki Bahin canonical ID');
+    assert.strictEqual(identity.isRecognizedScheme, true);
+
+    const response = await processVoiceCitizenRequest({
+      message: rawChipMessage,
+      language: 'mr',
+    });
+
+    assert.strictEqual(response.intent, 'ELIGIBILITY_ASSESSMENT');
+    assert.strictEqual(response.sessionState?.currentSchemeId, 'sch-maha-ladki-bahin');
+    assert.ok(response.progressiveEligibility, 'Must initiate progressive eligibility flow');
+    assert.strictEqual(response.progressiveEligibility.currentStep, 1);
+    assert.ok(
+      response.progressiveEligibility.question.includes('महिला') ||
+      response.progressiveEligibility.question.includes('२१'),
+      'Must ask about resident woman / age criteria'
+    );
+  });
 });

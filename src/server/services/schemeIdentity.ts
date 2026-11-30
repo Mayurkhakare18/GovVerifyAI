@@ -532,6 +532,30 @@ export async function identifyRequestedScheme(
     };
   }
 
+  // Check 2: Direct Scheme ID / Canonical ID pattern match (e.g. 'sch-maha-ladki-bahin', 'sch-pm-kisan')
+  for (const def of KNOWN_SCHEME_REGISTRY) {
+    const rawId = def.canonicalId.toLowerCase();
+    const shortId = rawId.replace('sch-', '');
+    if (lquery.includes(rawId) || (shortId.length > 5 && lquery.includes(shortId))) {
+      return {
+        canonicalId: def.canonicalId,
+        schemeName: def.schemeName,
+        commonName: def.commonName,
+        aliases: def.aliases,
+        jurisdiction: def.jurisdiction,
+        state: def.state,
+        department: def.department,
+        userQuestion: query,
+        requestedInformationType: infoType,
+        officialDomains: def.officialDomains,
+        isRecognizedScheme: true,
+        isDeliberatelyNonexistent: false,
+        isAmbiguous: false,
+        confidence: 1.0,
+      };
+    }
+  }
+
   // Check 2: Match against Known Scheme Registry with alias score ranking
   let bestMatch: KnownSchemeDefinition | null = null;
   let bestScore = 0;

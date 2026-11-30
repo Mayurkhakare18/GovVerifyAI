@@ -10031,6 +10031,28 @@ async function identifyRequestedScheme(rawQuery, language = "en") {
       confidence: 0
     };
   }
+  for (const def of KNOWN_SCHEME_REGISTRY) {
+    const rawId = def.canonicalId.toLowerCase();
+    const shortId = rawId.replace("sch-", "");
+    if (lquery.includes(rawId) || shortId.length > 5 && lquery.includes(shortId)) {
+      return {
+        canonicalId: def.canonicalId,
+        schemeName: def.schemeName,
+        commonName: def.commonName,
+        aliases: def.aliases,
+        jurisdiction: def.jurisdiction,
+        state: def.state,
+        department: def.department,
+        userQuestion: query,
+        requestedInformationType: infoType,
+        officialDomains: def.officialDomains,
+        isRecognizedScheme: true,
+        isDeliberatelyNonexistent: false,
+        isAmbiguous: false,
+        confidence: 1
+      };
+    }
+  }
   let bestMatch = null;
   let bestScore = 0;
   for (const def of KNOWN_SCHEME_REGISTRY) {

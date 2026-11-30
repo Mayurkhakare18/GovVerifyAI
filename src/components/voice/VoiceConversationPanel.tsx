@@ -44,7 +44,7 @@ interface VoiceConversationPanelProps {
   language: SupportedLanguage;
   isLoading?: boolean;
   onSelectOption?: (optionText: string) => void;
-  onSelectSchemeAction?: (schemeId: string, action: 'eligibility' | 'roadmap') => void;
+  onSelectSchemeAction?: (schemeId: string, action: 'eligibility' | 'roadmap', schemeName?: string) => void;
   onClearConversation?: () => void;
   onSpeakingChange?: (isSpeaking: boolean) => void;
   className?: string;
@@ -181,7 +181,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                             {onSelectSchemeAction && (
                               <button
                                 type="button"
-                                onClick={() => onSelectSchemeAction(scheme.id, 'eligibility')}
+                                onClick={() => onSelectSchemeAction(scheme.id, 'eligibility', scheme.schemeName || scheme.shortName)}
                                 className="px-3 py-1 rounded-lg bg-brand-blue hover:bg-brand-blue-hover text-white text-[11px] font-bold transition-colors flex items-center gap-1 shadow-2xs cursor-pointer"
                               >
                                 <span>{t('schemes.checkEligibility')}</span>
@@ -192,7 +192,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                             {onSelectSchemeAction && (
                               <button
                                 type="button"
-                                onClick={() => onSelectSchemeAction(scheme.id, 'roadmap')}
+                                onClick={() => onSelectSchemeAction(scheme.id, 'roadmap', scheme.schemeName || scheme.shortName)}
                                 className="px-3 py-1 rounded-lg bg-brand-softblue hover:bg-brand-softblue-border text-brand-blue text-[11px] font-semibold transition-colors cursor-pointer"
                               >
                                 {t('guidance.tabRoadmap')}
