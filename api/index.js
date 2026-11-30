@@ -10245,24 +10245,17 @@ async function synthesizeSchemeAnswer(params) {
       spokenText: notFoundText
     };
   }
-  if (sources.length === 0 && !knownDefinition) {
-    const emptyText = language === "mr" ? "\u092F\u093E \u092F\u094B\u091C\u0928\u0947\u092C\u093E\u092C\u0924 \u0909\u092A\u0932\u092C\u094D\u0927 \u0905\u0927\u093F\u0915\u0943\u0924 \u0938\u094D\u0930\u094B\u0924\u093E\u0902\u0915\u0921\u0942\u0928 \u0916\u093E\u0924\u094D\u0930\u0940\u0936\u0940\u0930 \u092E\u093E\u0939\u093F\u0924\u0940\u091A\u0940 \u092A\u0941\u0937\u094D\u091F\u0940 \u0939\u094B\u090A \u0936\u0915\u0932\u0940 \u0928\u093E\u0939\u0940. \u0915\u0943\u092A\u092F\u093E \u0938\u0902\u092C\u0902\u0927\u093F\u0924 \u0936\u093E\u0938\u0915\u0940\u092F \u0935\u093F\u092D\u093E\u0917\u093E\u0936\u0940 \u0938\u0902\u092A\u0930\u094D\u0915 \u0938\u093E\u0927\u093E\u0935\u093E." : language === "hi" ? "\u0905\u0928\u0941\u0930\u094B\u0927\u093F\u0924 \u092F\u094B\u091C\u0928\u093E \u0915\u0947 \u0932\u093F\u090F \u0909\u092A\u0932\u092C\u094D\u0927 \u0938\u094D\u0930\u094B\u0924\u094B\u0902 \u0938\u0947 \u0935\u093F\u0936\u094D\u0935\u0938\u0928\u0940\u092F \u091C\u093E\u0928\u0915\u093E\u0930\u0940 \u0915\u0940 \u092A\u0941\u0937\u094D\u091F\u093F \u0928\u0939\u0940\u0902 \u0915\u0940 \u091C\u093E \u0938\u0915\u0940\u0964 \u0915\u0943\u092A\u092F\u093E \u0938\u0902\u092C\u0902\u0927\u093F\u0924 \u0938\u0930\u0915\u093E\u0930\u0940 \u0935\u093F\u092D\u093E\u0917 \u0938\u0947 \u0938\u0902\u092A\u0930\u094D\u0915 \u0915\u0930\u0947\u0902\u0964" : "Reliable information for the requested scheme could not be confirmed from the available sources. Please try again later or consult the relevant government department.";
-    return {
-      answer: emptyText,
-      spokenText: emptyText
-    };
-  }
   const geminiStatus = getGeminiConfigStatus();
   if (geminiStatus.isConfigured) {
     try {
       const langName = language === "mr" ? "Marathi (Devanagari)" : language === "hi" ? "Hindi (Devanagari)" : "English";
-      const prompt = `You are GovVerify AI Sovereign Citizen Assistant (India).
-A citizen asked the following question: "${userQuestion}"
+      const prompt = `You are GovVerify AI Sovereign Citizen Assistant (India), a trusted official government verification engine.
+A citizen asked the following inquiry: "${userQuestion}"
 
-Exact Target Scheme Identity:
-- Scheme Name: ${schemeIdentity.schemeName} (${schemeIdentity.commonName})
+Exact Target Scheme/Topic:
+- Scheme/Topic Name: ${schemeIdentity.schemeName} (${schemeIdentity.commonName})
 - Jurisdiction: ${schemeIdentity.jurisdiction} ${schemeIdentity.state ? "(" + schemeIdentity.state + ")" : ""}
-- Department/Ministry: ${schemeIdentity.department || knownDefinition?.department || "Government Department"}
+- Department/Ministry: ${schemeIdentity.department || knownDefinition?.department || "Government of India / State Government"}
 - Requested Information Type: ${schemeIdentity.requestedInformationType}
 
 Verified Source Evidence:
@@ -10271,18 +10264,25 @@ ${knownDefinition ? `[Known Statutory Profile]:
 - Eligibility: ${knownDefinition.eligibilityKeyPoints.join("; ")}
 - Benefits: ${knownDefinition.benefitsKeyPoints.join("; ")}
 - Documents: ${knownDefinition.documentsKeyPoints.join("; ")}
+- Portal: ${knownDefinition.defaultPortalUrl}
 ` : ""}
 ${sources.map((s, i) => `[Source ${i + 1}: ${s.title} (${s.domain})]:
-${s.extractedText || s.title}`).join("\n\n")}
+${s.extractedText || s.title}
+URL: ${s.url}`).join("\n\n")}
 
 Strict Rules:
-1. Grounded Facts Only: Answer ONLY what is explicitly stated in the evidence for "${schemeIdentity.schemeName}".
-2. ZERO CROSS-SCHEME CONTAMINATION: Never mention or mix rules, benefit amounts, or criteria from ANY other government scheme (e.g. if the scheme is Ladki Bahin, never mention PM-KISAN, 6000 rupees, or landholding!).
-3. Answer the specific question directly (Eligibility criteria, benefits amount, documents required, or application portal).
+1. Truthful, Real-Time Grounding:
+   - If the inquiry is about a legitimate government welfare program, provide its verified eligibility, benefits amount, and official application portal.
+   - If the inquiry is about a viral social media rumor, scam, or unofficial claim (such as "Free Laptop scheme for all 12th pass students", "PM Free Laptop Yojana", or unsolicited cash gift links):
+     Clearly clarify whether an official Central Government scheme exists. Note that PIB Fact Check has repeatedly verified claims of a universal 'PM Free Laptop Scheme' as fake.
+     Warn citizens against fraudulent third-party registration links and fees.
+     Mention authentic merit-based state government initiatives (e.g. UP Digi Shakti, MP Pratibhashali Chhatra, Rajasthan Laptop Scheme) or genuine scholarship alternatives on National Scholarship Portal (scholarships.gov.in) if applicable.
+2. ZERO CROSS-SCHEME CONTAMINATION: Never mix rules, benefit amounts, or criteria from unrelated schemes (e.g. if the question is about students/laptops, never mention PM-KISAN, 6000 rupees for farmers, or Ladki Bahin!).
+3. Answer the citizen's specific question directly with authentic government facts and sovereign domain links (.gov.in, .nic.in).
 4. Language: Respond in ${langName}.
 5. Provide:
-   - "displayText": Detailed, well-formatted response with clear bullet points.
-   - "spokenText": Concise, natural 2-sentence summary (under 40 words) for voice synthesis.
+   - "displayText": Detailed, well-formatted response with clear bullet points and official links.
+   - "spokenText": Concise, natural 2-sentence conversational summary (under 45 words) suitable for voice audio output.
 Return valid JSON with keys "displayText" and "spokenText".`;
       const geminiRes = await generateContentWithFallback({
         model: GEMINI_FLASH_MODEL,
@@ -10302,6 +10302,12 @@ Return valid JSON with keys "displayText" and "spokenText".`;
     } catch (err) {
       console.warn("[synthesizeSchemeAnswer] Gemini synthesis fallback:", err.message);
     }
+  }
+  if (sources.length === 0 && !knownDefinition) {
+    return {
+      answer: "",
+      spokenText: ""
+    };
   }
   if (knownDefinition) {
     let spoken = "";
@@ -10723,7 +10729,7 @@ async function processVoiceCitizenRequest(request) {
     };
     let spokenText = "";
     let displayText = "";
-    if (schemeIdentity.isRecognizedScheme) {
+    try {
       const synthesized = await synthesizeSchemeAnswer({
         schemeIdentity,
         userQuestion: sanitizedMessage,
@@ -10731,31 +10737,38 @@ async function processVoiceCitizenRequest(request) {
         language: lang,
         knownDefinition: knownDef
       });
-      spokenText = synthesized.spokenText;
-      displayText = synthesized.answer;
-    } else if (schemes.length === 0) {
-      if (lang === "hi") {
-        spokenText = "\u092E\u0941\u091D\u0947 \u0906\u092A\u0915\u0940 \u0916\u094B\u091C \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930 \u0915\u094B\u0908 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092F\u094B\u091C\u0928\u093E \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940\u0964 \u0915\u0943\u092A\u092F\u093E \u0905\u092A\u0928\u0947 \u092A\u094D\u0930\u0936\u094D\u0928 \u0915\u094B \u0925\u094B\u0921\u093C\u093E \u092C\u0926\u0932\u0915\u0930 \u092A\u0942\u091B\u0947\u0902\u0964";
-      } else if (lang === "mr") {
-        spokenText = "\u0924\u0941\u092E\u091A\u094D\u092F\u093E \u0936\u094B\u0927 \u0928\u093F\u0915\u0937\u093E\u0928\u0941\u0938\u093E\u0930 \u0915\u094B\u0923\u0924\u0940\u0939\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u092F\u094B\u091C\u0928\u093E \u0906\u0922\u0933\u0932\u0940 \u0928\u093E\u0939\u0940. \u0915\u0943\u092A\u092F\u093E \u0935\u0947\u0917\u0933\u094D\u092F\u093E \u0936\u092C\u094D\u0926\u093E\u0902\u0924 \u0935\u093F\u091A\u093E\u0930\u0942\u0928 \u092A\u0939\u093E.";
-      } else {
-        spokenText = "I could not find an official government scheme matching those terms. Please try rephrasing your question.";
+      if (synthesized?.answer && synthesized.answer.length > 20) {
+        spokenText = synthesized.spokenText;
+        displayText = synthesized.answer;
       }
-      displayText = spokenText;
-    } else {
-      const topNames = schemes.map((s) => s.shortName || s.schemeName).join(", ");
-      if (lang === "hi") {
-        spokenText = `\u092E\u0941\u091D\u0947 \u0906\u092A\u0915\u0947 \u0932\u093F\u090F ${schemes.length} \u092A\u094D\u0930\u092E\u0941\u0916 \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E\u090F\u0902 \u092E\u093F\u0932\u0940 \u0939\u0948\u0902: ${topNames}\u0964 \u0905\u0927\u093F\u0915 \u0935\u093F\u0935\u0930\u0923 \u092F\u093E \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u091C\u093E\u0928\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F \u0915\u093F\u0938\u0940 \u092D\u0940 \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0928\u093E\u092E \u092C\u094B\u0932\u0947\u0902\u0964`;
-        displayText = `\u092E\u0941\u091D\u0947 \u0906\u092A\u0915\u0947 \u0932\u093F\u090F \u0928\u093F\u092E\u094D\u0928\u0932\u093F\u0916\u093F\u0924 ${schemes.length} \u092F\u094B\u091C\u0928\u093E\u090F\u0902 \u092E\u093F\u0932\u0940 \u0939\u0948\u0902:
-` + schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ""}) \u2014 ${s.benefits}`).join("\n\n");
-      } else if (lang === "mr") {
-        spokenText = `\u092E\u0932\u093E \u0906\u092A\u0932\u094D\u092F\u093E\u0938\u093E\u0920\u0940 ${schemes.length} \u092A\u094D\u0930\u092E\u0941\u0916 \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0938\u093E\u092A\u0921\u0932\u094D\u092F\u093E \u0906\u0939\u0947\u0924: ${topNames}. \u0905\u0927\u093F\u0915 \u092E\u093E\u0939\u093F\u0924\u0940 \u0915\u093F\u0902\u0935\u093E \u092A\u093E\u0924\u094D\u0930\u0924\u0947\u0938\u093E\u0920\u0940 \u092F\u094B\u091C\u0928\u0947\u091A\u0947 \u0928\u093E\u0935 \u0938\u093E\u0902\u0917\u093E.`;
-        displayText = `\u0906\u092A\u0932\u094D\u092F\u093E\u0938\u093E\u0920\u0940 \u0916\u093E\u0932\u0940\u0932 ${schemes.length} \u0905\u0927\u093F\u0915\u0943\u0924 \u092F\u094B\u091C\u0928\u093E \u0909\u092A\u0932\u092C\u094D\u0927 \u0906\u0939\u0947\u0924:
-` + schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ""}) \u2014 ${s.benefits}`).join("\n\n");
+    } catch (e) {
+      console.warn("[voiceAssistant] Dynamic synthesis notice:", e.message);
+    }
+    if (!displayText) {
+      if (schemes.length === 0) {
+        if (lang === "hi") {
+          spokenText = "\u092E\u0941\u091D\u0947 \u0906\u092A\u0915\u0940 \u0916\u094B\u091C \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930 \u0915\u094B\u0908 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092F\u094B\u091C\u0928\u093E \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u0940\u0964 \u0915\u0943\u092A\u092F\u093E \u0905\u092A\u0928\u0947 \u092A\u094D\u0930\u0936\u094D\u0928 \u0915\u094B \u0925\u094B\u0921\u093C\u093E \u092C\u0926\u0932\u0915\u0930 \u092A\u0942\u091B\u0947\u0902\u0964";
+        } else if (lang === "mr") {
+          spokenText = "\u0924\u0941\u092E\u091A\u094D\u092F\u093E \u0936\u094B\u0927 \u0928\u093F\u0915\u0937\u093E\u0928\u0941\u0938\u093E\u0930 \u0915\u094B\u0923\u0924\u0940\u0939\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u092F\u094B\u091C\u0928\u093E \u0906\u0922\u0933\u0932\u0940 \u0928\u093E\u0939\u0940. \u0915\u0943\u092A\u092F\u093E \u0935\u0947\u0917\u0933\u094D\u092F\u093E \u0936\u092C\u094D\u0926\u093E\u0902\u0924 \u0935\u093F\u091A\u093E\u0930\u0942\u0928 \u092A\u0939\u093E.";
+        } else {
+          spokenText = "I could not find an official government scheme matching those terms. Please try rephrasing your question.";
+        }
+        displayText = spokenText;
       } else {
-        spokenText = `I found ${schemes.length} official government schemes for you: ${topNames}. Speak a scheme name to assess your eligibility or view documents.`;
-        displayText = `Here are ${schemes.length} verified government schemes matching your inquiry:
+        const topNames = schemes.map((s) => s.shortName || s.schemeName).join(", ");
+        if (lang === "hi") {
+          spokenText = `\u092E\u0941\u091D\u0947 \u0906\u092A\u0915\u0947 \u0932\u093F\u090F ${schemes.length} \u092A\u094D\u0930\u092E\u0941\u0916 \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E\u090F\u0902 \u092E\u093F\u0932\u0940 \u0939\u0948\u0902: ${topNames}\u0964 \u0905\u0927\u093F\u0915 \u0935\u093F\u0935\u0930\u0923 \u092F\u093E \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u091C\u093E\u0928\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F \u0915\u093F\u0938\u0940 \u092D\u0940 \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0928\u093E\u092E \u092C\u094B\u0932\u0947\u0902\u0964`;
+          displayText = `\u092E\u0941\u091D\u0947 \u0906\u092A\u0915\u0947 \u0932\u093F\u090F \u0928\u093F\u092E\u094D\u0928\u0932\u093F\u0916\u093F\u0924 ${schemes.length} \u092F\u094B\u091C\u0928\u093E\u090F\u0902 \u092E\u093F\u0932\u0940 \u0939\u0948\u0902:
 ` + schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ""}) \u2014 ${s.benefits}`).join("\n\n");
+        } else if (lang === "mr") {
+          spokenText = `\u092E\u0932\u093E \u0906\u092A\u0932\u094D\u092F\u093E\u0938\u093E\u0920\u0940 ${schemes.length} \u092A\u094D\u0930\u092E\u0941\u0916 \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0938\u093E\u092A\u0921\u0932\u094D\u092F\u093E \u0906\u0939\u0947\u0924: ${topNames}. \u0905\u0927\u093F\u0915 \u092E\u093E\u0939\u093F\u0924\u0940 \u0915\u093F\u0902\u0935\u093E \u092A\u093E\u0924\u094D\u0930\u0924\u0947\u0938\u093E\u0920\u0940 \u092F\u094B\u091C\u0928\u0947\u091A\u0947 \u0928\u093E\u0935 \u0938\u093E\u0902\u0917\u093E.`;
+          displayText = `\u0906\u092A\u0932\u094D\u092F\u093E\u0938\u093E\u0920\u0940 \u0916\u093E\u0932\u0940\u0932 ${schemes.length} \u0905\u0927\u093F\u0915\u0943\u0924 \u092F\u094B\u091C\u0928\u093E \u0909\u092A\u0932\u092C\u094D\u0927 \u0906\u0939\u0947\u0924:
+` + schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ""}) \u2014 ${s.benefits}`).join("\n\n");
+        } else {
+          spokenText = `I found ${schemes.length} official government schemes for you: ${topNames}. Speak a scheme name to assess your eligibility or view documents.`;
+          displayText = `Here are ${schemes.length} verified government schemes matching your inquiry:
+` + schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ""}) \u2014 ${s.benefits}`).join("\n\n");
+        }
       }
     }
     const citations = [
@@ -11388,9 +11401,7 @@ Strict Rules:
       ],
       config: {
         temperature: 0,
-        topP: 0.1,
-        presencePenalty: 0.5,
-        frequencyPenalty: 0.5
+        topP: 0.1
       }
     });
     const transcript = (response.text || "").trim().replace(/^["']|["']$/g, "");

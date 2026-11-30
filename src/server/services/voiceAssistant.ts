@@ -264,47 +264,37 @@ async function synthesizeSchemeAnswer(params: {
     };
   }
 
-  // 2. Insufficient evidence guard
-  if (sources.length === 0 && !knownDefinition) {
-    const emptyText =
-      language === 'mr'
-        ? 'या योजनेबाबत उपलब्ध अधिकृत स्रोतांकडून खात्रीशीर माहितीची पुष्टी होऊ शकली नाही. कृपया संबंधित शासकीय विभागाशी संपर्क साधावा.'
-        : language === 'hi'
-        ? 'अनुरोधित योजना के लिए उपलब्ध स्रोतों से विश्वसनीय जानकारी की पुष्टि नहीं की जा सकी। कृपया संबंधित सरकारी विभाग से संपर्क करें।'
-        : 'Reliable information for the requested scheme could not be confirmed from the available sources. Please try again later or consult the relevant government department.';
-
-    return {
-      answer: emptyText,
-      spokenText: emptyText,
-    };
-  }
-
-  // 3. Evidence synthesis via Gemini Flash
+  // 2. Evidence synthesis via Gemini Flash
   const geminiStatus = getGeminiConfigStatus();
   if (geminiStatus.isConfigured) {
     try {
       const langName = language === 'mr' ? 'Marathi (Devanagari)' : language === 'hi' ? 'Hindi (Devanagari)' : 'English';
-      const prompt = `You are GovVerify AI Sovereign Citizen Assistant (India).
-A citizen asked the following question: "${userQuestion}"
+      const prompt = `You are GovVerify AI Sovereign Citizen Assistant (India), a trusted official government verification engine.
+A citizen asked the following inquiry: "${userQuestion}"
 
-Exact Target Scheme Identity:
-- Scheme Name: ${schemeIdentity.schemeName} (${schemeIdentity.commonName})
+Exact Target Scheme/Topic:
+- Scheme/Topic Name: ${schemeIdentity.schemeName} (${schemeIdentity.commonName})
 - Jurisdiction: ${schemeIdentity.jurisdiction} ${schemeIdentity.state ? '(' + schemeIdentity.state + ')' : ''}
-- Department/Ministry: ${schemeIdentity.department || knownDefinition?.department || 'Government Department'}
+- Department/Ministry: ${schemeIdentity.department || knownDefinition?.department || 'Government of India / State Government'}
 - Requested Information Type: ${schemeIdentity.requestedInformationType}
 
 Verified Source Evidence:
-${knownDefinition ? `[Known Statutory Profile]:\n- Summary: ${knownDefinition.summary}\n- Eligibility: ${knownDefinition.eligibilityKeyPoints.join('; ')}\n- Benefits: ${knownDefinition.benefitsKeyPoints.join('; ')}\n- Documents: ${knownDefinition.documentsKeyPoints.join('; ')}\n` : ''}
-${sources.map((s, i) => `[Source ${i + 1}: ${s.title} (${s.domain})]:\n${s.extractedText || s.title}`).join('\n\n')}
+${knownDefinition ? `[Known Statutory Profile]:\n- Summary: ${knownDefinition.summary}\n- Eligibility: ${knownDefinition.eligibilityKeyPoints.join('; ')}\n- Benefits: ${knownDefinition.benefitsKeyPoints.join('; ')}\n- Documents: ${knownDefinition.documentsKeyPoints.join('; ')}\n- Portal: ${knownDefinition.defaultPortalUrl}\n` : ''}
+${sources.map((s, i) => `[Source ${i + 1}: ${s.title} (${s.domain})]:\n${s.extractedText || s.title}\nURL: ${s.url}`).join('\n\n')}
 
 Strict Rules:
-1. Grounded Facts Only: Answer ONLY what is explicitly stated in the evidence for "${schemeIdentity.schemeName}".
-2. ZERO CROSS-SCHEME CONTAMINATION: Never mention or mix rules, benefit amounts, or criteria from ANY other government scheme (e.g. if the scheme is Ladki Bahin, never mention PM-KISAN, 6000 rupees, or landholding!).
-3. Answer the specific question directly (Eligibility criteria, benefits amount, documents required, or application portal).
+1. Truthful, Real-Time Grounding:
+   - If the inquiry is about a legitimate government welfare program, provide its verified eligibility, benefits amount, and official application portal.
+   - If the inquiry is about a viral social media rumor, scam, or unofficial claim (such as "Free Laptop scheme for all 12th pass students", "PM Free Laptop Yojana", or unsolicited cash gift links):
+     Clearly clarify whether an official Central Government scheme exists. Note that PIB Fact Check has repeatedly verified claims of a universal 'PM Free Laptop Scheme' as fake.
+     Warn citizens against fraudulent third-party registration links and fees.
+     Mention authentic merit-based state government initiatives (e.g. UP Digi Shakti, MP Pratibhashali Chhatra, Rajasthan Laptop Scheme) or genuine scholarship alternatives on National Scholarship Portal (scholarships.gov.in) if applicable.
+2. ZERO CROSS-SCHEME CONTAMINATION: Never mix rules, benefit amounts, or criteria from unrelated schemes (e.g. if the question is about students/laptops, never mention PM-KISAN, 6000 rupees for farmers, or Ladki Bahin!).
+3. Answer the citizen's specific question directly with authentic government facts and sovereign domain links (.gov.in, .nic.in).
 4. Language: Respond in ${langName}.
 5. Provide:
-   - "displayText": Detailed, well-formatted response with clear bullet points.
-   - "spokenText": Concise, natural 2-sentence summary (under 40 words) for voice synthesis.
+   - "displayText": Detailed, well-formatted response with clear bullet points and official links.
+   - "spokenText": Concise, natural 2-sentence conversational summary (under 45 words) suitable for voice audio output.
 Return valid JSON with keys "displayText" and "spokenText".`;
 
       const geminiRes = await generateContentWithFallback({
@@ -326,6 +316,14 @@ Return valid JSON with keys "displayText" and "spokenText".`;
     } catch (err: any) {
       console.warn('[synthesizeSchemeAnswer] Gemini synthesis fallback:', err.message);
     }
+  }
+
+  // 3. Fallback when Gemini is unavailable and sources are empty
+  if (sources.length === 0 && !knownDefinition) {
+    return {
+      answer: '',
+      spokenText: '',
+    };
   }
 
   // 4. Grounded Template Fallback (if Gemini offline)
@@ -778,7 +776,8 @@ export async function processVoiceCitizenRequest(
     let spokenText = '';
     let displayText = '';
 
-    if (schemeIdentity.isRecognizedScheme) {
+    // First priority: Grounded Gemini Flash synthesis with real-time Tavily search evidence
+    try {
       const synthesized = await synthesizeSchemeAnswer({
         schemeIdentity,
         userQuestion: sanitizedMessage,
@@ -786,31 +785,40 @@ export async function processVoiceCitizenRequest(
         language: lang,
         knownDefinition: knownDef,
       });
-      spokenText = synthesized.spokenText;
-      displayText = synthesized.answer;
-    } else if (schemes.length === 0) {
-      if (lang === 'hi') {
-        spokenText = 'मुझे आपकी खोज के अनुसार कोई आधिकारिक योजना नहीं मिली। कृपया अपने प्रश्न को थोड़ा बदलकर पूछें।';
-      } else if (lang === 'mr') {
-        spokenText = 'तुमच्या शोध निकषानुसार कोणतीही अधिकृत योजना आढळली नाही. कृपया वेगळ्या शब्दांत विचारून पहा.';
-      } else {
-        spokenText = 'I could not find an official government scheme matching those terms. Please try rephrasing your question.';
+      if (synthesized?.answer && synthesized.answer.length > 20) {
+        spokenText = synthesized.spokenText;
+        displayText = synthesized.answer;
       }
-      displayText = spokenText;
-    } else {
-      const topNames = schemes.map((s) => s.shortName || s.schemeName).join(', ');
-      if (lang === 'hi') {
-        spokenText = `मुझे आपके लिए ${schemes.length} प्रमुख सरकारी योजनाएं मिली हैं: ${topNames}। अधिक विवरण या पात्रता जानने के लिए किसी भी योजना का नाम बोलें।`;
-        displayText = `मुझे आपके लिए निम्नलिखित ${schemes.length} योजनाएं मिली हैं:\n` +
-          schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ''}) — ${s.benefits}`).join('\n\n');
-      } else if (lang === 'mr') {
-        spokenText = `मला आपल्यासाठी ${schemes.length} प्रमुख सरकारी योजना सापडल्या आहेत: ${topNames}. अधिक माहिती किंवा पात्रतेसाठी योजनेचे नाव सांगा.`;
-        displayText = `आपल्यासाठी खालील ${schemes.length} अधिकृत योजना उपलब्ध आहेत:\n` +
-          schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ''}) — ${s.benefits}`).join('\n\n');
+    } catch (e: any) {
+      console.warn('[voiceAssistant] Dynamic synthesis notice:', e.message);
+    }
+
+    // Secondary fallback only if Gemini is not configured or returned empty
+    if (!displayText) {
+      if (schemes.length === 0) {
+        if (lang === 'hi') {
+          spokenText = 'मुझे आपकी खोज के अनुसार कोई आधिकारिक योजना नहीं मिली। कृपया अपने प्रश्न को थोड़ा बदलकर पूछें।';
+        } else if (lang === 'mr') {
+          spokenText = 'तुमच्या शोध निकषानुसार कोणतीही अधिकृत योजना आढळली नाही. कृपया वेगळ्या शब्दांत विचारून पहा.';
+        } else {
+          spokenText = 'I could not find an official government scheme matching those terms. Please try rephrasing your question.';
+        }
+        displayText = spokenText;
       } else {
-        spokenText = `I found ${schemes.length} official government schemes for you: ${topNames}. Speak a scheme name to assess your eligibility or view documents.`;
-        displayText = `Here are ${schemes.length} verified government schemes matching your inquiry:\n` +
-          schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ''}) — ${s.benefits}`).join('\n\n');
+        const topNames = schemes.map((s) => s.shortName || s.schemeName).join(', ');
+        if (lang === 'hi') {
+          spokenText = `मुझे आपके लिए ${schemes.length} प्रमुख सरकारी योजनाएं मिली हैं: ${topNames}। अधिक विवरण या पात्रता जानने के लिए किसी भी योजना का नाम बोलें।`;
+          displayText = `मुझे आपके लिए निम्नलिखित ${schemes.length} योजनाएं मिली हैं:\n` +
+            schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ''}) — ${s.benefits}`).join('\n\n');
+        } else if (lang === 'mr') {
+          spokenText = `मला आपल्यासाठी ${schemes.length} प्रमुख सरकारी योजना सापडल्या आहेत: ${topNames}. अधिक माहिती किंवा पात्रतेसाठी योजनेचे नाव सांगा.`;
+          displayText = `आपल्यासाठी खालील ${schemes.length} अधिकृत योजना उपलब्ध आहेत:\n` +
+            schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ''}) — ${s.benefits}`).join('\n\n');
+        } else {
+          spokenText = `I found ${schemes.length} official government schemes for you: ${topNames}. Speak a scheme name to assess your eligibility or view documents.`;
+          displayText = `Here are ${schemes.length} verified government schemes matching your inquiry:\n` +
+            schemes.map((s, i) => `${i + 1}. **${s.schemeName}** (${s.shortName || ''}) — ${s.benefits}`).join('\n\n');
+        }
       }
     }
 
@@ -1541,8 +1549,6 @@ Strict Rules:
       config: {
         temperature: 0.0,
         topP: 0.1,
-        presencePenalty: 0.5,
-        frequencyPenalty: 0.5,
       },
     });
 

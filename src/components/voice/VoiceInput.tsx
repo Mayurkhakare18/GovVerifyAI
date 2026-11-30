@@ -303,9 +303,8 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     // Give a brief 150ms window for last ondataavailable to deliver final chunks
     await new Promise((r) => setTimeout(r, 150));
 
-    // Check if native Web Speech API successfully captured text
+    // Check if we already have captured text from Web Speech or existing input
     const fullWebSpeechText = [
-      baseTranscriptRef.current,
       sessionFinalRef.current,
       sessionInterimRef.current,
     ]
@@ -313,19 +312,23 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       .join(' ')
       .trim();
 
-    const hasNewWebSpeechText = fullWebSpeechText.length > baseTranscriptRef.current.length;
+    const currentRecognizedText = (
+      editableTranscriptRef.current.trim() ||
+      fullWebSpeechText ||
+      baseTranscriptRef.current.trim()
+    ).trim();
 
-    if (hasNewWebSpeechText) {
-      editableTranscriptRef.current = fullWebSpeechText;
-      baseTranscriptRef.current = fullWebSpeechText;
-      setEditableTranscript(fullWebSpeechText);
-      setFinalTranscript(fullWebSpeechText);
+    if (currentRecognizedText.length > 0) {
+      editableTranscriptRef.current = currentRecognizedText;
+      baseTranscriptRef.current = currentRecognizedText;
+      setEditableTranscript(currentRecognizedText);
+      setFinalTranscript(currentRecognizedText);
       setInterimTranscript('');
       sessionInterimRef.current = '';
 
-      console.log('[VoiceInput] Native Web Speech transcript finalized:', fullWebSpeechText);
+      console.log('[VoiceInput] Transcript finalized from live speech:', currentRecognizedText);
 
-      const pii = checkSensitiveIdentifierViolation(fullWebSpeechText, selectedLanguageRef.current);
+      const pii = checkSensitiveIdentifierViolation(currentRecognizedText, selectedLanguageRef.current);
       if (pii.isViolated) {
         setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
       }
@@ -334,26 +337,23 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       return;
     }
 
-    // If Web Speech yielded no new text, transcribe the captured hardware audio via Gemini STT!
+    // Only if no text was captured from Web Speech API: fall back to Gemini audio transcribe
     if (audioChunksRef.current.length > 0) {
-      console.log(`[VoiceInput][${sessId}] Web Speech yielded no text; falling back to Gemini audio transcribe...`);
+      console.log(`[VoiceInput][${sessId}] Web Speech yielded no text; attempting Gemini STT fallback...`);
       const fallbackText = await transcribeAudioBuffer(sessId);
       stopAudioCapture();
 
       if (fallbackText) {
-        const base = baseTranscriptRef.current;
-        const fullText = [base, fallbackText].filter(Boolean).join(' ').trim();
+        console.log('[VoiceInput] Final text from Gemini STT fallback:', fallbackText);
 
-        console.log('[VoiceInput] Final text from Gemini STT fallback:', fullText);
-
-        setEditableTranscript(fullText);
-        editableTranscriptRef.current = fullText;
-        setFinalTranscript(fullText);
+        setEditableTranscript(fallbackText);
+        editableTranscriptRef.current = fallbackText;
+        setFinalTranscript(fallbackText);
         setInterimTranscript('');
         sessionFinalRef.current = fallbackText;
         sessionInterimRef.current = '';
 
-        const pii = checkSensitiveIdentifierViolation(fullText, selectedLanguageRef.current);
+        const pii = checkSensitiveIdentifierViolation(fallbackText, selectedLanguageRef.current);
         if (pii.isViolated) {
           setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
         } else {
