@@ -9855,22 +9855,22 @@ async function transcribeCitizenAudio(params) {
     return { transcript: "", language, confidence: 0 };
   }
   const langName = language === "hi" ? "Hindi (Devanagari script)" : language === "mr" ? "Marathi (Devanagari script)" : "English";
-  const prompt = `You are a precision speech-to-text transcription engine.
-Your single task is to transcribe the spoken audio VERBATIM (word-for-word, exactly as uttered by the speaker).
+  const prompt = `You are an acoustic speech-to-text transcriber.
+Your sole job is to listen to the audio and transcribe the exact words spoken by the human speaker in ${langName}.
 
-Strict Transcription Rules:
-1. Exact Verbatim Output: Transcribe the EXACT words spoken by the user. Do NOT paraphrase, do NOT summarize, do NOT rephrase, do NOT correct grammar, and do NOT complete or alter sentences.
-2. Target Language:
-   - If language is 'hi', transcribe in Devanagari script (e.g., "\u0915\u094D\u092F\u093E \u092E\u0948\u0902 \u092A\u0940\u090F\u092E \u0915\u093F\u0938\u093E\u0928 \u092F\u094B\u091C\u0928\u093E \u0915\u0947 \u0932\u093F\u090F \u092A\u093E\u0924\u094D\u0930 \u0939\u0942\u0901?").
-   - If language is 'mr', transcribe in Devanagari script (e.g., "\u092E\u0932\u093E \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923 \u092F\u094B\u091C\u0928\u0947\u091A\u0940 \u092E\u093E\u0939\u093F\u0924\u0940 \u0939\u0935\u0940 \u0906\u0939\u0947.").
-   - If language is 'en', transcribe in English.
-   - If the speaker speaks mixed Hindi/English or Marathi/English, transcribe each spoken word accurately in its respective script.
-3. Indian Welfare Schemes: Accurately capture Indian scheme names (e.g., PM-KISAN, Ladki Bahin, Ayushman Bharat, PMAY, scholarships, ration cards, subsidies).
-4. Output Format: Return ONLY the exact transcribed text string. Absolutely NO explanations, NO quotes, NO markdown formatting, NO prefixes (e.g. "Here is the transcription:"), and NO conversational responses.
-5. If the audio contains only silence, background noise, or unintelligible audio, return an empty string.`;
+Strict Rules:
+1. Verbatim: Transcribe only the exact spoken words actually audible in the recording.
+2. If the audio is silent, empty, contains only background static, or no intelligible human speech is spoken, you MUST return an empty string.
+3. Do NOT invent, assume, autocomplete, or hallucinate words, questions, or scheme names not clearly heard in the audio.
+4. If language is 'hi' or 'mr', write in Devanagari script. If 'en', write in English.
+5. Return ONLY the transcribed text. Do NOT include markdown, explanations, quotes, or conversational filler.`;
   try {
     const cleanBase64 = audioBase64.includes(",") ? audioBase64.split(",")[1].trim() : audioBase64.replace(/^data:[^,]+,/, "").trim();
     const cleanMime = mimeType.split(";")[0].trim() || "audio/webm";
+    if (cleanBase64.length < 2e3) {
+      console.log("[transcribeCitizenAudio] Audio payload too short (< 2KB), returning empty transcript.");
+      return { transcript: "", language, confidence: 0 };
+    }
     const response = await generateContentWithFallback({
       model: GEMINI_FLASH_MODEL,
       contents: [

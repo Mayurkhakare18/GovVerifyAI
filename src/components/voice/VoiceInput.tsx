@@ -112,6 +112,9 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const isTranscribingRef = useRef(false);
   const speechDetectedAtRef = useRef<number>(0);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const initialSilenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const currentSessionIdRef = useRef<string>('');
+  const hadRealSpeechRef = useRef<boolean>(false);
 
   const [audioVolume, setAudioVolume] = useState<number>(0);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -154,6 +157,10 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     if (silenceTimerRef.current) {
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
+    }
+    if (initialSilenceTimerRef.current) {
+      clearTimeout(initialSilenceTimerRef.current);
+      initialSilenceTimerRef.current = null;
     }
     speechDetectedAtRef.current = 0;
     if (animFrameRef.current) {
@@ -215,6 +222,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   // Cleanup recognition, media streams, and timers on unmount
   useEffect(() => {
     return () => {
+      currentSessionIdRef.current = '';
       clearDurationTimer();
       stopAudioCapture();
       isStartingRef.current = false;
@@ -229,11 +237,40 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   }, [clearDurationTimer, stopAudioCapture]);
 
   /**
-   * Fast multimodal audio transcription via Gemini
-   * Transcribes recorded microphone audio in <800ms when Web Speech API produces no text
+   * Cleanly terminate recording when no speech was detected during initial wait window
    */
-  const transcribeRecordedAudio = useCallback(async (): Promise<boolean> => {
+  const stopRecordingDueToSilence = useCallback(() => {
+    const sessId = currentSessionIdRef.current;
+    console.log(`[VoiceInput][${sessId}] Initial silence timeout (no speech detected). Terminating recording cleanly.`);
+    isManuallyStoppedRef.current = true;
+    isStartingRef.current = false;
+    clearDurationTimer();
+    stopAudioCapture();
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {}
+      recognitionRef.current = null;
+    }
+    // NEVER CALL GEMINI ON SILENCE!
+    setMicError(t('voice.noSpeechDetected'));
+    updateState('ERROR');
+  }, [clearDurationTimer, stopAudioCapture, t, updateState]);
+
+  /**
+   * Fast multimodal audio transcription via Gemini
+   * Transcribes verified microphone audio buffer ONLY when real acoustic speech occurred
+   */
+  const transcribeRecordedAudio = useCallback(async (sessId: string): Promise<boolean> => {
     if (hasTranscribedWithGeminiRef.current || isTranscribingRef.current) return false;
+    if (sessId !== currentSessionIdRef.current) {
+      console.log(`[VoiceInput][${sessId}] Discarding transcription: session superseded.`);
+      return false;
+    }
+    if (!hadRealSpeechRef.current) {
+      console.log(`[VoiceInput][${sessId}] Skipping Gemini audio transcription: no real speech detected.`);
+      return false;
+    }
 
     // Flush final chunks from mediaRecorder
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -245,6 +282,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     // Small delay to allow ondataavailable to deliver remaining chunks
     await new Promise((resolve) => setTimeout(resolve, 80));
 
+    if (sessId !== currentSessionIdRef.current) return false;
     if (audioChunksRef.current.length === 0) {
       return false;
     }
@@ -252,8 +290,9 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     const mime = mediaRecorderRef.current?.mimeType || 'audio/webm';
     const blob = new Blob(audioChunksRef.current, { type: mime });
 
-    // Filter out negligible audio (< 800 bytes)
-    if (blob.size < 800) {
+    // Minimum size check (must be at least 3KB = ~0.3s of actual recording)
+    if (blob.size < 3000) {
+      console.log(`[VoiceInput][${sessId}] Audio buffer too small (${blob.size} bytes), skipping transcription.`);
       return false;
     }
 
@@ -262,7 +301,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     updateState('PROCESSING_TRANSCRIPT');
 
     try {
-      console.log(`[VoiceInput] Fast multimodal audio transcription: ${blob.size} bytes (${mime})`);
+      console.log(`[VoiceInput][${sessId}] Sending verified audio buffer (${blob.size} bytes, ${mime}) to Gemini STT...`);
       const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve, reject) => {
         reader.onloadend = () => {
@@ -274,11 +313,24 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         reader.readAsDataURL(blob);
       });
       const base64Audio = await base64Promise;
-      const langCode = (selectedLanguageRef.current || 'en') as 'en' | 'hi' | 'mr';
 
+      // Double-check session is still active
+      if (sessId !== currentSessionIdRef.current) {
+        console.log(`[VoiceInput][${sessId}] Session invalidated during audio encoding, discarding.`);
+        return false;
+      }
+
+      const langCode = (selectedLanguageRef.current || 'en') as 'en' | 'hi' | 'mr';
       const transcript = await voiceApi.transcribeAudio(base64Audio, mime, langCode);
+
+      // Double-check session is still active
+      if (sessId !== currentSessionIdRef.current) {
+        console.log(`[VoiceInput][${sessId}] Session invalidated during API response, discarding transcript.`);
+        return false;
+      }
+
       if (transcript && transcript.trim()) {
-        console.log('[VoiceInput] Received Gemini transcript:', transcript);
+        console.log(`[VoiceInput][${sessId}] Received valid Gemini transcript: "${transcript}"`);
         hasTranscribedWithGeminiRef.current = true;
         const base = baseTranscriptRef.current;
         const fullText = [base, transcript.trim()].filter(Boolean).join(' ').trim();
@@ -300,9 +352,11 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         setMicError(null);
         updateState('TRANSCRIPT_READY');
         return true;
+      } else {
+        console.log(`[VoiceInput][${sessId}] Gemini returned empty transcript for recorded audio.`);
       }
     } catch (err: any) {
-      console.warn('[VoiceInput] Gemini audio transcription error:', err.message);
+      console.warn(`[VoiceInput][${sessId}] Gemini audio transcription error:`, err.message);
     } finally {
       isTranscribingRef.current = false;
       setIsTranscribing(false);
@@ -314,7 +368,8 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
    * Stop active speech recognition cleanly and finalize live text
    */
   const stopRecording = useCallback(async () => {
-    console.log('[VoiceInput] stopRecording called by citizen or complete action');
+    const sessId = currentSessionIdRef.current;
+    console.log(`[VoiceInput][${sessId}] stopRecording called (hadRealSpeech=${hadRealSpeechRef.current})`);
     isManuallyStoppedRef.current = true;
     isStartingRef.current = false;
     clearDurationTimer();
@@ -322,7 +377,10 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       clearTimeout(silenceTimerRef.current);
       silenceTimerRef.current = null;
     }
-    speechDetectedAtRef.current = 0;
+    if (initialSilenceTimerRef.current) {
+      clearTimeout(initialSilenceTimerRef.current);
+      initialSilenceTimerRef.current = null;
+    }
     setIsSpeechDetected(false);
 
     // Stop recognition instance
@@ -331,6 +389,19 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         recognitionRef.current.stop();
       } catch {}
       recognitionRef.current = null;
+    }
+
+    // If NO SPEECH was ever detected during this session, do NOT call Gemini!
+    if (!hadRealSpeechRef.current && sessionFinalRef.current.length === 0 && sessionInterimRef.current.length === 0) {
+      console.log(`[VoiceInput][${sessId}] No audible speech detected in session; aborting without Gemini request.`);
+      stopAudioCapture();
+      if (baseTranscriptRef.current.length > 0) {
+        updateState('TRANSCRIPT_READY');
+      } else {
+        setMicError(t('voice.noSpeechDetected'));
+        updateState('ERROR');
+      }
+      return;
     }
 
     // Check if WebSpeech successfully transcribed text
@@ -360,18 +431,19 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       }
       updateState('TRANSCRIPT_READY');
     } else {
-      // If Web Speech didn't capture text, immediately fallback to Gemini multimodal transcription!
-      const geminiSuccess = await transcribeRecordedAudio();
+      // Transcribe captured audio via Gemini ONLY because real speech occurred
+      const geminiSuccess = await transcribeRecordedAudio(sessId);
       stopAudioCapture();
       if (!geminiSuccess) {
         if (baseTranscriptRef.current.length > 0) {
           updateState('TRANSCRIPT_READY');
         } else if (lifecycleStateRef.current !== 'ERROR') {
-          updateState('IDLE');
+          setMicError(t('voice.noSpeechDetected'));
+          updateState('ERROR');
         }
       }
     }
-  }, [clearDurationTimer, stopAudioCapture, transcribeRecordedAudio, updateState]);
+  }, [clearDurationTimer, stopAudioCapture, t, transcribeRecordedAudio, updateState]);
 
   // Stop recording if assistant starts speaking to prevent echo
   useEffect(() => {
@@ -423,10 +495,16 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     isManuallyStoppedRef.current = false;
     silenceRetriesRef.current = 0;
     hasTranscribedWithGeminiRef.current = false;
+    hadRealSpeechRef.current = false;
     setIsSpeechDetected(false);
     setMicError(null);
     setPiiWarning(null);
     clearDurationTimer();
+
+    // Generate unique session ID to prevent any stale audio/transcript bleed
+    const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    currentSessionIdRef.current = sessionId;
+    console.log(`[VoiceInput][${sessionId}] Initializing new recording session...`);
 
     // Preserve any existing text in the textarea as the baseline for this new session
     baseTranscriptRef.current = editableTranscriptRef.current.trim();
@@ -491,7 +569,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
             const dataArray = new Uint8Array(analyser.frequencyBinCount);
             const updateVolumeLoop = () => {
-              if (!analyserRef.current) return;
+              if (!analyserRef.current || currentSessionIdRef.current !== sessionId) return;
               analyserRef.current.getByteFrequencyData(dataArray);
               let sum = 0;
               for (let i = 0; i < dataArray.length; i++) {
@@ -500,19 +578,35 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
               const avg = sum / dataArray.length;
               const normalized = Math.min(100, Math.round((avg / 64) * 100));
               setAudioVolume(normalized);
-              if (normalized > 10) {
+
+              // Real acoustic speech detection gate
+              if (normalized > 14) {
+                if (!hadRealSpeechRef.current) {
+                  console.log(`[VoiceInput][${sessionId}] Real acoustic speech detected (vol=${normalized})`);
+                }
+                hadRealSpeechRef.current = true;
                 setIsSpeechDetected(true);
                 speechDetectedAtRef.current = Date.now();
+
+                // Clear initial silence timer since user spoke
+                if (initialSilenceTimerRef.current) {
+                  clearTimeout(initialSilenceTimerRef.current);
+                  initialSilenceTimerRef.current = null;
+                }
+                // Clear post-speech silence timer while still speaking
                 if (silenceTimerRef.current) {
                   clearTimeout(silenceTimerRef.current);
                   silenceTimerRef.current = null;
                 }
-              } else if (speechDetectedAtRef.current > 0 && normalized < 8) {
-                if (!silenceTimerRef.current && Date.now() - speechDetectedAtRef.current > 1500) {
+              } else if (hadRealSpeechRef.current && normalized < 8) {
+                // Post-speech pause detection: if user finished talking and remains quiet for 2.0s
+                if (!silenceTimerRef.current && Date.now() - speechDetectedAtRef.current > 1000) {
                   silenceTimerRef.current = setTimeout(() => {
-                    console.log('[VoiceInput] 2.5s silence detected after speech; auto-finalizing recording...');
-                    stopRecording();
-                  }, 2500);
+                    if (currentSessionIdRef.current === sessionId && hadRealSpeechRef.current) {
+                      console.log(`[VoiceInput][${sessionId}] 2.0s post-speech silence detected. Finalizing recording...`);
+                      stopRecording();
+                    }
+                  }, 2000);
                 }
               }
               animFrameRef.current = requestAnimationFrame(updateVolumeLoop);
@@ -545,11 +639,19 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
             };
             recorder.start(100);
             mediaRecorderRef.current = recorder;
-            console.log('[VoiceInput] MediaRecorder hardware audio capture active');
+            console.log(`[VoiceInput][${sessionId}] MediaRecorder hardware audio capture active`);
           } catch (mrErr) {
             console.warn('[VoiceInput] MediaRecorder start warning:', mrErr);
           }
         }
+
+        // Start 5-second initial silence timer: if user starts recording and says NOTHING, terminate cleanly
+        initialSilenceTimerRef.current = setTimeout(() => {
+          if (currentSessionIdRef.current === sessionId && !hadRealSpeechRef.current) {
+            console.log(`[VoiceInput][${sessionId}] 5s initial silence detected without speech. Aborting cleanly.`);
+            stopRecordingDueToSilence();
+          }
+        }, 5000);
       } catch (streamErr: any) {
         console.warn('[VoiceInput] getUserMedia error:', streamErr);
         if (streamErr.name === 'NotAllowedError' || streamErr.name === 'PermissionDeniedError') {
@@ -566,7 +668,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     // Step 3: Initialize SpeechRecognition (or proceed with MediaRecorder if unsupported)
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      console.log('[VoiceInput] Web Speech API not present; using MediaRecorder + Gemini multimodal recognition');
+      console.log(`[VoiceInput][${sessionId}] Web Speech API not present; using MediaRecorder + Gemini multimodal recognition`);
       isStartingRef.current = false;
       updateState('LISTENING');
       return;
@@ -594,42 +696,52 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       const activeLocale = localeMap[selectedLanguageRef.current] || 'en-IN';
       recognition.lang = activeLocale;
 
-      console.log(`[VoiceInput] Starting SpeechRecognition bound to locale: ${activeLocale}`);
+      console.log(`[VoiceInput][${sessionId}] Starting SpeechRecognition bound to locale: ${activeLocale}`);
 
       // 1. onstart: Speech service has begun listening
       recognition.onstart = () => {
-        console.log('[VoiceInput] Event: onstart');
+        console.log(`[VoiceInput][${sessionId}] Event: onstart`);
         isStartingRef.current = false;
         updateState('LISTENING');
         setMicError(null);
 
-        // Runaway safeguard: only triggers after 60 seconds
+        // Runaway safeguard: only triggers after 60 seconds of continuous speech
         maxDurationTimerRef.current = setTimeout(() => {
-          console.log('[VoiceInput] 60s max session limit reached, stopping');
+          console.log(`[VoiceInput][${sessionId}] 60s max session limit reached, stopping`);
           stopRecording();
         }, MAX_RECORDING_DURATION_MS);
       };
 
       // 2. onaudiostart: Audio capture started
       recognition.onaudiostart = () => {
-        console.log('[VoiceInput] Event: onaudiostart');
+        console.log(`[VoiceInput][${sessionId}] Event: onaudiostart`);
       };
 
       // 3. onsoundstart: Hardware sound detected
       recognition.onsoundstart = () => {
-        console.log('[VoiceInput] Event: onsoundstart');
+        console.log(`[VoiceInput][${sessionId}] Event: onsoundstart`);
       };
 
       // 4. onspeechstart: Human speech recognized
       recognition.onspeechstart = () => {
-        console.log('[VoiceInput] Event: onspeechstart - Speech recognized');
+        console.log(`[VoiceInput][${sessionId}] Event: onspeechstart - Speech recognized`);
+        hadRealSpeechRef.current = true;
         setIsSpeechDetected(true);
+        if (initialSilenceTimerRef.current) {
+          clearTimeout(initialSilenceTimerRef.current);
+          initialSilenceTimerRef.current = null;
+        }
       };
 
       // 5. onresult: Process interim and finalized text into live textarea
       recognition.onresult = (event: any) => {
+        hadRealSpeechRef.current = true;
         setIsSpeechDetected(true);
         silenceRetriesRef.current = 0;
+        if (initialSilenceTimerRef.current) {
+          clearTimeout(initialSilenceTimerRef.current);
+          initialSilenceTimerRef.current = null;
+        }
 
         let currentFinal = '';
         let currentInterim = '';
@@ -823,8 +935,16 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   };
 
   const handleClear = () => {
-    if (lifecycleState === 'LISTENING' || lifecycleState === 'REQUESTING_PERMISSION') {
-      stopRecording();
+    // Invalidate current session ID immediately so in-flight async operations are dropped
+    currentSessionIdRef.current = '';
+    hadRealSpeechRef.current = false;
+    clearDurationTimer();
+    stopAudioCapture();
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {}
+      recognitionRef.current = null;
     }
     setEditableTranscript('');
     editableTranscriptRef.current = '';
