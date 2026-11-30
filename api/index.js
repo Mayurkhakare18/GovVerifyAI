@@ -9866,7 +9866,7 @@ Guidelines:
 5. Return ONLY the transcribed text. Do NOT add any preamble, filler, markdown formatting, quotes, or notes.
 If no recognizable speech is present, return an empty string.`;
   try {
-    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
+    const cleanBase64 = audioBase64.includes(",") ? audioBase64.split(",")[1].trim() : audioBase64.replace(/^data:[^,]+,/, "").trim();
     const cleanMime = mimeType.split(";")[0].trim() || "audio/webm";
     const response = await gemini.models.generateContent({
       model: GEMINI_FLASH_MODEL,

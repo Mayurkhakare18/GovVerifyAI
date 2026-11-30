@@ -258,7 +258,11 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       console.log(`[VoiceInput] Fast multimodal audio transcription: ${blob.size} bytes (${mime})`);
       const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve, reject) => {
-        reader.onloadend = () => resolve(reader.result as string);
+        reader.onloadend = () => {
+          const res = (reader.result as string) || '';
+          const clean = res.includes(',') ? res.split(',')[1] : res;
+          resolve(clean);
+        };
         reader.onerror = reject;
         reader.readAsDataURL(blob);
       });
