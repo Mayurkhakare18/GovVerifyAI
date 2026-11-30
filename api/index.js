@@ -9855,15 +9855,18 @@ async function transcribeCitizenAudio(params) {
     return { transcript: "", language, confidence: 0 };
   }
   const langName = language === "hi" ? "Hindi (Devanagari script)" : language === "mr" ? "Marathi (Devanagari script)" : "English";
-  const prompt = `You are an acoustic speech-to-text transcriber.
+  const prompt = `You are a fallback acoustic speech-to-text transcriber for GovVerify AI.
 Your sole job is to listen to the audio and transcribe the exact words spoken by the human speaker in ${langName}.
 
 Strict Rules:
 1. Verbatim: Transcribe only the exact spoken words actually audible in the recording.
-2. If the audio is silent, empty, contains only background static, or no intelligible human speech is spoken, you MUST return an empty string.
-3. Do NOT invent, assume, autocomplete, or hallucinate words, questions, or scheme names not clearly heard in the audio.
-4. If language is 'hi' or 'mr', write in Devanagari script. If 'en', write in English.
-5. Return ONLY the transcribed text. Do NOT include markdown, explanations, quotes, or conversational filler.`;
+2. DO NOT answer the question or provide information.
+3. DO NOT add scheme names or phrases that were not spoken.
+4. DO NOT autocomplete, paraphrase, or expand short phrases into full questions.
+5. Repetition Guard: Never repeat words or phrases unless the speaker explicitly repeated them in the audio.
+6. If the audio is silent, empty, contains only background static, or no intelligible human speech is spoken, you MUST return an empty string.
+7. If language is 'hi' or 'mr', write in Devanagari script. If 'en', write in English.
+8. Return ONLY the transcribed text. Do NOT include markdown, explanations, quotes, or conversational filler.`;
   try {
     const cleanBase64 = audioBase64.includes(",") ? audioBase64.split(",")[1].trim() : audioBase64.replace(/^data:[^,]+,/, "").trim();
     const cleanMime = mimeType.split(";")[0].trim() || "audio/webm";
@@ -9891,7 +9894,9 @@ Strict Rules:
       ],
       config: {
         temperature: 0,
-        topP: 0.1
+        topP: 0.1,
+        presencePenalty: 0.5,
+        frequencyPenalty: 0.5
       }
     });
     const transcript = (response.text || "").trim().replace(/^["']|["']$/g, "");

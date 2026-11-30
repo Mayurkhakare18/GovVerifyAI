@@ -65,8 +65,8 @@ declare global {
   }
 }
 
-// Runaway safeguard: only stop if user completely abandons recording for 60 seconds
-const MAX_RECORDING_DURATION_MS = 60000;
+// Runaway safeguard: only stop if user completely abandons recording for 3 minutes
+const MAX_RECORDING_DURATION_MS = 180000;
 
 export const VoiceInput: React.FC<VoiceInputProps> = ({
   onSendMessage,
@@ -82,13 +82,14 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const { t, setLanguage } = useLanguage();
   const [lifecycleState, setLifecycleState] = useState<VoiceRecordingState>('IDLE');
 
-  // Three separate transcript values as strictly required:
+  // Authoritative transcript states:
   const [finalTranscript, setFinalTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
   const [editableTranscript, setEditableTranscript] = useState('');
 
   const [micError, setMicError] = useState<string | null>(null);
   const [isSupported, setIsSupported] = useState(true);
+  const [isFallbackMode, setIsFallbackMode] = useState(false);
   const [piiWarning, setPiiWarning] = useState<string | null>(null);
   const [isSpeechDetected, setIsSpeechDetected] = useState(false);
   const [activeMicName, setActiveMicName] = useState<string | null>(null);
@@ -99,24 +100,13 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const maxDurationTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isManuallyStoppedRef = useRef(false);
   const isStartingRef = useRef(false);
-  const silenceRetriesRef = useRef(0);
 
-  // Hardware audio recording & visualizer refs for dual-engine architecture
+  // Hardware audio recording refs for fallback mode only
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const animFrameRef = useRef<number | null>(null);
-  const hasTranscribedWithGeminiRef = useRef(false);
-  const isTranscribingRef = useRef(false);
-  const speechDetectedAtRef = useRef<number>(0);
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const initialSilenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const currentSessionIdRef = useRef<string>('');
   const hadRealSpeechRef = useRef<boolean>(false);
-
-  const [audioVolume, setAudioVolume] = useState<number>(0);
   const [isTranscribing, setIsTranscribing] = useState(false);
 
   // Baseline text accumulated before current recording cycle began
@@ -152,46 +142,17 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     [onStateChange]
   );
 
-  // Stop physical hardware audio capture and visualizer cleanly
-  const stopAudioCapture = useCallback(() => {
-    if (silenceTimerRef.current) {
-      clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = null;
-    }
-    if (initialSilenceTimerRef.current) {
-      clearTimeout(initialSilenceTimerRef.current);
-      initialSilenceTimerRef.current = null;
-    }
-    speechDetectedAtRef.current = 0;
-    if (animFrameRef.current) {
-      cancelAnimationFrame(animFrameRef.current);
-      animFrameRef.current = null;
-    }
-    if (audioContextRef.current) {
-      try {
-        audioContextRef.current.close();
-      } catch {}
-      audioContextRef.current = null;
-      analyserRef.current = null;
-    }
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      try {
-        mediaRecorderRef.current.stop();
-      } catch {}
-    }
-    if (mediaStreamRef.current) {
-      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-      mediaStreamRef.current = null;
-    }
-    setAudioVolume(0);
-  }, []);
-
   // Check browser SpeechRecognition support on mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        setIsSupported(false);
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SpeechRec) {
+        setIsSupported(true);
+        setIsFallbackMode(false);
+      } else {
+        // Fallback mode for browsers lacking Web Speech API (e.g. Firefox desktop)
+        setIsSupported(true);
+        setIsFallbackMode(true);
       }
     }
   }, []);
@@ -219,12 +180,25 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     }
   }, []);
 
-  // Cleanup recognition, media streams, and timers on unmount
+  // Stop physical hardware audio capture in fallback mode cleanly
+  const stopFallbackAudioCapture = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {}
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+  }, []);
+
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       currentSessionIdRef.current = '';
       clearDurationTimer();
-      stopAudioCapture();
+      stopFallbackAudioCapture();
       isStartingRef.current = false;
       if (recognitionRef.current) {
         isManuallyStoppedRef.current = true;
@@ -234,74 +208,129 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         recognitionRef.current = null;
       }
     };
-  }, [clearDurationTimer, stopAudioCapture]);
+  }, [clearDurationTimer, stopFallbackAudioCapture]);
 
   /**
-   * Cleanly terminate recording when no speech was detected during initial wait window
+   * Probes microphone hardware readiness non-destructively
    */
-  const stopRecordingDueToSilence = useCallback(() => {
+  const verifyMicrophoneHardware = async (): Promise<{ ready: boolean; micName?: string; error?: string }> => {
+    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
+      try {
+        const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+        if (perm.state === 'denied') {
+          return { ready: false, error: 'PERMISSION_DENIED' };
+        }
+        if (perm.state === 'prompt' && navigator.mediaDevices?.getUserMedia) {
+          const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          tempStream.getTracks().forEach((t) => t.stop());
+        }
+      } catch {}
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const audioInputs = devices.filter((d) => d.kind === 'audioinput');
+        if (audioInputs.length > 0 && audioInputs[0].label) {
+          setActiveMicName(audioInputs[0].label);
+          return { ready: true, micName: audioInputs[0].label };
+        }
+      } catch {}
+    }
+
+    return { ready: true };
+  };
+
+  /**
+   * Stop active recording session cleanly
+   */
+  const stopRecording = useCallback(async () => {
     const sessId = currentSessionIdRef.current;
-    console.log(`[VoiceInput][${sessId}] Initial silence timeout (no speech detected). Terminating recording cleanly.`);
+    console.log(`[VoiceInput][${sessId}] stopRecording called by citizen (hadRealSpeech=${hadRealSpeechRef.current})`);
     isManuallyStoppedRef.current = true;
     isStartingRef.current = false;
     clearDurationTimer();
-    stopAudioCapture();
+    setIsSpeechDetected(false);
+
+    // Stop native SpeechRecognition instance if active
     if (recognitionRef.current) {
       try {
-        recognitionRef.current.abort();
+        recognitionRef.current.stop();
       } catch {}
       recognitionRef.current = null;
     }
-    // NEVER CALL GEMINI ON SILENCE!
-    setMicError(t('voice.noSpeechDetected'));
-    updateState('ERROR');
-  }, [clearDurationTimer, stopAudioCapture, t, updateState]);
 
-  /**
-   * Fast multimodal audio transcription via Gemini
-   * Transcribes verified microphone audio buffer ONLY when real acoustic speech occurred
-   */
-  const transcribeRecordedAudio = useCallback(async (sessId: string): Promise<boolean> => {
-    if (hasTranscribedWithGeminiRef.current || isTranscribingRef.current) return false;
-    if (sessId !== currentSessionIdRef.current) {
-      console.log(`[VoiceInput][${sessId}] Discarding transcription: session superseded.`);
-      return false;
-    }
-    if (!hadRealSpeechRef.current) {
-      console.log(`[VoiceInput][${sessId}] Skipping Gemini audio transcription: no real speech detected.`);
-      return false;
-    }
-
-    // Flush final chunks from mediaRecorder
+    // Stop fallback MediaRecorder if active
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
         mediaRecorderRef.current.stop();
       } catch {}
     }
 
-    // Small delay to allow ondataavailable to deliver remaining chunks
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    // Finalize native Web Speech text
+    const fullWebSpeechText = [
+      baseTranscriptRef.current,
+      sessionFinalRef.current,
+      sessionInterimRef.current,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
 
-    if (sessId !== currentSessionIdRef.current) return false;
-    if (audioChunksRef.current.length === 0) {
-      return false;
+    const hasNewWebSpeechText = fullWebSpeechText.length > baseTranscriptRef.current.length;
+
+    if (hasNewWebSpeechText) {
+      editableTranscriptRef.current = fullWebSpeechText;
+      baseTranscriptRef.current = fullWebSpeechText;
+      setEditableTranscript(fullWebSpeechText);
+      setFinalTranscript(fullWebSpeechText);
+      setInterimTranscript('');
+      sessionInterimRef.current = '';
+
+      console.log('[VoiceInput] Final text displayed in the input field:', fullWebSpeechText);
+
+      const pii = checkSensitiveIdentifierViolation(fullWebSpeechText, selectedLanguageRef.current);
+      if (pii.isViolated) {
+        setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
+      }
+      updateState('TRANSCRIPT_READY');
+      return;
     }
+
+    // Fallback mode: if native WebSpeech was unavailable and we used MediaRecorder
+    if (isFallbackMode && audioChunksRef.current.length > 0 && hadRealSpeechRef.current) {
+      await transcribeFallbackAudio(sessId);
+      stopFallbackAudioCapture();
+      return;
+    }
+
+    stopFallbackAudioCapture();
+    if (baseTranscriptRef.current.length > 0) {
+      updateState('TRANSCRIPT_READY');
+    } else {
+      updateState('IDLE');
+    }
+  }, [clearDurationTimer, isFallbackMode, stopFallbackAudioCapture, updateState]);
+
+  /**
+   * Fallback multimodal audio transcription via Gemini (ONLY for browsers lacking Web Speech API)
+   */
+  const transcribeFallbackAudio = async (sessId: string): Promise<void> => {
+    if (audioChunksRef.current.length === 0) return;
 
     const mime = mediaRecorderRef.current?.mimeType || 'audio/webm';
     const blob = new Blob(audioChunksRef.current, { type: mime });
 
-    // Minimum size check (must be at least 3KB = ~0.3s of actual recording)
-    if (blob.size < 3000) {
-      console.log(`[VoiceInput][${sessId}] Audio buffer too small (${blob.size} bytes), skipping transcription.`);
-      return false;
+    if (blob.size < 2500) {
+      console.log(`[VoiceInput][${sessId}] Fallback audio too short (${blob.size} bytes), skipping.`);
+      return;
     }
 
-    isTranscribingRef.current = true;
     setIsTranscribing(true);
     updateState('PROCESSING_TRANSCRIPT');
 
     try {
-      console.log(`[VoiceInput][${sessId}] Sending verified audio buffer (${blob.size} bytes, ${mime}) to Gemini STT...`);
+      console.log(`[VoiceInput][${sessId}] Sending fallback audio (${blob.size} bytes, ${mime}) to Gemini STT...`);
       const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve, reject) => {
         reader.onloadend = () => {
@@ -314,26 +343,23 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       });
       const base64Audio = await base64Promise;
 
-      // Double-check session is still active
       if (sessId !== currentSessionIdRef.current) {
-        console.log(`[VoiceInput][${sessId}] Session invalidated during audio encoding, discarding.`);
-        return false;
+        console.log(`[VoiceInput][${sessId}] Session expired during encoding, discarding.`);
+        return;
       }
 
       const langCode = (selectedLanguageRef.current || 'en') as 'en' | 'hi' | 'mr';
       const transcript = await voiceApi.transcribeAudio(base64Audio, mime, langCode);
 
-      // Double-check session is still active
-      if (sessId !== currentSessionIdRef.current) {
-        console.log(`[VoiceInput][${sessId}] Session invalidated during API response, discarding transcript.`);
-        return false;
-      }
+      if (sessId !== currentSessionIdRef.current) return;
+
+      console.log('[VoiceInput] Gemini transcription result:', transcript);
 
       if (transcript && transcript.trim()) {
-        console.log(`[VoiceInput][${sessId}] Received valid Gemini transcript: "${transcript}"`);
-        hasTranscribedWithGeminiRef.current = true;
         const base = baseTranscriptRef.current;
         const fullText = [base, transcript.trim()].filter(Boolean).join(' ').trim();
+
+        console.log('[VoiceInput] Final text displayed in the input field:', fullText);
 
         setEditableTranscript(fullText);
         editableTranscriptRef.current = fullText;
@@ -351,99 +377,22 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
         setMicError(null);
         updateState('TRANSCRIPT_READY');
-        return true;
       } else {
-        console.log(`[VoiceInput][${sessId}] Gemini returned empty transcript for recorded audio.`);
-      }
-    } catch (err: any) {
-      console.warn(`[VoiceInput][${sessId}] Gemini audio transcription error:`, err.message);
-    } finally {
-      isTranscribingRef.current = false;
-      setIsTranscribing(false);
-    }
-    return false;
-  }, [updateState]);
-
-  /**
-   * Stop active speech recognition cleanly and finalize live text
-   */
-  const stopRecording = useCallback(async () => {
-    const sessId = currentSessionIdRef.current;
-    console.log(`[VoiceInput][${sessId}] stopRecording called (hadRealSpeech=${hadRealSpeechRef.current})`);
-    isManuallyStoppedRef.current = true;
-    isStartingRef.current = false;
-    clearDurationTimer();
-    if (silenceTimerRef.current) {
-      clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = null;
-    }
-    if (initialSilenceTimerRef.current) {
-      clearTimeout(initialSilenceTimerRef.current);
-      initialSilenceTimerRef.current = null;
-    }
-    setIsSpeechDetected(false);
-
-    // Stop recognition instance
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {}
-      recognitionRef.current = null;
-    }
-
-    // If NO SPEECH was ever detected during this session, do NOT call Gemini!
-    if (!hadRealSpeechRef.current && sessionFinalRef.current.length === 0 && sessionInterimRef.current.length === 0) {
-      console.log(`[VoiceInput][${sessId}] No audible speech detected in session; aborting without Gemini request.`);
-      stopAudioCapture();
-      if (baseTranscriptRef.current.length > 0) {
-        updateState('TRANSCRIPT_READY');
-      } else {
-        setMicError(t('voice.noSpeechDetected'));
-        updateState('ERROR');
-      }
-      return;
-    }
-
-    // Check if WebSpeech successfully transcribed text
-    const fullWebSpeechText = [
-      baseTranscriptRef.current,
-      sessionFinalRef.current,
-      sessionInterimRef.current,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .trim();
-
-    const hasNewWebSpeechText = fullWebSpeechText.length > baseTranscriptRef.current.length;
-
-    if (hasNewWebSpeechText) {
-      stopAudioCapture();
-      editableTranscriptRef.current = fullWebSpeechText;
-      baseTranscriptRef.current = fullWebSpeechText;
-      setEditableTranscript(fullWebSpeechText);
-      setFinalTranscript(fullWebSpeechText);
-      setInterimTranscript('');
-      sessionInterimRef.current = '';
-
-      const pii = checkSensitiveIdentifierViolation(fullWebSpeechText, selectedLanguageRef.current);
-      if (pii.isViolated) {
-        setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
-      }
-      updateState('TRANSCRIPT_READY');
-    } else {
-      // Transcribe captured audio via Gemini ONLY because real speech occurred
-      const geminiSuccess = await transcribeRecordedAudio(sessId);
-      stopAudioCapture();
-      if (!geminiSuccess) {
         if (baseTranscriptRef.current.length > 0) {
           updateState('TRANSCRIPT_READY');
-        } else if (lifecycleStateRef.current !== 'ERROR') {
+        } else {
           setMicError(t('voice.noSpeechDetected'));
           updateState('ERROR');
         }
       }
+    } catch (err: any) {
+      console.warn(`[VoiceInput][${sessId}] Fallback audio transcription error:`, err.message);
+      setMicError(t('voice.noSpeechDetected'));
+      updateState('ERROR');
+    } finally {
+      setIsTranscribing(false);
     }
-  }, [clearDurationTimer, stopAudioCapture, t, transcribeRecordedAudio, updateState]);
+  };
 
   // Stop recording if assistant starts speaking to prevent echo
   useEffect(() => {
@@ -456,36 +405,9 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   }, [isAssistantSpeaking, stopRecording]);
 
   /**
-   * Probes microphone hardware readiness without destructive track closure
-   */
-  const verifyMicrophoneHardware = async (): Promise<{ ready: boolean; micName?: string; error?: string }> => {
-    // Non-destructive permission query
-    if (typeof navigator !== 'undefined' && navigator.permissions && navigator.permissions.query) {
-      try {
-        const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-        if (perm.state === 'denied') {
-          return { ready: false, error: 'PERMISSION_DENIED' };
-        }
-      } catch {}
-    }
-
-    // Inspect available input devices non-destructively
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const audioInputs = devices.filter((d) => d.kind === 'audioinput');
-        if (audioInputs.length > 0 && audioInputs[0].label) {
-          setActiveMicName(audioInputs[0].label);
-          return { ready: true, micName: audioInputs[0].label };
-        }
-      } catch {}
-    }
-
-    return { ready: true };
-  };
-
-  /**
-   * Start speech recognition with verified hardware readiness and comprehensive event handlers
+   * Start speech recognition session
+   * Architecture: Native SpeechRecognition is the primary engine in supported browsers.
+   * MediaRecorder fallback is only used when the browser lacks Web Speech API.
    */
   const startRecording = useCallback(async () => {
     if (disabled || isAssistantSpeaking || isLoading || isStartingRef.current) return;
@@ -493,26 +415,23 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
     isStartingRef.current = true;
     isManuallyStoppedRef.current = false;
-    silenceRetriesRef.current = 0;
-    hasTranscribedWithGeminiRef.current = false;
     hadRealSpeechRef.current = false;
     setIsSpeechDetected(false);
     setMicError(null);
     setPiiWarning(null);
     clearDurationTimer();
 
-    // Generate unique session ID to prevent any stale audio/transcript bleed
     const sessionId = `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     currentSessionIdRef.current = sessionId;
-    console.log(`[VoiceInput][${sessionId}] Initializing new recording session...`);
+    console.log(`[VoiceInput][${sessionId}] Initializing recording session...`);
 
-    // Preserve any existing text in the textarea as the baseline for this new session
+    // Baseline text preservation
     baseTranscriptRef.current = editableTranscriptRef.current.trim();
     sessionFinalRef.current = '';
     sessionInterimRef.current = '';
     setInterimTranscript('');
 
-    // Cancel any active TTS speech immediately
+    // Cancel active TTS speech immediately
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -536,11 +455,185 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       return;
     }
 
-    // Step 2: Initialize physical MediaStream & AudioContext volume analyzer & MediaRecorder
-    let stream: MediaStream | null = null;
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+    const SpeechRecognition = typeof window !== 'undefined'
+      ? (window.SpeechRecognition || window.webkitSpeechRecognition)
+      : null;
+
+    if (SpeechRecognition) {
+      // =========================================================================
+      // PRIMARY ARCHITECTURE: Native Browser SpeechRecognition API
+      // Unencumbered, direct audio hardware stream without WASAPI device locks.
+      // =========================================================================
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        if (recognitionRef.current) {
+          try {
+            recognitionRef.current.abort();
+          } catch {}
+          recognitionRef.current = null;
+        }
+
+        const recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+
+        // Locales: en-IN, hi-IN, mr-IN
+        const localeMap: Record<SupportedLanguage, string> = {
+          mr: 'mr-IN',
+          hi: 'hi-IN',
+          en: 'en-IN',
+        };
+        const activeLocale = localeMap[selectedLanguageRef.current] || 'en-IN';
+        recognition.lang = activeLocale;
+
+        console.log(`[VoiceInput][${sessionId}] Starting native SpeechRecognition bound to locale: ${activeLocale}`);
+
+        recognition.onstart = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onstart (SpeechRecognition active)`);
+          isStartingRef.current = false;
+          updateState('LISTENING');
+          setMicError(null);
+
+          // Safe session limit: 3 minutes (180s) to prevent runaway background recording
+          maxDurationTimerRef.current = setTimeout(() => {
+            console.log(`[VoiceInput][${sessionId}] Max session duration reached (3m), finalizing.`);
+            stopRecording();
+          }, MAX_RECORDING_DURATION_MS);
+        };
+
+        recognition.onaudiostart = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onaudiostart`);
+        };
+
+        recognition.onsoundstart = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onsoundstart`);
+        };
+
+        recognition.onspeechstart = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onspeechstart - Speech recognized`);
+          hadRealSpeechRef.current = true;
+          setIsSpeechDetected(true);
+        };
+
+        recognition.onresult = (event: any) => {
+          hadRealSpeechRef.current = true;
+          setIsSpeechDetected(true);
+
+          let currentFinal = '';
+          let currentInterim = '';
+
+          // Loop from event.resultIndex to avoid duplicating previous interim segments
+          for (let i = 0; i < event.results.length; ++i) {
+            const res = event.results[i];
+            const text = res[0]?.transcript || '';
+
+            if (res.isFinal) {
+              currentFinal += (currentFinal ? ' ' : '') + text.trim();
+            } else {
+              currentInterim += (currentInterim ? ' ' : '') + text.trim();
+            }
+          }
+
+          if (currentInterim) {
+            console.log('[VoiceInput] Web Speech interim transcript:', currentInterim);
+          }
+          if (currentFinal) {
+            console.log('[VoiceInput] Web Speech final transcript:', currentFinal);
+          }
+
+          sessionFinalRef.current = currentFinal;
+          sessionInterimRef.current = currentInterim;
+          setFinalTranscript(currentFinal);
+          setInterimTranscript(currentInterim);
+
+          // Update live visible transcript in textarea: baseText + currentFinal + currentInterim
+          const base = baseTranscriptRef.current;
+          const liveFull = [base, currentFinal, currentInterim].filter(Boolean).join(' ').trim();
+
+          console.log('[VoiceInput] Final text displayed in the input field:', liveFull);
+
+          setEditableTranscript(liveFull);
+          editableTranscriptRef.current = liveFull;
+
+          // In-flight PII check
+          const pii = checkSensitiveIdentifierViolation(liveFull, selectedLanguageRef.current);
+          if (pii.isViolated) {
+            setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
+          } else {
+            setPiiWarning(null);
+          }
+        };
+
+        recognition.onnomatch = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onnomatch`);
+        };
+
+        recognition.onspeechend = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onspeechend - Speech paused`);
+          setIsSpeechDetected(false);
+        };
+
+        recognition.onaudioend = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onaudioend`);
+          setIsSpeechDetected(false);
+        };
+
+        recognition.onerror = (event: any) => {
+          console.warn(`[VoiceInput][${sessionId}] Event: onerror -`, event.error);
+          isStartingRef.current = false;
+          setIsSpeechDetected(false);
+
+          if (event.error === 'not-allowed' || event.error === 'permission-denied') {
+            clearDurationTimer();
+            setMicError(t('voice.micPermissionDenied'));
+            updateState('ERROR');
+          } else if (event.error === 'no-speech') {
+            // If user already spoke and text exists, preserve it!
+            if (editableTranscriptRef.current.trim().length > 0) {
+              updateState('TRANSCRIPT_READY');
+            } else {
+              setMicError(t('voice.noSpeechDetected'));
+              updateState('ERROR');
+            }
+          } else if (event.error === 'network') {
+            setMicError('Speech recognition network timeout. You can type directly.');
+            updateState('ERROR');
+          } else if (event.error !== 'aborted') {
+            setMicError(`Voice notice: ${event.error}. You can type directly.`);
+            updateState('ERROR');
+          }
+        };
+
+        recognition.onend = () => {
+          console.log(`[VoiceInput][${sessionId}] Event: onend, isManuallyStopped:`, isManuallyStoppedRef.current);
+          recognitionRef.current = null;
+          isStartingRef.current = false;
+          setIsSpeechDetected(false);
+
+          const fullText = [baseTranscriptRef.current, sessionFinalRef.current, sessionInterimRef.current].filter(Boolean).join(' ').trim();
+          if (fullText.length > 0) {
+            updateState('TRANSCRIPT_READY');
+          } else if (lifecycleStateRef.current !== 'ERROR') {
+            updateState('IDLE');
+          }
+        };
+
+        recognitionRef.current = recognition;
+        recognition.start();
+      } catch (err: any) {
+        console.warn(`[VoiceInput][${sessionId}] SpeechRecognition initialization exception:`, err.message);
+        isStartingRef.current = false;
+        setMicError('Microphone could not be activated. Please check browser permissions.');
+        updateState('ERROR');
+      }
+    } else {
+      // =========================================================================
+      // FALLBACK ARCHITECTURE: Only for browsers lacking Web Speech API (e.g. Firefox)
+      // Captures single clean MediaRecorder buffer -> Gemini fallback STT
+      // =========================================================================
+      console.log(`[VoiceInput][${sessionId}] Browser lacks Web Speech API; starting identified server fallback.`);
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: true,
             noiseSuppression: true,
@@ -549,312 +642,47 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         });
         mediaStreamRef.current = stream;
 
-        const tracks = stream.getAudioTracks();
-        if (tracks.length > 0 && tracks[0].label) {
-          setActiveMicName(tracks[0].label);
-        }
-
-        // Live AudioContext & AnalyserNode volume meter
-        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioContextClass) {
-          try {
-            const ctx = new AudioContextClass();
-            const source = ctx.createMediaStreamSource(stream);
-            const analyser = ctx.createAnalyser();
-            analyser.fftSize = 256;
-            analyser.smoothingTimeConstant = 0.4;
-            source.connect(analyser);
-            audioContextRef.current = ctx;
-            analyserRef.current = analyser;
-
-            const dataArray = new Uint8Array(analyser.frequencyBinCount);
-            const updateVolumeLoop = () => {
-              if (!analyserRef.current || currentSessionIdRef.current !== sessionId) return;
-              analyserRef.current.getByteFrequencyData(dataArray);
-              let sum = 0;
-              for (let i = 0; i < dataArray.length; i++) {
-                sum += dataArray[i];
-              }
-              const avg = sum / dataArray.length;
-              const normalized = Math.min(100, Math.round((avg / 64) * 100));
-              setAudioVolume(normalized);
-
-              // Real acoustic speech detection gate
-              if (normalized > 14) {
-                if (!hadRealSpeechRef.current) {
-                  console.log(`[VoiceInput][${sessionId}] Real acoustic speech detected (vol=${normalized})`);
-                }
-                hadRealSpeechRef.current = true;
-                setIsSpeechDetected(true);
-                speechDetectedAtRef.current = Date.now();
-
-                // Clear initial silence timer since user spoke
-                if (initialSilenceTimerRef.current) {
-                  clearTimeout(initialSilenceTimerRef.current);
-                  initialSilenceTimerRef.current = null;
-                }
-                // Clear post-speech silence timer while still speaking
-                if (silenceTimerRef.current) {
-                  clearTimeout(silenceTimerRef.current);
-                  silenceTimerRef.current = null;
-                }
-              } else if (hadRealSpeechRef.current && normalized < 8) {
-                // Post-speech pause detection: if user finished talking and remains quiet for 2.0s
-                if (!silenceTimerRef.current && Date.now() - speechDetectedAtRef.current > 1000) {
-                  silenceTimerRef.current = setTimeout(() => {
-                    if (currentSessionIdRef.current === sessionId && hadRealSpeechRef.current) {
-                      console.log(`[VoiceInput][${sessionId}] 2.0s post-speech silence detected. Finalizing recording...`);
-                      stopRecording();
-                    }
-                  }, 2000);
-                }
-              }
-              animFrameRef.current = requestAnimationFrame(updateVolumeLoop);
-            };
-            updateVolumeLoop();
-          } catch (acErr) {
-            console.warn('[VoiceInput] AudioContext init warning:', acErr);
-          }
-        }
-
-        // Initialize MediaRecorder for direct buffer capture
         audioChunksRef.current = [];
-        if (typeof MediaRecorder !== 'undefined') {
-          let preferredMime = 'audio/webm;codecs=opus';
-          if (!MediaRecorder.isTypeSupported(preferredMime)) {
-            preferredMime = MediaRecorder.isTypeSupported('audio/webm')
-              ? 'audio/webm'
-              : MediaRecorder.isTypeSupported('audio/mp4')
-              ? 'audio/mp4'
-              : '';
+        let mimeType = 'audio/webm;codecs=opus';
+        if (!MediaRecorder.isTypeSupported(mimeType)) {
+          mimeType = MediaRecorder.isTypeSupported('audio/webm')
+            ? 'audio/webm'
+            : MediaRecorder.isTypeSupported('audio/mp4')
+            ? 'audio/mp4'
+            : '';
+        }
+
+        const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        recorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) {
+            audioChunksRef.current.push(ev.data);
           }
-          try {
-            const recorder = preferredMime
-              ? new MediaRecorder(stream, { mimeType: preferredMime })
-              : new MediaRecorder(stream);
-            recorder.ondataavailable = (ev) => {
-              if (ev.data && ev.data.size > 0) {
-                audioChunksRef.current.push(ev.data);
-              }
-            };
-            recorder.start(100);
-            mediaRecorderRef.current = recorder;
-            console.log(`[VoiceInput][${sessionId}] MediaRecorder hardware audio capture active`);
-          } catch (mrErr) {
-            console.warn('[VoiceInput] MediaRecorder start warning:', mrErr);
-          }
-        }
+        };
 
-        // Start 5-second initial silence timer: if user starts recording and says NOTHING, terminate cleanly
-        initialSilenceTimerRef.current = setTimeout(() => {
-          if (currentSessionIdRef.current === sessionId && !hadRealSpeechRef.current) {
-            console.log(`[VoiceInput][${sessionId}] 5s initial silence detected without speech. Aborting cleanly.`);
-            stopRecordingDueToSilence();
-          }
-        }, 5000);
-      } catch (streamErr: any) {
-        console.warn('[VoiceInput] getUserMedia error:', streamErr);
-        if (streamErr.name === 'NotAllowedError' || streamErr.name === 'PermissionDeniedError') {
-          setMicError(t('voice.micPermissionDenied'));
-        } else {
-          setMicError(t('voice.micNotFound'));
-        }
-        updateState('ERROR');
-        isStartingRef.current = false;
-        return;
-      }
-    }
-
-    // Step 3: Initialize SpeechRecognition (or proceed with MediaRecorder if unsupported)
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      console.log(`[VoiceInput][${sessionId}] Web Speech API not present; using MediaRecorder + Gemini multimodal recognition`);
-      isStartingRef.current = false;
-      updateState('LISTENING');
-      return;
-    }
-
-    try {
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {}
-        recognitionRef.current = null;
-      }
-
-      const recognition = new SpeechRecognition();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.maxAlternatives = 1;
-
-      // Locale mapping: en-IN, hi-IN, mr-IN
-      const localeMap: Record<SupportedLanguage, string> = {
-        mr: 'mr-IN',
-        hi: 'hi-IN',
-        en: 'en-IN',
-      };
-      const activeLocale = localeMap[selectedLanguageRef.current] || 'en-IN';
-      recognition.lang = activeLocale;
-
-      console.log(`[VoiceInput][${sessionId}] Starting SpeechRecognition bound to locale: ${activeLocale}`);
-
-      // 1. onstart: Speech service has begun listening
-      recognition.onstart = () => {
-        console.log(`[VoiceInput][${sessionId}] Event: onstart`);
-        isStartingRef.current = false;
-        updateState('LISTENING');
-        setMicError(null);
-
-        // Runaway safeguard: only triggers after 60 seconds of continuous speech
-        maxDurationTimerRef.current = setTimeout(() => {
-          console.log(`[VoiceInput][${sessionId}] 60s max session limit reached, stopping`);
-          stopRecording();
-        }, MAX_RECORDING_DURATION_MS);
-      };
-
-      // 2. onaudiostart: Audio capture started
-      recognition.onaudiostart = () => {
-        console.log(`[VoiceInput][${sessionId}] Event: onaudiostart`);
-      };
-
-      // 3. onsoundstart: Hardware sound detected
-      recognition.onsoundstart = () => {
-        console.log(`[VoiceInput][${sessionId}] Event: onsoundstart`);
-      };
-
-      // 4. onspeechstart: Human speech recognized
-      recognition.onspeechstart = () => {
-        console.log(`[VoiceInput][${sessionId}] Event: onspeechstart - Speech recognized`);
-        hadRealSpeechRef.current = true;
-        setIsSpeechDetected(true);
-        if (initialSilenceTimerRef.current) {
-          clearTimeout(initialSilenceTimerRef.current);
-          initialSilenceTimerRef.current = null;
-        }
-      };
-
-      // 5. onresult: Process interim and finalized text into live textarea
-      recognition.onresult = (event: any) => {
-        hadRealSpeechRef.current = true;
-        setIsSpeechDetected(true);
-        silenceRetriesRef.current = 0;
-        if (initialSilenceTimerRef.current) {
-          clearTimeout(initialSilenceTimerRef.current);
-          initialSilenceTimerRef.current = null;
-        }
-
-        let currentFinal = '';
-        let currentInterim = '';
-
-        // Iterate through all results to reconstruct current session state
-        for (let i = 0; i < event.results.length; ++i) {
-          const res = event.results[i];
-          const text = res[0]?.transcript || '';
-
-          if (res.isFinal) {
-            currentFinal += (currentFinal ? ' ' : '') + text.trim();
-          } else {
-            currentInterim += (currentInterim ? ' ' : '') + text.trim();
-          }
-        }
-
-        sessionFinalRef.current = currentFinal;
-        sessionInterimRef.current = currentInterim;
-        setFinalTranscript(currentFinal);
-        setInterimTranscript(currentInterim);
-
-        // Update live visible transcript in textarea: baseText + sessionFinal + sessionInterim
-        const base = baseTranscriptRef.current;
-        const liveFull = [base, currentFinal, currentInterim].filter(Boolean).join(' ').trim();
-
-        setEditableTranscript(liveFull);
-        editableTranscriptRef.current = liveFull;
-
-        // In-flight PII check
-        const pii = checkSensitiveIdentifierViolation(liveFull, selectedLanguageRef.current);
-        if (pii.isViolated) {
-          setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
-        } else {
-          setPiiWarning(null);
-        }
-      };
-
-      // 6. onnomatch: Speech heard but not recognized
-      recognition.onnomatch = () => {
-        console.log('[VoiceInput] Event: onnomatch');
-      };
-
-      // 7. onspeechend: Sound recognized as speech has paused (DO NOT auto-stop session!)
-      recognition.onspeechend = () => {
-        console.log('[VoiceInput] Event: onspeechend - Speech paused (continuing session)');
-        setIsSpeechDetected(false);
-      };
-
-      // 8. onaudioend: Audio capturing paused
-      recognition.onaudioend = () => {
-        console.log('[VoiceInput] Event: onaudioend');
-        setIsSpeechDetected(false);
-      };
-
-      // 9. onerror: Handle no-speech, permission, and network errors without destroying text
-      recognition.onerror = (event: any) => {
-        console.warn('[VoiceInput] Event: onerror -', event.error);
-        setIsSpeechDetected(false);
-
-        if (event.error === 'not-allowed' || event.error === 'permission-denied') {
-          clearDurationTimer();
+        recorder.onstart = () => {
+          console.log(`[VoiceInput][${sessionId}] Fallback MediaRecorder active`);
           isStartingRef.current = false;
-          stopAudioCapture();
-          setMicError(t('voice.micPermissionDenied'));
-          updateState('ERROR');
-        } else if (event.error === 'no-speech') {
-          // WebSpeech WebSocket dropped on brief pause: DO NOT cut off MediaRecorder!
-          // Citizen is still speaking or pausing. Local hardware audio capture continues.
-          console.log('[VoiceInput] WebSpeech reported no-speech over WebSocket; local recording remains actively listening...');
-        } else if (event.error === 'network') {
-          console.log('[VoiceInput] WebSpeech network dropped; local recording remains actively listening...');
-        } else if (event.error !== 'aborted') {
-          console.log(`[VoiceInput] WebSpeech notice: ${event.error}; local recording remains active...`);
-        }
-      };
+          hadRealSpeechRef.current = true;
+          setIsSpeechDetected(true);
+          updateState('LISTENING');
+        };
 
-      // 10. onend: Recognition ended cleanly - NEVER clear the transcript or cut off MediaRecorder
-      recognition.onend = () => {
-        console.log('[VoiceInput] Event: onend, isManuallyStopped:', isManuallyStoppedRef.current);
-        recognitionRef.current = null;
-
-        // If recording is still active and citizen did not manually stop, seamlessly sustain WebSpeech in background
-        if (
-          !isManuallyStoppedRef.current &&
-          lifecycleStateRef.current === 'LISTENING'
-        ) {
-          try {
-            recognition.start();
-            recognitionRef.current = recognition;
-          } catch (e: any) {
-            console.warn('[VoiceInput] Recognition resume warning:', e.message);
-          }
-        }
-      };
-
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err: any) {
-      console.warn('[VoiceInput] Recognition start exception:', err.message);
-      clearDurationTimer();
-      isStartingRef.current = false;
-      setMicError('Microphone could not be activated. Please check browser permissions.');
-      updateState('ERROR');
+        recorder.start();
+        mediaRecorderRef.current = recorder;
+      } catch (err: any) {
+        console.warn(`[VoiceInput][${sessionId}] Fallback getUserMedia error:`, err.message);
+        isStartingRef.current = false;
+        setMicError(t('voice.micNotFound'));
+        updateState('ERROR');
+      }
     }
   }, [
     clearDurationTimer,
     disabled,
     isAssistantSpeaking,
     isLoading,
-    stopAudioCapture,
     stopRecording,
     t,
-    transcribeRecordedAudio,
     updateState,
   ]);
 
@@ -939,7 +767,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     currentSessionIdRef.current = '';
     hadRealSpeechRef.current = false;
     clearDurationTimer();
-    stopAudioCapture();
+    stopFallbackAudioCapture();
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
@@ -1020,27 +848,32 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
             </div>
           </div>
 
-          {/* Live Reactive Audio Volume Meter */}
+          {/* Live Reactive Audio Wave Indicator */}
           <div className="flex items-center gap-1 px-3 py-1 bg-white/90 rounded-lg border border-emerald-200 shadow-2xs">
             <span
-              className="w-1 rounded-full bg-emerald-500 transition-all duration-75"
-              style={{ height: `${Math.max(6, Math.min(22, 6 + audioVolume * 0.16))}px` }}
+              className={`w-1 rounded-full bg-emerald-500 transition-all duration-150 ${
+                isSpeechDetected ? 'h-5 animate-pulse' : 'h-2'
+              }`}
             />
             <span
-              className="w-1 rounded-full bg-emerald-600 transition-all duration-75"
-              style={{ height: `${Math.max(8, Math.min(26, 8 + audioVolume * 0.22))}px` }}
+              className={`w-1 rounded-full bg-emerald-600 transition-all duration-150 ${
+                isSpeechDetected ? 'h-6 animate-pulse' : 'h-3'
+              }`}
             />
             <span
-              className="w-1 rounded-full bg-emerald-500 transition-all duration-75"
-              style={{ height: `${Math.max(10, Math.min(30, 10 + audioVolume * 0.28))}px` }}
+              className={`w-1 rounded-full bg-emerald-500 transition-all duration-150 ${
+                isSpeechDetected ? 'h-7 animate-pulse' : 'h-4'
+              }`}
             />
             <span
-              className="w-1 rounded-full bg-emerald-600 transition-all duration-75"
-              style={{ height: `${Math.max(8, Math.min(26, 8 + audioVolume * 0.22))}px` }}
+              className={`w-1 rounded-full bg-emerald-600 transition-all duration-150 ${
+                isSpeechDetected ? 'h-6 animate-pulse' : 'h-3'
+              }`}
             />
             <span
-              className="w-1 rounded-full bg-emerald-500 transition-all duration-75"
-              style={{ height: `${Math.max(6, Math.min(22, 6 + audioVolume * 0.16))}px` }}
+              className={`w-1 rounded-full bg-emerald-500 transition-all duration-150 ${
+                isSpeechDetected ? 'h-5 animate-pulse' : 'h-2'
+              }`}
             />
           </div>
 
