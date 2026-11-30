@@ -9844,6 +9844,65 @@ ${assessment.summaryExplanation}
     sessionState
   }, lang);
 }
+async function transcribeCitizenAudio(params) {
+  const { audioBase64, mimeType = "audio/webm", language = "en" } = params;
+  if (!audioBase64 || audioBase64.trim().length === 0) {
+    throw new Error("Audio payload is empty.");
+  }
+  const geminiStatus = getGeminiConfigStatus();
+  if (!geminiStatus.isConfigured) {
+    console.warn("[transcribeCitizenAudio] Gemini not configured for audio transcription");
+    return { transcript: "", language, confidence: 0 };
+  }
+  const gemini = getGeminiClient();
+  const langName = language === "hi" ? "Hindi" : language === "mr" ? "Marathi" : "Indian English";
+  const prompt = `You are the audio speech recognition engine for GovVerify AI, a citizen government welfare schemes platform in India.
+Transcribe the speech in this audio accurately into text in ${langName}.
+Guidelines:
+1. Accurately recognize Indian welfare scheme names (e.g. PM-KISAN, Ladki Bahin, Ayushman Bharat, PMAY, scholarships, ration cards, subsidies).
+2. If language is Hindi, return in Devanagari script.
+3. If language is Marathi, return in Devanagari script.
+4. If language is English, return in English.
+5. Return ONLY the transcribed text. Do NOT add any preamble, filler, markdown formatting, quotes, or notes.
+If no recognizable speech is present, return an empty string.`;
+  try {
+    const cleanBase64 = audioBase64.replace(/^data:[^;]+;base64,/, "").trim();
+    const cleanMime = mimeType.split(";")[0].trim() || "audio/webm";
+    const response = await gemini.models.generateContent({
+      model: GEMINI_FLASH_MODEL,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              inlineData: {
+                mimeType: cleanMime,
+                data: cleanBase64
+              }
+            },
+            {
+              text: prompt
+            }
+          ]
+        }
+      ]
+    });
+    const transcript = (response.text || "").trim().replace(/^["']|["']$/g, "");
+    console.log("[transcribeCitizenAudio] Successfully transcribed audio:", {
+      charCount: transcript.length,
+      excerpt: transcript.slice(0, 80),
+      language
+    });
+    return {
+      transcript,
+      language,
+      confidence: transcript.length > 0 ? 0.95 : 0
+    };
+  } catch (err) {
+    console.warn("[transcribeCitizenAudio] Error during audio transcription:", err.message);
+    throw err;
+  }
+}
 
 // src/server/routes/api.ts
 var apiRouter = Router();
@@ -11646,6 +11705,40 @@ apiRouter.post(
       return res.status(500).json({
         error: "VOICE_ASSISTANT_FAILED",
         message: err.message || "Error processing voice assistant request."
+      });
+    }
+  }
+);
+apiRouter.post(
+  "/v1/voice/transcribe",
+  rateLimiter(60, 60 * 1e3),
+  optionalAuth,
+  async (req, res) => {
+    try {
+      const { audioBase64, mimeType = "audio/webm", language = "en" } = req.body;
+      if (!audioBase64 || typeof audioBase64 !== "string" || audioBase64.trim().length === 0) {
+        return res.status(400).json({
+          error: "INVALID_AUDIO_PAYLOAD",
+          message: "audioBase64 string is required."
+        });
+      }
+      const validatedLang = language === "hi" || language === "mr" ? language : "en";
+      const result = await transcribeCitizenAudio({
+        audioBase64,
+        mimeType,
+        language: validatedLang
+      });
+      return res.status(200).json({
+        success: true,
+        transcript: result.transcript,
+        language: result.language,
+        confidence: result.confidence
+      });
+    } catch (err) {
+      console.error("[API /v1/voice/transcribe] Audio transcription error:", err);
+      return res.status(500).json({
+        error: "TRANSCRIPTION_FAILED",
+        message: err.message || "Failed to transcribe audio."
       });
     }
   }

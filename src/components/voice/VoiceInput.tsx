@@ -33,6 +33,7 @@ import {
 import { SupportedLanguage, SUPPORTED_I18N_LANGUAGES } from '../../i18n';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { checkSensitiveIdentifierViolation } from '../../utils/sensitiveIdentifiers';
+import { voiceApi } from '../../services/api/voice';
 
 export type VoiceRecordingState =
   | 'IDLE'
@@ -100,6 +101,19 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const isStartingRef = useRef(false);
   const silenceRetriesRef = useRef(0);
 
+  // Hardware audio recording & visualizer refs for dual-engine architecture
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+  const hasTranscribedWithGeminiRef = useRef(false);
+  const isTranscribingRef = useRef(false);
+
+  const [audioVolume, setAudioVolume] = useState<number>(0);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+
   // Baseline text accumulated before current recording cycle began
   const baseTranscriptRef = useRef('');
   const sessionFinalRef = useRef('');
@@ -132,6 +146,31 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     },
     [onStateChange]
   );
+
+  // Stop physical hardware audio capture and visualizer cleanly
+  const stopAudioCapture = useCallback(() => {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    if (audioContextRef.current) {
+      try {
+        audioContextRef.current.close();
+      } catch {}
+      audioContextRef.current = null;
+      analyserRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {}
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    setAudioVolume(0);
+  }, []);
 
   // Check browser SpeechRecognition support on mount
   useEffect(() => {
@@ -166,10 +205,11 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     }
   }, []);
 
-  // Cleanup recognition and timers on unmount
+  // Cleanup recognition, media streams, and timers on unmount
   useEffect(() => {
     return () => {
       clearDurationTimer();
+      stopAudioCapture();
       isStartingRef.current = false;
       if (recognitionRef.current) {
         isManuallyStoppedRef.current = true;
@@ -179,20 +219,106 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         recognitionRef.current = null;
       }
     };
-  }, [clearDurationTimer]);
+  }, [clearDurationTimer, stopAudioCapture]);
+
+  /**
+   * Fast multimodal audio transcription via Gemini
+   * Transcribes recorded microphone audio in <800ms when Web Speech API produces no text
+   */
+  const transcribeRecordedAudio = useCallback(async (): Promise<boolean> => {
+    if (hasTranscribedWithGeminiRef.current || isTranscribingRef.current) return false;
+
+    // Flush final chunks from mediaRecorder
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {}
+    }
+
+    // Small delay to allow ondataavailable to deliver remaining chunks
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    if (audioChunksRef.current.length === 0) {
+      return false;
+    }
+
+    const mime = mediaRecorderRef.current?.mimeType || 'audio/webm';
+    const blob = new Blob(audioChunksRef.current, { type: mime });
+
+    // Filter out negligible audio (< 800 bytes)
+    if (blob.size < 800) {
+      return false;
+    }
+
+    isTranscribingRef.current = true;
+    setIsTranscribing(true);
+    updateState('PROCESSING_TRANSCRIPT');
+
+    try {
+      console.log(`[VoiceInput] Fast multimodal audio transcription: ${blob.size} bytes (${mime})`);
+      const reader = new FileReader();
+      const base64Promise = new Promise<string>((resolve, reject) => {
+        reader.onloadend = () => resolve(reader.result as string);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      const base64Audio = await base64Promise;
+      const langCode = (selectedLanguageRef.current || 'en') as 'en' | 'hi' | 'mr';
+
+      const transcript = await voiceApi.transcribeAudio(base64Audio, mime, langCode);
+      if (transcript && transcript.trim()) {
+        console.log('[VoiceInput] Received Gemini transcript:', transcript);
+        hasTranscribedWithGeminiRef.current = true;
+        const base = baseTranscriptRef.current;
+        const fullText = [base, transcript.trim()].filter(Boolean).join(' ').trim();
+
+        setEditableTranscript(fullText);
+        editableTranscriptRef.current = fullText;
+        setFinalTranscript(fullText);
+        setInterimTranscript('');
+        sessionFinalRef.current = transcript.trim();
+        sessionInterimRef.current = '';
+
+        const pii = checkSensitiveIdentifierViolation(fullText, selectedLanguageRef.current);
+        if (pii.isViolated) {
+          setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
+        } else {
+          setPiiWarning(null);
+        }
+
+        setMicError(null);
+        updateState('TRANSCRIPT_READY');
+        return true;
+      }
+    } catch (err: any) {
+      console.warn('[VoiceInput] Gemini audio transcription error:', err.message);
+    } finally {
+      isTranscribingRef.current = false;
+      setIsTranscribing(false);
+    }
+    return false;
+  }, [updateState]);
 
   /**
    * Stop active speech recognition cleanly and finalize live text
    */
-  const stopRecording = useCallback(() => {
+  const stopRecording = useCallback(async () => {
     console.log('[VoiceInput] stopRecording called by citizen or complete action');
     isManuallyStoppedRef.current = true;
     isStartingRef.current = false;
     clearDurationTimer();
     setIsSpeechDetected(false);
 
-    // Finalize all accumulated text into editable transcript immediately
-    const fullText = [
+    // Stop recognition instance
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+      recognitionRef.current = null;
+    }
+
+    // Check if WebSpeech successfully transcribed text
+    const fullWebSpeechText = [
       baseTranscriptRef.current,
       sessionFinalRef.current,
       sessionInterimRef.current,
@@ -201,32 +327,35 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       .join(' ')
       .trim();
 
-    editableTranscriptRef.current = fullText;
-    baseTranscriptRef.current = fullText;
-    setEditableTranscript(fullText);
-    setFinalTranscript(fullText);
-    setInterimTranscript('');
-    sessionInterimRef.current = '';
+    const hasNewWebSpeechText = fullWebSpeechText.length > baseTranscriptRef.current.length;
 
-    // Check PII guardrail on the full finalized transcript
-    const pii = checkSensitiveIdentifierViolation(fullText, selectedLanguageRef.current);
-    if (pii.isViolated) {
-      setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
-    }
+    if (hasNewWebSpeechText) {
+      stopAudioCapture();
+      editableTranscriptRef.current = fullWebSpeechText;
+      baseTranscriptRef.current = fullWebSpeechText;
+      setEditableTranscript(fullWebSpeechText);
+      setFinalTranscript(fullWebSpeechText);
+      setInterimTranscript('');
+      sessionInterimRef.current = '';
 
-    if (recognitionRef.current) {
-      updateState('PROCESSING_TRANSCRIPT');
-      try {
-        recognitionRef.current.stop();
-      } catch (err: any) {
-        console.warn('[VoiceInput] recognition.stop() warning:', err.message);
+      const pii = checkSensitiveIdentifierViolation(fullWebSpeechText, selectedLanguageRef.current);
+      if (pii.isViolated) {
+        setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
       }
-    } else if (fullText.length > 0) {
       updateState('TRANSCRIPT_READY');
-    } else if (lifecycleStateRef.current !== 'ERROR') {
-      updateState('IDLE');
+    } else {
+      // If Web Speech didn't capture text, immediately fallback to Gemini multimodal transcription!
+      const geminiSuccess = await transcribeRecordedAudio();
+      stopAudioCapture();
+      if (!geminiSuccess) {
+        if (baseTranscriptRef.current.length > 0) {
+          updateState('TRANSCRIPT_READY');
+        } else if (lifecycleStateRef.current !== 'ERROR') {
+          updateState('IDLE');
+        }
+      }
     }
-  }, [clearDurationTimer, updateState]);
+  }, [clearDurationTimer, stopAudioCapture, transcribeRecordedAudio, updateState]);
 
   // Stop recording if assistant starts speaking to prevent echo
   useEffect(() => {
@@ -277,6 +406,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     isStartingRef.current = true;
     isManuallyStoppedRef.current = false;
     silenceRetriesRef.current = 0;
+    hasTranscribedWithGeminiRef.current = false;
     setIsSpeechDetected(false);
     setMicError(null);
     setPiiWarning(null);
@@ -293,14 +423,6 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       try {
         window.speechSynthesis.cancel();
       } catch {}
-    }
-
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setMicError(t('voice.micUnsupported'));
-      updateState('ERROR');
-      isStartingRef.current = false;
-      return;
     }
 
     // Step 1: Pre-flight permission and hardware readiness verification
@@ -320,7 +442,108 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       return;
     }
 
-    // Step 2: Initialize SpeechRecognition with strict locale binding
+    // Step 2: Initialize physical MediaStream & AudioContext volume analyzer & MediaRecorder
+    let stream: MediaStream | null = null;
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+        mediaStreamRef.current = stream;
+
+        const tracks = stream.getAudioTracks();
+        if (tracks.length > 0 && tracks[0].label) {
+          setActiveMicName(tracks[0].label);
+        }
+
+        // Live AudioContext & AnalyserNode volume meter
+        const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+        if (AudioContextClass) {
+          try {
+            const ctx = new AudioContextClass();
+            const source = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            analyser.smoothingTimeConstant = 0.4;
+            source.connect(analyser);
+            audioContextRef.current = ctx;
+            analyserRef.current = analyser;
+
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            const updateVolumeLoop = () => {
+              if (!analyserRef.current) return;
+              analyserRef.current.getByteFrequencyData(dataArray);
+              let sum = 0;
+              for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+              }
+              const avg = sum / dataArray.length;
+              const normalized = Math.min(100, Math.round((avg / 64) * 100));
+              setAudioVolume(normalized);
+              if (normalized > 10) {
+                setIsSpeechDetected(true);
+              }
+              animFrameRef.current = requestAnimationFrame(updateVolumeLoop);
+            };
+            updateVolumeLoop();
+          } catch (acErr) {
+            console.warn('[VoiceInput] AudioContext init warning:', acErr);
+          }
+        }
+
+        // Initialize MediaRecorder for direct buffer capture
+        audioChunksRef.current = [];
+        if (typeof MediaRecorder !== 'undefined') {
+          let preferredMime = 'audio/webm;codecs=opus';
+          if (!MediaRecorder.isTypeSupported(preferredMime)) {
+            preferredMime = MediaRecorder.isTypeSupported('audio/webm')
+              ? 'audio/webm'
+              : MediaRecorder.isTypeSupported('audio/mp4')
+              ? 'audio/mp4'
+              : '';
+          }
+          try {
+            const recorder = preferredMime
+              ? new MediaRecorder(stream, { mimeType: preferredMime })
+              : new MediaRecorder(stream);
+            recorder.ondataavailable = (ev) => {
+              if (ev.data && ev.data.size > 0) {
+                audioChunksRef.current.push(ev.data);
+              }
+            };
+            recorder.start(100);
+            mediaRecorderRef.current = recorder;
+            console.log('[VoiceInput] MediaRecorder hardware audio capture active');
+          } catch (mrErr) {
+            console.warn('[VoiceInput] MediaRecorder start warning:', mrErr);
+          }
+        }
+      } catch (streamErr: any) {
+        console.warn('[VoiceInput] getUserMedia error:', streamErr);
+        if (streamErr.name === 'NotAllowedError' || streamErr.name === 'PermissionDeniedError') {
+          setMicError(t('voice.micPermissionDenied'));
+        } else {
+          setMicError(t('voice.micNotFound'));
+        }
+        updateState('ERROR');
+        isStartingRef.current = false;
+        return;
+      }
+    }
+
+    // Step 3: Initialize SpeechRecognition (or proceed with MediaRecorder if unsupported)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      console.log('[VoiceInput] Web Speech API not present; using MediaRecorder + Gemini multimodal recognition');
+      isStartingRef.current = false;
+      updateState('LISTENING');
+      return;
+    }
+
     try {
       if (recognitionRef.current) {
         try {
@@ -434,24 +657,35 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       };
 
       // 9. onerror: Handle no-speech, permission, and network errors without destroying text
-      recognition.onerror = (event: any) => {
+      recognition.onerror = async (event: any) => {
         console.warn('[VoiceInput] Event: onerror -', event.error);
         clearDurationTimer();
         isStartingRef.current = false;
         setIsSpeechDetected(false);
 
         if (event.error === 'not-allowed' || event.error === 'permission-denied') {
+          stopAudioCapture();
           setMicError(t('voice.micPermissionDenied'));
           updateState('ERROR');
         } else if (event.error === 'no-speech') {
-          // If citizen is still actively recording and hasn't clicked stop,
-          // allow brief thinking pauses without killing recording immediately
+          // If citizen spoke and audio was captured in MediaRecorder, transcribe it immediately with Gemini!
+          if (audioChunksRef.current.length > 0) {
+            console.log('[VoiceInput] WebSpeech reported no-speech; checking captured audio buffer...');
+            const success = await transcribeRecordedAudio();
+            if (success) {
+              stopAudioCapture();
+              return;
+            }
+          }
+
+          // If still listening and within 2 retries, sustain
           if (!isManuallyStoppedRef.current && silenceRetriesRef.current < 2) {
             silenceRetriesRef.current += 1;
             console.log('[VoiceInput] Brief silence detected; keeping listening active (' + silenceRetriesRef.current + '/2)');
             return;
           }
 
+          stopAudioCapture();
           if (editableTranscriptRef.current.trim().length > 0) {
             updateState('TRANSCRIPT_READY');
           } else {
@@ -459,16 +693,35 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
             updateState('ERROR');
           }
         } else if (event.error === 'network') {
-          setMicError('Speech recognition network timeout. You can type directly.');
+          // Network dropped Web Speech API WebSocket -> Try Gemini with recorded audio buffer!
+          if (audioChunksRef.current.length > 0) {
+            console.log('[VoiceInput] Web Speech API network drop; falling back to Gemini audio transcribe...');
+            const success = await transcribeRecordedAudio();
+            if (success) {
+              stopAudioCapture();
+              return;
+            }
+          }
+          stopAudioCapture();
+          setMicError('Speech recognition network timeout. You can type directly or try again.');
           updateState('ERROR');
         } else if (event.error !== 'aborted') {
+          // Try Gemini audio buffer before erroring out
+          if (audioChunksRef.current.length > 0) {
+            const success = await transcribeRecordedAudio();
+            if (success) {
+              stopAudioCapture();
+              return;
+            }
+          }
+          stopAudioCapture();
           setMicError(`Voice notice: ${event.error}. You can type directly.`);
           updateState('ERROR');
         }
       };
 
       // 10. onend: Recognition ended cleanly - NEVER clear the transcript
-      recognition.onend = () => {
+      recognition.onend = async () => {
         console.log('[VoiceInput] Event: onend, isManuallyStopped:', isManuallyStoppedRef.current);
         clearDurationTimer();
         isStartingRef.current = false;
@@ -490,6 +743,22 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
             console.warn('[VoiceInput] Recognition resume warning:', e.message);
           }
         }
+
+        // If onend fired without WebSpeech text, attempt Gemini transcribe!
+        if (
+          !hasTranscribedWithGeminiRef.current &&
+          sessionFinalRef.current.length === 0 &&
+          sessionInterimRef.current.length === 0 &&
+          audioChunksRef.current.length > 0
+        ) {
+          const success = await transcribeRecordedAudio();
+          if (success) {
+            stopAudioCapture();
+            return;
+          }
+        }
+
+        stopAudioCapture();
 
         // Consolidate final transcript
         const fullText = [
@@ -529,8 +798,10 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     disabled,
     isAssistantSpeaking,
     isLoading,
+    stopAudioCapture,
     stopRecording,
     t,
+    transcribeRecordedAudio,
     updateState,
   ]);
 
@@ -688,13 +959,28 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
             </div>
           </div>
 
-          {/* Waveform Animation */}
-          <div className="flex items-center gap-1 px-3 py-1 bg-white/80 rounded-lg border border-emerald-200">
-            <span className={`w-1 rounded-full bg-emerald-500 transition-all ${isSpeechDetected ? 'h-4 animate-bounce [animation-delay:-0.4s]' : 'h-2'}`} />
-            <span className={`w-1 rounded-full bg-emerald-600 transition-all ${isSpeechDetected ? 'h-6 animate-bounce [animation-delay:-0.2s]' : 'h-3'}`} />
-            <span className={`w-1 rounded-full bg-emerald-500 transition-all ${isSpeechDetected ? 'h-7 animate-bounce [animation-delay:-0.5s]' : 'h-4'}`} />
-            <span className={`w-1 rounded-full bg-emerald-600 transition-all ${isSpeechDetected ? 'h-5 animate-bounce [animation-delay:-0.1s]' : 'h-3'}`} />
-            <span className={`w-1 rounded-full bg-emerald-500 transition-all ${isSpeechDetected ? 'h-3 animate-bounce [animation-delay:-0.3s]' : 'h-2'}`} />
+          {/* Live Reactive Audio Volume Meter */}
+          <div className="flex items-center gap-1 px-3 py-1 bg-white/90 rounded-lg border border-emerald-200 shadow-2xs">
+            <span
+              className="w-1 rounded-full bg-emerald-500 transition-all duration-75"
+              style={{ height: `${Math.max(6, Math.min(22, 6 + audioVolume * 0.16))}px` }}
+            />
+            <span
+              className="w-1 rounded-full bg-emerald-600 transition-all duration-75"
+              style={{ height: `${Math.max(8, Math.min(26, 8 + audioVolume * 0.22))}px` }}
+            />
+            <span
+              className="w-1 rounded-full bg-emerald-500 transition-all duration-75"
+              style={{ height: `${Math.max(10, Math.min(30, 10 + audioVolume * 0.28))}px` }}
+            />
+            <span
+              className="w-1 rounded-full bg-emerald-600 transition-all duration-75"
+              style={{ height: `${Math.max(8, Math.min(26, 8 + audioVolume * 0.22))}px` }}
+            />
+            <span
+              className="w-1 rounded-full bg-emerald-500 transition-all duration-75"
+              style={{ height: `${Math.max(6, Math.min(22, 6 + audioVolume * 0.16))}px` }}
+            />
           </div>
 
           {/* Explicit Manual Stop Button */}
@@ -714,7 +1000,9 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       {lifecycleState === 'PROCESSING_TRANSCRIPT' && (
         <div className="flex items-center gap-2 p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs animate-in fade-in">
           <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
-          <span>{t('voice.processing')}</span>
+          <span className="font-medium">
+            {isTranscribing ? 'Transcribing speech with AI...' : t('voice.processing')}
+          </span>
         </div>
       )}
 

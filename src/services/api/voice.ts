@@ -56,6 +56,40 @@ class VoiceApiService {
 
     return res.data.response;
   }
+
+  /**
+   * Fast audio speech-to-text transcription via Gemini multimodal audio.
+   */
+  public async transcribeAudio(
+    audioBase64: string,
+    mimeType: string = 'audio/webm',
+    language: 'en' | 'hi' | 'mr' = 'en',
+    authToken?: string
+  ): Promise<string> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (authToken) {
+      headers['Authorization'] = `Bearer ${authToken}`;
+    }
+
+    const res = await safeFetchJson<{
+      success: boolean;
+      transcript: string;
+      language: string;
+      confidence: number;
+    }>('/api/v1/voice/transcribe', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ audioBase64, mimeType, language }),
+    });
+
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to transcribe audio.');
+    }
+
+    return res.data.transcript || '';
+  }
 }
 
 export const voiceApi = new VoiceApiService();

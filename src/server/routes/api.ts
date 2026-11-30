@@ -56,7 +56,7 @@ import {
   getApplicationStatusGuidance,
   answerApplicationAssistanceQuestion,
 } from '../services/applicationGuidance';
-import { processVoiceCitizenRequest } from '../services/voiceAssistant';
+import { processVoiceCitizenRequest, transcribeCitizenAudio } from '../services/voiceAssistant';
 
 export const apiRouter = Router();
 
@@ -2492,6 +2492,50 @@ apiRouter.post(
       return res.status(500).json({
         error: 'VOICE_ASSISTANT_FAILED',
         message: err.message || 'Error processing voice assistant request.',
+      });
+    }
+  }
+);
+
+/**
+ * POST /api/v1/voice/transcribe
+ * Direct fast multimodal speech-to-text transcription via Gemini.
+ * Takes recorded citizen audio base64 and converts to text in English, Hindi, or Marathi.
+ */
+apiRouter.post(
+  '/v1/voice/transcribe',
+  rateLimiter(60, 60 * 1000),
+  optionalAuth,
+  async (req: Request, res: Response) => {
+    try {
+      const { audioBase64, mimeType = 'audio/webm', language = 'en' } = req.body;
+
+      if (!audioBase64 || typeof audioBase64 !== 'string' || audioBase64.trim().length === 0) {
+        return res.status(400).json({
+          error: 'INVALID_AUDIO_PAYLOAD',
+          message: 'audioBase64 string is required.',
+        });
+      }
+
+      const validatedLang = language === 'hi' || language === 'mr' ? language : 'en';
+
+      const result = await transcribeCitizenAudio({
+        audioBase64,
+        mimeType,
+        language: validatedLang,
+      });
+
+      return res.status(200).json({
+        success: true,
+        transcript: result.transcript,
+        language: result.language,
+        confidence: result.confidence,
+      });
+    } catch (err: any) {
+      console.error('[API /v1/voice/transcribe] Audio transcription error:', err);
+      return res.status(500).json({
+        error: 'TRANSCRIPTION_FAILED',
+        message: err.message || 'Failed to transcribe audio.',
       });
     }
   }
