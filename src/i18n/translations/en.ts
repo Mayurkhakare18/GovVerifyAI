@@ -30,6 +30,7 @@ export const en: TranslationDictionary = {
     savedVerifications: 'Saved Verifications',
     verifyNewClaim: 'Verify a New Claim',
     profileAndPreferences: 'Profile & Preferences',
+    voiceAssistant: 'Voice Assistant',
   },
 
   auth: {
@@ -418,6 +419,9 @@ export const en: TranslationDictionary = {
     trackingChannelsTitle: 'Official Application Tracking Channels',
     appealPathwayTitle: 'Official Appeal & Grievance Redressal Pathway',
     statusDisclaimer: 'GovVerify AI provides guidance states for citizen self-tracking. We do not access live government application databases. Final entitlement decisions rest exclusively with the administering ministry.',
+    generalGuidance: 'General Guidance',
+    tabChecklist: 'Document Preparation Checklist',
+    openPortal: 'Open Verified Portal',
   },
 
   assistant: {

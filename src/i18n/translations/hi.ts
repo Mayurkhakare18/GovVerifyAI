@@ -31,6 +31,7 @@ export const hi: TranslationDictionary = {
     savedVerifications: 'सहेजे गए सत्यापन',
     verifyNewClaim: 'नए दावे का सत्यापन करें',
     profileAndPreferences: 'प्रोफाइल और प्राथमिकताएं',
+    voiceAssistant: 'वॉयस सहायक',
   },
 
   auth: {
@@ -419,6 +420,9 @@ export const hi: TranslationDictionary = {
     trackingChannelsTitle: 'आधिकारिक आवेदन ट्रैकिंग माध्यम',
     appealPathwayTitle: 'आधिकारिक अपील एवं शिकायत निवारण मार्ग',
     statusDisclaimer: 'GovVerify AI नागरिकों की सहायता हेतु मार्गदर्शन प्रदान करता है। हम किसी सरकारी डेटाबेस को सीधे एक्सेस नहीं करते।',
+    generalGuidance: 'सामान्य मार्गदर्शन',
+    tabChecklist: 'दस्तावेज तैयारी चेकलिस्ट',
+    openPortal: 'अधिकृत पोर्टल खोलें',
   },
 
   assistant: {

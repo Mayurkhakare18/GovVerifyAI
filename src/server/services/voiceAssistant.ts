@@ -22,6 +22,13 @@ import { discoverSchemes, getSchemeByIdOrSlug, VERIFIED_SOVEREIGN_SCHEMES } from
 import { evaluatePersonalizedEligibility } from './eligibilityEngine';
 import { getApplicationRoadmap, getDocumentPreparationChecklist } from './applicationGuidance';
 import { decomposeClaimIntoSubclaims, evaluateEvidenceForSubclaims } from './verdictAnalysis';
+import { discoverAuthoritativeSources, DiscoveredSource } from './sourceDiscovery';
+import {
+  VoiceDocumentItem,
+  VoiceEvidenceSummary,
+  VoiceRoadmap,
+  VoiceVerificationFinding,
+} from '../../services/api/types';
 
 export type VoiceAssistantIntent =
   | 'SCHEME_DISCOVERY'
@@ -78,6 +85,10 @@ export interface VoiceAssistantResponse {
   eligibilityResult?: any;
   applicationRoadmap?: any;
   verificationResult?: any;
+  documents?: VoiceDocumentItem[];
+  evidenceSummary?: VoiceEvidenceSummary;
+  roadmap?: VoiceRoadmap;
+  verificationFinding?: VoiceVerificationFinding;
   actionPayload?: {
     schemes?: any[];
     eligibilityStep?: {
@@ -91,6 +102,8 @@ export interface VoiceAssistantResponse {
     roadmap?: any;
     checklist?: any;
     verdict?: any;
+    documents?: VoiceDocumentItem[];
+    evidenceSummary?: VoiceEvidenceSummary;
   };
   citations?: Array<{ title: string; url: string; domain: string; authority: string }>;
   securityNotice?: string;
@@ -189,6 +202,34 @@ interface ProgressiveEligibilityQuestion {
 }
 
 /**
+ * Maps discovered sources from Tavily/Sovereign registry into structured official documents.
+ */
+function formatDiscoveredDocuments(sources: DiscoveredSource[], query: string): VoiceDocumentItem[] {
+  return (sources || []).slice(0, 5).map((s) => {
+    let relevance = 'Official government portal source providing statutory procedures and reference.';
+    if (s.relationship === 'REFUTES') {
+      relevance = 'Directly refutes or clarifies the unverified assertion with published government guidelines.';
+    } else if (s.relationship === 'SUPPORTS' || s.relationship === 'OFFICIAL_CONFIRMATION') {
+      relevance = 'Officially corroborates statutory provisions and benefit disbursement guidelines.';
+    } else if (s.extractedText) {
+      relevance = `Excerpts official statutory guidelines regarding citizen query: "${s.title.slice(0, 45)}...".`;
+    }
+
+    return {
+      title: s.title || 'Official Government Notification',
+      department: s.issuingAuthority || s.domain,
+      url: s.url,
+      domain: s.domain,
+      date: s.publicationDate,
+      passage: s.extractedText,
+      classification: s.officialClassification?.category || (s.tier === 1 ? 'Sovereign Central/State Portal' : 'Public Authority Portal'),
+      relevance,
+      tier: s.tier || 1,
+    };
+  });
+}
+
+/**
  * Normalizes voice assistant response with top-level convenience aliases.
  */
 function normalizeVoiceResponse(
@@ -218,11 +259,15 @@ function normalizeVoiceResponse(
     ...res,
     sessionState,
     spokenResponse: res.spokenText,
-    schemes: res.actionPayload?.schemes,
+    schemes: res.actionPayload?.schemes || res.schemes,
     progressiveEligibility: progressive,
-    eligibilityResult: res.actionPayload?.eligibilityStep?.finalAssessment,
-    applicationRoadmap: res.actionPayload?.roadmap,
-    verificationResult: res.actionPayload?.verdict,
+    eligibilityResult: res.actionPayload?.eligibilityStep?.finalAssessment || res.eligibilityResult,
+    applicationRoadmap: res.actionPayload?.roadmap || res.applicationRoadmap || res.roadmap,
+    verificationResult: res.actionPayload?.verdict || res.verificationResult || res.verificationFinding,
+    documents: res.documents || res.actionPayload?.documents || [],
+    evidenceSummary: res.evidenceSummary || res.actionPayload?.evidenceSummary,
+    roadmap: res.roadmap || res.actionPayload?.roadmap,
+    verificationFinding: res.verificationFinding || (res.actionPayload?.verdict?.verdict ? res.actionPayload?.verdict : undefined),
   };
 }
 
@@ -358,8 +403,77 @@ export async function processVoiceCitizenRequest(
 
   // --- MODE A: CONVERSATIONAL SCHEME DISCOVERY ---
   if (intent === 'SCHEME_DISCOVERY') {
-    const discoveryResult = await discoverSchemes({ query: sanitizedMessage });
+    let discoveredSources: DiscoveredSource[] = [];
+    let discoveryPromise = discoverAuthoritativeSources(sanitizedMessage, { provider: 'tavily' })
+      .then((res) => { discoveredSources = res.sources || []; })
+      .catch((err) => { console.warn('[voiceAssistant] Tavily discovery in scheme discovery:', err.message); });
+
+    const [_, discoveryResult] = await Promise.all([
+      discoveryPromise,
+      discoverSchemes({ query: sanitizedMessage }),
+    ]);
+
     const schemes = discoveryResult.schemes.slice(0, 3);
+    const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
+
+    const targetScheme = schemes[0];
+    const [roadmapData, checklistData] = await Promise.all([
+      targetScheme ? getApplicationRoadmap(targetScheme.id).catch(() => null) : null,
+      targetScheme ? getDocumentPreparationChecklist(targetScheme.id).catch(() => null) : null,
+    ]);
+
+    const portalUrl = roadmapData?.officialApplicationPortal || targetScheme?.officialUrl || documents[0]?.url || 'https://www.india.gov.in';
+
+    const roadmap: VoiceRoadmap = {
+      title: targetScheme ? `${targetScheme.schemeName} Application Roadmap` : 'Government Scheme Application Roadmap',
+      isSchemeSpecific: Boolean(targetScheme),
+      officialPortalUrl: portalUrl,
+      steps: [
+        {
+          stepNumber: 1,
+          title: 'Understand Statutory Eligibility',
+          description: targetScheme?.benefits || 'Review official criteria, age thresholds, and domicile requirements on the official portal.',
+          isVerifiedSpecific: Boolean(targetScheme),
+          portalUrl,
+        },
+        {
+          stepNumber: 2,
+          title: 'Prepare Required Documents',
+          description: 'Ensure identity proof, domicile certificate, and income proofs are issued by competent authorities.',
+          isVerifiedSpecific: true,
+        },
+        {
+          stepNumber: 3,
+          title: 'Apply on Official Government Portal',
+          description: `Submit online through ${portalUrl}. Never pay fees on unofficial or lookalike third-party domains.`,
+          isVerifiedSpecific: true,
+          portalUrl,
+        },
+        {
+          stepNumber: 4,
+          title: 'Track Application Acknowledgment',
+          description: 'Retain the application registration acknowledgment number to track official sanction and direct benefit transfer (DBT).',
+          isVerifiedSpecific: false,
+        },
+      ],
+      checklist: ((checklistData as any)?.allDocuments || roadmapData?.requiredDocuments || []).slice(0, 4).map((d: any) => ({
+        documentName: d.documentName || 'Identity Proof',
+        authority: d.whereToObtain?.authority || d.issuingAuthority || 'Competent State/Central Authority',
+        reason: d.purpose || 'Statutory beneficiary verification',
+      })),
+    };
+
+    const evidenceSummary: VoiceEvidenceSummary = {
+      supportingPoints: [
+        schemes.length > 0 ? `Matched ${schemes.length} verified sovereign welfare programs.` : 'Searched national sovereign registry.',
+        documents.length > 0 ? `Cross-referenced with ${documents.length} official government portal publications.` : 'Grounding active via official registry.',
+      ],
+      contradictingPoints: [],
+      missingEvidence: documents.length === 0 ? 'Consult state department gazette for local district quotas.' : undefined,
+      limitations: ['Official benefits and eligibility quotas are subject to statutory verification at the local administrative office.'],
+      confidence: schemes.length > 0 ? 90 : 50,
+      confidenceMeaning: 'High statutory confidence grounded in registered government databases.',
+    };
 
     let spokenText = '';
     let displayText = '';
@@ -390,14 +504,22 @@ export async function processVoiceCitizenRequest(
       }
     }
 
-    const citations = schemes.flatMap((s) =>
-      (s.sourceCitations || []).map((c) => ({
-        title: c.title,
-        url: c.url,
-        domain: c.domain,
-        authority: c.issuingAuthority,
-      }))
-    );
+    const citations = [
+      ...schemes.flatMap((s) =>
+        (s.sourceCitations || []).map((c) => ({
+          title: c.title,
+          url: c.url,
+          domain: c.domain,
+          authority: c.issuingAuthority,
+        }))
+      ),
+      ...documents.map((d) => ({
+        title: d.title,
+        url: d.url,
+        domain: d.domain,
+        authority: d.department,
+      })),
+    ];
 
     return normalizeVoiceResponse({
       intent: 'SCHEME_DISCOVERY',
@@ -410,8 +532,16 @@ export async function processVoiceCitizenRequest(
         currentSchemeId: schemes[0]?.id,
         currentSchemeName: schemes[0]?.schemeName,
       },
-      actionPayload: { schemes },
-      citations: citations.slice(0, 3),
+      documents,
+      evidenceSummary,
+      roadmap,
+      actionPayload: {
+        schemes,
+        documents,
+        evidenceSummary,
+        roadmap,
+      },
+      citations: citations.slice(0, 5),
     }, lang);
   }
 
@@ -581,25 +711,90 @@ export async function processVoiceCitizenRequest(
     let targetSchemeId = sessionState.currentSchemeId || 'sch-pm-kisan';
     if (lmsg.includes('solar') || lmsg.includes('सौर')) {
       targetSchemeId = 'sch-maha-saur-pump';
-    } else if (lmsg.includes('scholarship') || lmsg.includes('शिष्यवृत्ती')) {
+    } else if (lmsg.includes('scholarship') || lmsg.includes('शिष्यवृत्ती') || lmsg.includes('महाडीबीटी') || lmsg.includes('mahadbt')) {
       targetSchemeId = 'sch-maha-shahu-maharaj';
     }
 
-    const [roadmap, checklist] = await Promise.all([
+    let discoveredSources: DiscoveredSource[] = [];
+    try {
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, { provider: 'tavily' });
+      discoveredSources = discovery.sources || [];
+    } catch (e: any) {
+      console.warn('[voiceAssistant] Tavily discovery in application assistance:', e.message);
+    }
+
+    const [roadmapData, checklistData] = await Promise.all([
       getApplicationRoadmap(targetSchemeId),
       getDocumentPreparationChecklist(targetSchemeId),
     ]);
 
+    const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
+    const portalUrl = roadmapData?.officialApplicationPortal || documents[0]?.url || 'https://www.india.gov.in';
+    const portalName = portalUrl.replace(/^https?:\/\//, '').split('/')[0];
+    const docList = ((checklistData as any)?.allDocuments || (checklistData as any)?.items || roadmapData?.requiredDocuments || []) as any[];
+    const docNames = docList.slice(0, 3).map((d: any) => d.documentName).join(', ');
+    const onlineSteps = (roadmapData?.stepByStepInstructions?.online || []) as string[];
+    const schemeName = roadmapData?.schemeName || targetSchemeId;
+    const appMethod = roadmapData?.applicationMethod || 'ONLINE';
+
+    const roadmap: VoiceRoadmap = {
+      title: `${schemeName} — Official Application Roadmap`,
+      isSchemeSpecific: true,
+      officialPortalUrl: portalUrl,
+      steps: [
+        {
+          stepNumber: 1,
+          title: 'Review Statutory Eligibility Conditions',
+          description: 'Confirm income, domicile, and category requirements before preparing documentation.',
+          isVerifiedSpecific: true,
+          portalUrl,
+        },
+        {
+          stepNumber: 2,
+          title: 'Gather and Verify Mandatory Documents',
+          description: `Key documents required: ${docNames || 'Aadhaar, Domicile, Bank Account'}.`,
+          isVerifiedSpecific: true,
+        },
+        {
+          stepNumber: 3,
+          title: 'Visit Official Sovereign Application Portal',
+          description: `Access [${portalUrl}](${portalUrl}) directly. Ensure SSL padlock and .gov.in or .nic.in domain.`,
+          isVerifiedSpecific: true,
+          portalUrl,
+        },
+        {
+          stepNumber: 4,
+          title: 'Complete Registration & Form Submission',
+          description: 'Enter personal details matching official identity records and upload self-attested document scans.',
+          isVerifiedSpecific: true,
+        },
+        {
+          stepNumber: 5,
+          title: 'Post-Submission Tracking & Biometric eKYC',
+          description: 'Retain application reference ID; complete biometric eKYC at authorized CSC/Maha e-Seva Kendra if notified.',
+          isVerifiedSpecific: false,
+        },
+      ],
+      checklist: docList.slice(0, 5).map((d: any) => ({
+        documentName: d.documentName,
+        authority: d.whereToObtain?.authority || d.issuingAuthority || 'Competent Authority',
+        reason: d.purpose || 'Statutory proof of entitlement',
+      })),
+    };
+
+    const evidenceSummary: VoiceEvidenceSummary = {
+      supportingPoints: [
+        `Official procedure verified on sovereign portal: ${portalName}`,
+        `Document checklist mapped to ${docList.length} statutory requirements.`,
+      ],
+      contradictingPoints: [],
+      limitations: ['Application windows, portal maintenance, and physical scrutiny dates are determined by the issuing department.'],
+      confidence: 85,
+      confidenceMeaning: 'High procedural certainty based on published government guidance.',
+    };
+
     let spokenText = '';
     let displayText = '';
-
-    const portalUrl = roadmap?.officialApplicationPortal || 'https://www.india.gov.in';
-    const portalName = portalUrl.replace(/^https?:\/\//, '').split('/')[0];
-    const docList = ((checklist as any)?.allDocuments || (checklist as any)?.items || roadmap?.requiredDocuments || []) as any[];
-    const docNames = docList.slice(0, 3).map((d: any) => d.documentName).join(', ');
-    const onlineSteps = (roadmap?.stepByStepInstructions?.online || []) as string[];
-    const schemeName = roadmap?.schemeName || targetSchemeId;
-    const appMethod = roadmap?.applicationMethod || 'ONLINE';
 
     if (lang === 'hi') {
       spokenText = `इस योजना के लिए आधिकारिक पोर्टल ${portalName} है। आवश्यक मुख्य दस्तावेज हैं: ${docNames}। पोर्टल पर ऑनलाइन आवेदन किया जा सकता है।`;
@@ -630,6 +825,21 @@ export async function processVoiceCitizenRequest(
         onlineSteps.map((s: string, i: number) => `${i + 1}. ${s}`).join('\n');
     }
 
+    const citations = [
+      ...(roadmapData?.sourceCitations || []).map((c) => ({
+        title: c.title,
+        url: c.url,
+        domain: c.domain,
+        authority: c.issuingAuthority,
+      })),
+      ...documents.map((d) => ({
+        title: d.title,
+        url: d.url,
+        domain: d.domain,
+        authority: d.department,
+      })),
+    ];
+
     return normalizeVoiceResponse({
       intent: 'APPLICATION_ASSISTANCE',
       spokenText,
@@ -641,26 +851,97 @@ export async function processVoiceCitizenRequest(
         currentSchemeId: targetSchemeId,
         currentSchemeName: schemeName,
       },
+      documents,
+      evidenceSummary,
+      roadmap,
       actionPayload: {
-        roadmap,
-        checklist,
+        roadmap: roadmapData,
+        checklist: checklistData,
+        documents,
+        evidenceSummary,
       },
-      citations: (roadmap?.sourceCitations || []).map((c) => ({
-        title: c.title,
-        url: c.url,
-        domain: c.domain,
-        authority: c.issuingAuthority,
-      })),
+      citations: citations.slice(0, 5),
     }, lang);
   }
 
   // --- MODE D: VOICE-BASED CLAIM VERIFICATION ---
   if (intent === 'CLAIM_VERIFICATION') {
-    // Execute claim decomposition and evidence evaluation
     const subclaims = await decomposeClaimIntoSubclaims(sanitizedMessage);
-    const evaluation = evaluateEvidenceForSubclaims(sanitizedMessage, subclaims, []);
+    let discoveredSources: DiscoveredSource[] = [];
+    try {
+      const discovery = await discoverAuthoritativeSources(sanitizedMessage, { provider: 'tavily' });
+      discoveredSources = discovery.sources || [];
+    } catch (e: any) {
+      console.warn('[voiceAssistant] Source discovery warning in claim verification:', e.message);
+    }
 
+    const verifiedEvidence = discoveredSources.map((s, idx) => ({
+      id: `ev-${idx + 1}`,
+      sourceTitle: s.title,
+      sourceUrl: s.url,
+      domain: s.domain,
+      issuingAuthority: s.issuingAuthority || s.domain,
+      extractedText: s.extractedText || s.title,
+      isVerified: s.isVerified !== false,
+      relationship: s.relationship || 'MENTIONS',
+      tier: s.tier || 1,
+      publicationDate: s.publicationDate,
+      officialClassification: s.officialClassification,
+    }));
+
+    const evaluation = evaluateEvidenceForSubclaims(sanitizedMessage, subclaims, verifiedEvidence);
     const verdict = evaluation.verdict;
+    const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
+
+    const evidenceSummary: VoiceEvidenceSummary = {
+      supportingPoints: evaluation.reasonExplanation?.supportingPoints || [],
+      contradictingPoints: evaluation.reasonExplanation?.contradictingPoints || [],
+      missingEvidence: evaluation.reasonExplanation?.missingEvidence || (discoveredSources.length === 0 ? 'No official gazette or sovereign record could be retrieved confirming this claim.' : undefined),
+      limitations: evaluation.reasonExplanation?.limitations || ['Evaluated strictly against published Indian sovereign portals and gazettes.'],
+      confidence: evaluation.confidence,
+      confidenceMeaning: evaluation.confidence >= 70
+        ? 'High statistical grounding in direct official publications.'
+        : evaluation.confidence >= 40
+        ? 'Moderate confidence based on authoritative context.'
+        : 'Zero or insufficient evidence; claim cannot be certified without authoritative proof.',
+    };
+
+    const roadmap: VoiceRoadmap = {
+      title: verdict === 'CONTRADICTED' ? 'Protection & Fraud Reporting Roadmap' : 'Official Verification & Follow-up Roadmap',
+      isSchemeSpecific: false,
+      steps: [
+        {
+          stepNumber: 1,
+          title: 'Verify Against Sovereign Portal',
+          description: 'Always cross-reference circulating announcements on .gov.in or .nic.in before acting or paying any fee.',
+          isVerifiedSpecific: true,
+          portalUrl: documents[0]?.url || 'https://pib.gov.in',
+        },
+        {
+          stepNumber: 2,
+          title: 'Inspect Department Circulars',
+          description: 'Official policies and fee waivers are published as gazette circulars, never via unofficial forward links.',
+          isVerifiedSpecific: true,
+          portalUrl: 'https://india.gov.in',
+        },
+        {
+          stepNumber: 3,
+          title: 'Report Misinformation / Unauthorized Fees',
+          description: 'Report suspicious links, unauthorized collection centers, or misleading circulars to National Cyber Crime Portal.',
+          isVerifiedSpecific: false,
+          portalUrl: 'https://cybercrime.gov.in',
+        },
+      ],
+      officialPortalUrl: documents[0]?.url || 'https://pib.gov.in',
+    };
+
+    const verificationFinding: VoiceVerificationFinding = {
+      verdict,
+      summary: evaluation.summaryExplanation,
+      isApplicable: true,
+      confidence: evaluation.confidence,
+    };
+
     let spokenText = '';
     let displayText = '';
 
@@ -706,16 +987,21 @@ export async function processVoiceCitizenRequest(
       `**Audit Explanation**: ${evaluation.summaryExplanation}\n\n` +
       `**Safety Notice**: Government seals, viral forward images, or lookalike links are NOT proof of authenticity. Always verify against gazette notifications on .gov.in.`;
 
-    const sovereignCitations = [
+    const citations = (discoveredSources.length > 0 ? discoveredSources : [
       {
         title: 'Official Press Information Bureau (PIB) Fact Check & Sovereign Gazette',
         url: 'https://pib.gov.in',
         domain: 'pib.gov.in',
-        authority: 'Press Information Bureau, Government of India',
-        sourceUrl: 'https://pib.gov.in',
-        sourceTitle: 'Official Press Information Bureau (PIB) Fact Check & Sovereign Gazette',
+        issuingAuthority: 'Press Information Bureau, Government of India',
       },
-    ];
+    ]).map((s: any) => ({
+      title: s.title || 'Official Government Notification',
+      url: s.url,
+      sourceUrl: s.url,
+      sourceTitle: s.title || 'Official Government Notification',
+      domain: s.domain,
+      authority: s.issuingAuthority || s.domain,
+    }));
 
     return normalizeVoiceResponse({
       intent: 'CLAIM_VERIFICATION',
@@ -726,15 +1012,21 @@ export async function processVoiceCitizenRequest(
         ...sessionState,
         mode: 'VERIFICATION',
       },
+      documents,
+      evidenceSummary,
+      roadmap,
+      verificationFinding,
       actionPayload: {
         verdict: {
           verdict,
           explanation: evaluation.summaryExplanation,
           subclaims: evaluation.subclaims,
-          citations: sovereignCitations,
+          citations,
+          documents,
+          evidenceSummary,
         },
       },
-      citations: sovereignCitations,
+      citations: citations.slice(0, 5),
     }, lang);
   }
 

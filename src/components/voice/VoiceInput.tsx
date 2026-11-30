@@ -142,7 +142,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     [onStateChange]
   );
 
-  // Check browser SpeechRecognition support on mount
+  // Check browser SpeechRecognition support and microphone devices on mount
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -153,6 +153,18 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         // Fallback mode for browsers lacking Web Speech API (e.g. Firefox desktop)
         setIsSupported(true);
         setIsFallbackMode(true);
+      }
+
+      if (navigator.mediaDevices?.enumerateDevices) {
+        navigator.mediaDevices
+          .enumerateDevices()
+          .then((devices) => {
+            const audioInputs = devices.filter((d) => d.kind === 'audioinput');
+            if (audioInputs.length > 0 && audioInputs[0].label) {
+              setActiveMicName(audioInputs[0].label);
+            }
+          })
+          .catch(() => {});
       }
     }
   }, []);
@@ -209,37 +221,6 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       }
     };
   }, [clearDurationTimer, stopFallbackAudioCapture]);
-
-  /**
-   * Probes microphone hardware readiness non-destructively
-   */
-  const verifyMicrophoneHardware = async (): Promise<{ ready: boolean; micName?: string; error?: string }> => {
-    if (typeof navigator !== 'undefined' && navigator.permissions?.query) {
-      try {
-        const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-        if (perm.state === 'denied') {
-          return { ready: false, error: 'PERMISSION_DENIED' };
-        }
-        if (perm.state === 'prompt' && navigator.mediaDevices?.getUserMedia) {
-          const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          tempStream.getTracks().forEach((t) => t.stop());
-        }
-      } catch {}
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.enumerateDevices) {
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const audioInputs = devices.filter((d) => d.kind === 'audioinput');
-        if (audioInputs.length > 0 && audioInputs[0].label) {
-          setActiveMicName(audioInputs[0].label);
-          return { ready: true, micName: audioInputs[0].label };
-        }
-      } catch {}
-    }
-
-    return { ready: true };
-  };
 
   /**
    * Stop active recording session cleanly
@@ -438,23 +419,6 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       } catch {}
     }
 
-    // Step 1: Pre-flight permission and hardware readiness verification
-    updateState('REQUESTING_PERMISSION');
-    const micCheck = await verifyMicrophoneHardware();
-
-    if (!micCheck.ready) {
-      isStartingRef.current = false;
-      if (micCheck.error === 'PERMISSION_DENIED') {
-        setMicError(t('voice.micPermissionDenied'));
-      } else if (micCheck.error === 'NO_DEVICE' || micCheck.error === 'NO_TRACKS') {
-        setMicError(t('voice.micNotFound'));
-      } else {
-        setMicError(`Microphone initialization error: ${micCheck.error}. You can type directly.`);
-      }
-      updateState('ERROR');
-      return;
-    }
-
     const SpeechRecognition = typeof window !== 'undefined'
       ? (window.SpeechRecognition || window.webkitSpeechRecognition)
       : null;
@@ -462,8 +426,9 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     if (SpeechRecognition) {
       // =========================================================================
       // PRIMARY ARCHITECTURE: Native Browser SpeechRecognition API
-      // Unencumbered, direct audio hardware stream without WASAPI device locks.
+      // Started synchronously within user click to maintain active user activation.
       // =========================================================================
+      updateState('LISTENING');
       try {
         if (recognitionRef.current) {
           try {
@@ -586,6 +551,10 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
           if (event.error === 'not-allowed' || event.error === 'permission-denied') {
             clearDurationTimer();
             setMicError(t('voice.micPermissionDenied'));
+            updateState('ERROR');
+          } else if (event.error === 'audio-capture') {
+            clearDurationTimer();
+            setMicError(t('voice.micNotFound'));
             updateState('ERROR');
           } else if (event.error === 'no-speech') {
             // If user already spoke and text exists, preserve it!

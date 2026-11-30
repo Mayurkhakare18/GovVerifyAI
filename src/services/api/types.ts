@@ -178,6 +178,50 @@ export interface VoiceAssistantSessionState {
   mode?: 'DISCOVERY' | 'ELIGIBILITY' | 'APPLICATION' | 'VERIFICATION' | 'IDLE';
 }
 
+export interface VoiceDocumentItem {
+  title: string;
+  department: string;
+  url: string;
+  domain: string;
+  date?: string;
+  passage?: string;
+  classification?: string;
+  relevance: string;
+  tier?: number;
+}
+
+export interface VoiceEvidenceSummary {
+  supportingPoints: string[];
+  contradictingPoints: string[];
+  missingEvidence?: string;
+  limitations: string[];
+  confidence: number;
+  confidenceMeaning: string;
+}
+
+export interface VoiceRoadmapStep {
+  stepNumber: number;
+  title: string;
+  description: string;
+  isVerifiedSpecific: boolean;
+  portalUrl?: string;
+}
+
+export interface VoiceRoadmap {
+  title: string;
+  isSchemeSpecific: boolean;
+  steps: VoiceRoadmapStep[];
+  checklist?: Array<{ documentName: string; authority: string; reason?: string }>;
+  officialPortalUrl?: string;
+}
+
+export interface VoiceVerificationFinding {
+  verdict: 'SUPPORTED' | 'PARTIALLY_SUPPORTED' | 'CONTRADICTED' | 'INSUFFICIENT_EVIDENCE';
+  summary: string;
+  isApplicable: boolean;
+  confidence: number;
+}
+
 export interface VoiceAssistantResponse {
   intent: VoiceAssistantIntent;
   spokenText: string;
@@ -199,6 +243,10 @@ export interface VoiceAssistantResponse {
   eligibilityResult?: any;
   applicationRoadmap?: any;
   verificationResult?: any;
+  documents?: VoiceDocumentItem[];
+  evidenceSummary?: VoiceEvidenceSummary;
+  roadmap?: VoiceRoadmap;
+  verificationFinding?: VoiceVerificationFinding;
   actionPayload?: {
     schemes?: any[];
     eligibilityStep?: {
@@ -212,6 +260,8 @@ export interface VoiceAssistantResponse {
     roadmap?: any;
     checklist?: any;
     verdict?: any;
+    documents?: VoiceDocumentItem[];
+    evidenceSummary?: VoiceEvidenceSummary;
   };
   citations?: Array<{ title: string; url: string; domain: string; authority: string }>;
   securityNotice?: string;

@@ -11,7 +11,7 @@ import { TranslationDictionary } from '../types';
 export const mr: TranslationDictionary = {
   nav: {
     home: 'मुख्यपृष्ठ',
-    howItWorks: 'हे कसे कार्य करते',
+    howItWorks: 'कार्यपद्धती',
     schemes: 'शासकीय योजना',
     features: 'वैशिष्ट्ये',
     resources: 'संसाधने',
@@ -31,6 +31,7 @@ export const mr: TranslationDictionary = {
     savedVerifications: 'जतन केलेली पडताळणी',
     verifyNewClaim: 'नवीन दाव्याची पडताळणी करा',
     profileAndPreferences: 'प्रोफाइल आणि प्राधान्ये',
+    voiceAssistant: 'व्हॉईस सहाय्यक',
   },
 
   auth: {
@@ -419,6 +420,9 @@ export const mr: TranslationDictionary = {
     trackingChannelsTitle: 'अधिकृत अर्ज ट्रॅकिंगचे मार्ग',
     appealPathwayTitle: 'अधिकृत अपील व तक्रार निवारण मार्ग',
     statusDisclaimer: 'GovVerify AI नागरिकांच्या सोयीसाठी मार्गदर्शन पुरवते. अंतिम निर्णय संबंधित मंत्रालयाकडे राखीव आहे.',
+    generalGuidance: 'सामान्य मार्गदर्शन',
+    tabChecklist: 'कागदपत्र तयारी चेकलिस्ट',
+    openPortal: 'अधिकृत पोर्टल उघडा',
   },
 
   assistant: {

@@ -45,6 +45,7 @@ export interface TranslationDictionary {
     savedVerifications: string;
     verifyNewClaim: string;
     profileAndPreferences: string;
+    voiceAssistant: string;
   };
 
   // Auth & Citizen Session Modal
@@ -449,6 +450,9 @@ export interface TranslationDictionary {
     trackingChannelsTitle: string;
     appealPathwayTitle: string;
     statusDisclaimer: string;
+    generalGuidance: string;
+    tabChecklist: string;
+    openPortal: string;
   };
 
   // AI Application Assistant

@@ -30,6 +30,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { useRouter, Link } from '../../contexts/RouterContext';
 import { getCitizenVerdict } from '../../utils/citizenVerdict';
+import { getLocalizedClaim } from '../../utils/localizedClaims';
 import { fetchJsonOrThrow } from '../../utils/safeFetch';
 
 interface HistoryRecord {
@@ -309,9 +310,24 @@ export const VerificationHistory: React.FC = () => {
                       </span>
                     </div>
 
-                    <p className="text-sm font-semibold text-[#182230] line-clamp-2">
-                      {item.original_claim}
-                    </p>
+                    {(() => {
+                      const localized = getLocalizedClaim(item.original_claim, language);
+                      return (
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold text-[#182230] line-clamp-2">
+                            {localized.displayClaim}
+                          </p>
+                          {localized.isTranslated && (
+                            <div className="flex items-center gap-1.5 text-[11px] text-[#667085] italic">
+                              <span className="font-bold uppercase tracking-wider text-[9px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">
+                                {language === 'mr' ? 'मूळ इंग्रजी नोंद' : 'मूल अंग्रेज़ी दर्ज'}:
+                              </span>
+                              <span className="truncate max-w-lg">{localized.originalClaim}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Actions */}

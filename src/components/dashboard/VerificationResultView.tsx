@@ -40,6 +40,7 @@ import {
   getCitizenSourceTrustBadge,
   CanonicalVerdict,
 } from '../../utils/citizenVerdict';
+import { getLocalizedClaim } from '../../utils/localizedClaims';
 import { ActionGuidanceSection } from './ActionGuidanceSection';
 import { ClaimReasonExplanationSection } from './ClaimReasonExplanationSection';
 import { ClaimReasonExplanation } from '../../services/api/types';
@@ -273,9 +274,24 @@ export const VerificationResultView: React.FC<VerificationResultViewProps> = ({
           </div>
         </div>
 
-        <p className="text-base sm:text-lg font-bold text-[#172B4D] leading-snug">
-          "{originalClaim}"
-        </p>
+        {(() => {
+          const localized = getLocalizedClaim(originalClaim, language);
+          return (
+            <div className="space-y-1.5">
+              <p className="text-base sm:text-lg font-bold text-[#172B4D] leading-snug">
+                "{localized.displayClaim}"
+              </p>
+              {localized.isTranslated && (
+                <div className="flex items-center gap-1.5 text-xs text-[#667085] italic pt-1">
+                  <span className="font-bold uppercase tracking-wider text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-700">
+                    {language === 'mr' ? 'मूळ सादर केलेला इंग्रजी दावा' : 'मूल प्रस्तुत अंग्रेज़ी दावा'}:
+                  </span>
+                  <span>"{localized.originalClaim}"</span>
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </div>
 
       {/* ==================================================================== */}
