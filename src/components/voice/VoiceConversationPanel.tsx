@@ -100,6 +100,7 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
 
         {messages.map((msg, index) => {
           const isUser = msg.role === 'user';
+          const assistantResponse = msg.assistantResponse;
           const payload = msg.assistantResponse?.actionPayload;
           const citations = msg.assistantResponse?.citations;
 

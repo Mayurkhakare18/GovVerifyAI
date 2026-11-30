@@ -523,7 +523,7 @@ async function runPhase9VoiceAssistantTests() {
     assert.strictEqual(res.state, 'ERROR', 'State must transition to ERROR on unrecoverable no-speech');
     assert.strictEqual(res.shouldAutoRestart, false, 'Must NOT automatically restart on no-speech');
     assert.strictEqual(res.allowManualRetry, true, 'User must be given a manual retry option');
-    assert.ok(res.errorMessage.includes('No speech was detected'), 'Message must explain that no speech was detected');
+    assert.ok((res.errorMessage || '').includes('No speech was detected'), 'Message must explain that no speech was detected');
 
     // Test Hindi and Marathi translations
     const hiMsg = getTranslation('hi', 'voice.noSpeechDetected');

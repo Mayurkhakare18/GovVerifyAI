@@ -222,7 +222,7 @@ function formatDiscoveredDocuments(sources: DiscoveredSource[], query: string): 
       domain: s.domain,
       date: s.publicationDate,
       passage: s.extractedText,
-      classification: s.officialClassification?.category || (s.tier === 1 ? 'Sovereign Central/State Portal' : 'Public Authority Portal'),
+      classification: (typeof s.officialClassification === 'string' ? s.officialClassification : (s.officialClassification as any)?.category) || (s.tier === 1 ? 'Sovereign Central/State Portal' : 'Public Authority Portal'),
       relevance,
       tier: s.tier || 1,
     };
@@ -894,10 +894,10 @@ export async function processVoiceCitizenRequest(
     const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
 
     const evidenceSummary: VoiceEvidenceSummary = {
-      supportingPoints: evaluation.reasonExplanation?.supportingPoints || [],
-      contradictingPoints: evaluation.reasonExplanation?.contradictingPoints || [],
-      missingEvidence: evaluation.reasonExplanation?.missingEvidence || (discoveredSources.length === 0 ? 'No official gazette or sovereign record could be retrieved confirming this claim.' : undefined),
-      limitations: evaluation.reasonExplanation?.limitations || ['Evaluated strictly against published Indian sovereign portals and gazettes.'],
+      supportingPoints: evaluation.reasonExplanation?.assertions?.filter((a: any) => a.status === 'SUPPORTED').map((a: any) => a.explanation) || [],
+      contradictingPoints: evaluation.reasonExplanation?.assertions?.filter((a: any) => a.status === 'CONTRADICTED').map((a: any) => a.explanation) || [],
+      missingEvidence: evaluation.reasonExplanation?.missingEvidenceReason || evaluation.reasonExplanation?.insufficientEvidenceNotice || (discoveredSources.length === 0 ? 'No official gazette or sovereign record could be retrieved confirming this claim.' : undefined),
+      limitations: evaluation.reasonExplanation?.conditionsOrLimitations || ['Evaluated strictly against published Indian sovereign portals and gazettes.'],
       confidence: evaluation.confidence,
       confidenceMeaning: evaluation.confidence >= 70
         ? 'High statistical grounding in direct official publications.'

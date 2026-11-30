@@ -9374,7 +9374,7 @@ function formatDiscoveredDocuments(sources, query) {
       domain: s.domain,
       date: s.publicationDate,
       passage: s.extractedText,
-      classification: s.officialClassification?.category || (s.tier === 1 ? "Sovereign Central/State Portal" : "Public Authority Portal"),
+      classification: (typeof s.officialClassification === "string" ? s.officialClassification : s.officialClassification?.category) || (s.tier === 1 ? "Sovereign Central/State Portal" : "Public Authority Portal"),
       relevance,
       tier: s.tier || 1
     };
@@ -9969,10 +9969,10 @@ ${assessment.summaryExplanation}
     const verdict = evaluation.verdict;
     const documents = formatDiscoveredDocuments(discoveredSources, sanitizedMessage);
     const evidenceSummary = {
-      supportingPoints: evaluation.reasonExplanation?.supportingPoints || [],
-      contradictingPoints: evaluation.reasonExplanation?.contradictingPoints || [],
-      missingEvidence: evaluation.reasonExplanation?.missingEvidence || (discoveredSources.length === 0 ? "No official gazette or sovereign record could be retrieved confirming this claim." : void 0),
-      limitations: evaluation.reasonExplanation?.limitations || ["Evaluated strictly against published Indian sovereign portals and gazettes."],
+      supportingPoints: evaluation.reasonExplanation?.assertions?.filter((a) => a.status === "SUPPORTED").map((a) => a.explanation) || [],
+      contradictingPoints: evaluation.reasonExplanation?.assertions?.filter((a) => a.status === "CONTRADICTED").map((a) => a.explanation) || [],
+      missingEvidence: evaluation.reasonExplanation?.missingEvidenceReason || evaluation.reasonExplanation?.insufficientEvidenceNotice || (discoveredSources.length === 0 ? "No official gazette or sovereign record could be retrieved confirming this claim." : void 0),
+      limitations: evaluation.reasonExplanation?.conditionsOrLimitations || ["Evaluated strictly against published Indian sovereign portals and gazettes."],
       confidence: evaluation.confidence,
       confidenceMeaning: evaluation.confidence >= 70 ? "High statistical grounding in direct official publications." : evaluation.confidence >= 40 ? "Moderate confidence based on authoritative context." : "Zero or insufficient evidence; claim cannot be certified without authoritative proof."
     };
