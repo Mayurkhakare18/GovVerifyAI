@@ -110,6 +110,8 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const animFrameRef = useRef<number | null>(null);
   const hasTranscribedWithGeminiRef = useRef(false);
   const isTranscribingRef = useRef(false);
+  const speechDetectedAtRef = useRef<number>(0);
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const [audioVolume, setAudioVolume] = useState<number>(0);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -149,6 +151,11 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
   // Stop physical hardware audio capture and visualizer cleanly
   const stopAudioCapture = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    speechDetectedAtRef.current = 0;
     if (animFrameRef.current) {
       cancelAnimationFrame(animFrameRef.current);
       animFrameRef.current = null;
@@ -311,6 +318,11 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     isManuallyStoppedRef.current = true;
     isStartingRef.current = false;
     clearDurationTimer();
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    speechDetectedAtRef.current = 0;
     setIsSpeechDetected(false);
 
     // Stop recognition instance
@@ -490,6 +502,18 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
               setAudioVolume(normalized);
               if (normalized > 10) {
                 setIsSpeechDetected(true);
+                speechDetectedAtRef.current = Date.now();
+                if (silenceTimerRef.current) {
+                  clearTimeout(silenceTimerRef.current);
+                  silenceTimerRef.current = null;
+                }
+              } else if (speechDetectedAtRef.current > 0 && normalized < 8) {
+                if (!silenceTimerRef.current && Date.now() - speechDetectedAtRef.current > 1500) {
+                  silenceTimerRef.current = setTimeout(() => {
+                    console.log('[VoiceInput] 2.5s silence detected after speech; auto-finalizing recording...');
+                    stopRecording();
+                  }, 2500);
+                }
               }
               animFrameRef.current = requestAnimationFrame(updateVolumeLoop);
             };
@@ -661,130 +685,43 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       };
 
       // 9. onerror: Handle no-speech, permission, and network errors without destroying text
-      recognition.onerror = async (event: any) => {
+      recognition.onerror = (event: any) => {
         console.warn('[VoiceInput] Event: onerror -', event.error);
-        clearDurationTimer();
-        isStartingRef.current = false;
         setIsSpeechDetected(false);
 
         if (event.error === 'not-allowed' || event.error === 'permission-denied') {
+          clearDurationTimer();
+          isStartingRef.current = false;
           stopAudioCapture();
           setMicError(t('voice.micPermissionDenied'));
           updateState('ERROR');
         } else if (event.error === 'no-speech') {
-          // If citizen spoke and audio was captured in MediaRecorder, transcribe it immediately with Gemini!
-          if (audioChunksRef.current.length > 0) {
-            console.log('[VoiceInput] WebSpeech reported no-speech; checking captured audio buffer...');
-            const success = await transcribeRecordedAudio();
-            if (success) {
-              stopAudioCapture();
-              return;
-            }
-          }
-
-          // If still listening and within 2 retries, sustain
-          if (!isManuallyStoppedRef.current && silenceRetriesRef.current < 2) {
-            silenceRetriesRef.current += 1;
-            console.log('[VoiceInput] Brief silence detected; keeping listening active (' + silenceRetriesRef.current + '/2)');
-            return;
-          }
-
-          stopAudioCapture();
-          if (editableTranscriptRef.current.trim().length > 0) {
-            updateState('TRANSCRIPT_READY');
-          } else {
-            setMicError(t('voice.noSpeechDetected'));
-            updateState('ERROR');
-          }
+          // WebSpeech WebSocket dropped on brief pause: DO NOT cut off MediaRecorder!
+          // Citizen is still speaking or pausing. Local hardware audio capture continues.
+          console.log('[VoiceInput] WebSpeech reported no-speech over WebSocket; local recording remains actively listening...');
         } else if (event.error === 'network') {
-          // Network dropped Web Speech API WebSocket -> Try Gemini with recorded audio buffer!
-          if (audioChunksRef.current.length > 0) {
-            console.log('[VoiceInput] Web Speech API network drop; falling back to Gemini audio transcribe...');
-            const success = await transcribeRecordedAudio();
-            if (success) {
-              stopAudioCapture();
-              return;
-            }
-          }
-          stopAudioCapture();
-          setMicError('Speech recognition network timeout. You can type directly or try again.');
-          updateState('ERROR');
+          console.log('[VoiceInput] WebSpeech network dropped; local recording remains actively listening...');
         } else if (event.error !== 'aborted') {
-          // Try Gemini audio buffer before erroring out
-          if (audioChunksRef.current.length > 0) {
-            const success = await transcribeRecordedAudio();
-            if (success) {
-              stopAudioCapture();
-              return;
-            }
-          }
-          stopAudioCapture();
-          setMicError(`Voice notice: ${event.error}. You can type directly.`);
-          updateState('ERROR');
+          console.log(`[VoiceInput] WebSpeech notice: ${event.error}; local recording remains active...`);
         }
       };
 
-      // 10. onend: Recognition ended cleanly - NEVER clear the transcript
-      recognition.onend = async () => {
+      // 10. onend: Recognition ended cleanly - NEVER clear the transcript or cut off MediaRecorder
+      recognition.onend = () => {
         console.log('[VoiceInput] Event: onend, isManuallyStopped:', isManuallyStoppedRef.current);
-        clearDurationTimer();
-        isStartingRef.current = false;
-        setIsSpeechDetected(false);
         recognitionRef.current = null;
 
-        // If recording is still active and citizen did not manually stop, seamlessly sustain
+        // If recording is still active and citizen did not manually stop, seamlessly sustain WebSpeech in background
         if (
           !isManuallyStoppedRef.current &&
-          lifecycleStateRef.current === 'LISTENING' &&
-          silenceRetriesRef.current < 2
+          lifecycleStateRef.current === 'LISTENING'
         ) {
-          console.log('[VoiceInput] Sustaining active listening session after pause...');
           try {
             recognition.start();
             recognitionRef.current = recognition;
-            return;
           } catch (e: any) {
             console.warn('[VoiceInput] Recognition resume warning:', e.message);
           }
-        }
-
-        // If onend fired without WebSpeech text, attempt Gemini transcribe!
-        if (
-          !hasTranscribedWithGeminiRef.current &&
-          sessionFinalRef.current.length === 0 &&
-          sessionInterimRef.current.length === 0 &&
-          audioChunksRef.current.length > 0
-        ) {
-          const success = await transcribeRecordedAudio();
-          if (success) {
-            stopAudioCapture();
-            return;
-          }
-        }
-
-        stopAudioCapture();
-
-        // Consolidate final transcript
-        const fullText = [
-          baseTranscriptRef.current,
-          sessionFinalRef.current,
-          sessionInterimRef.current,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .trim();
-
-        editableTranscriptRef.current = fullText;
-        baseTranscriptRef.current = fullText;
-        setEditableTranscript(fullText);
-        setFinalTranscript(fullText);
-        setInterimTranscript('');
-        sessionInterimRef.current = '';
-
-        if (fullText.length > 0) {
-          updateState('TRANSCRIPT_READY');
-        } else if (lifecycleStateRef.current !== 'ERROR') {
-          updateState('IDLE');
         }
       };
 
