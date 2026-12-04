@@ -913,6 +913,46 @@ var KNOWN_SCHEME_REGISTRY = [
       "Aadhaar Card linked to Bank Account (NPCI DBT enabled)"
     ]
   },
+  // 4c. Maharashtra: Dr. Panjabrao Deshmukh Vasatigruh Nirvah Bhatta Yojna (MahaDBT Hostel Allowance)
+  {
+    canonicalId: "sch-maha-panjabrao-deshmukh",
+    schemeName: "Dr. Panjabrao Deshmukh Vasatigruh Nirvah Bhatta Yojna (MahaDBT)",
+    commonName: "Panjabrao Deshmukh Vasatigruh Nirvah Bhatta Yojna",
+    aliases: [
+      "panjabrao deshmukh",
+      "punjab rao deshmukh",
+      "panjabrao deshmukh scholarship",
+      "vasatigruh nirvah bhatta",
+      "hostel allowance maharashtra",
+      "\u092A\u0902\u091C\u093E\u092C\u0930\u093E\u0935 \u0926\u0947\u0936\u092E\u0941\u0916",
+      "\u0921\u0949 \u092A\u0902\u091C\u093E\u092C\u0930\u093E\u0935 \u0926\u0947\u0936\u092E\u0941\u0916",
+      "\u092A\u0902\u091C\u093E\u092C\u0930\u093E\u0935 \u0926\u0947\u0936\u092E\u0941\u0916 \u0935\u0938\u0924\u093F\u0917\u0943\u0939",
+      "\u0935\u0938\u0924\u093F\u0917\u0943\u0939 \u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E",
+      "\u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E \u092F\u094B\u091C\u0928\u093E"
+    ],
+    excludedTerms: ["pm kisan", "pm-kisan", "ladki bahin"],
+    jurisdiction: "STATE",
+    state: "Maharashtra",
+    department: "Directorate of Higher Education / Directorate of Technical Education, Government of Maharashtra (MahaDBT)",
+    officialDomains: ["mahadbt.maharashtra.gov.in", "mahadbt2.maharashtra.gov.in", "dhepune.gov.in", "dtemaharashtra.gov.in", "maharashtra.gov.in"],
+    defaultPortalUrl: "https://mahadbt.maharashtra.gov.in/",
+    summary: "Maharashtra MahaDBT hostel and maintenance allowance scheme for students whose parents are registered construction/labour workers or small/marginal farmers (Alpa Bhu-dharak) pursuing higher/technical courses.",
+    eligibilityKeyPoints: [
+      "Domicile of Maharashtra studying in a recognized college/institute under DHE/DTE/Agriculture/Medical courses on MahaDBT",
+      "Parents must be registered construction workers / marginal landholders (Alpa Bhu-dharak) OR annual family income within Rs 8.00 Lakh ceiling",
+      "Minimum 50% attendance in previous term (for renewal) and not availing another hostel stipend"
+    ],
+    benefitsKeyPoints: [
+      "Annual hostel maintenance allowance transferred directly via Aadhaar-seeded DBT (higher allowance slab for Mumbai/Pune/Nagpur/Chhatrapati Sambhajinagar cities and general slab for other regions; verify current rates on mahadbt.maharashtra.gov.in)"
+    ],
+    documentsKeyPoints: [
+      "Maharashtra Domicile Certificate",
+      "Current Year Income Certificate (Tahsildar) OR Registered Labour / Marginal Farmer Certificate (Alpa Bhu-dharak)",
+      "College Bonafide Certificate, Fee Receipt & CAP Allotment Letter",
+      "Hostel Admission / Rent Agreement or Mess Receipt",
+      "Aadhaar Card linked with NPCI-seeded Bank Account"
+    ]
+  },
   // 4b. Maharashtra: MahaDBT Farmer (Distinguished from MahaDBT Scholarship!)
   {
     canonicalId: "sch-mahadbt-farmer",
@@ -1285,28 +1325,6 @@ async function identifyRequestedScheme(rawQuery, language = "en") {
   if (bestMatch && bestScore > 0) {
     return buildIdentityFromDef(bestMatch, query, infoType, 0.96);
   }
-  if ((lquery.includes("scholarship") || lquery.includes("\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940") || lquery.includes("\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F")) && !lquery.includes("mahadbt") && !lquery.includes("nsp") && !lquery.includes("shahu")) {
-    if (lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930")) {
-      const mahaMatch = KNOWN_SCHEME_REGISTRY.find((s) => s.canonicalId === "sch-mahadbt-scholarship");
-      return buildIdentityFromDef(mahaMatch, query, infoType, 0.9);
-    }
-    return {
-      canonicalId: "sch-general-scholarships",
-      schemeName: "Government Scholarship Schemes (Central & State Portals)",
-      commonName: "Government Scholarships",
-      aliases: ["scholarship", "scholarships", "\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940", "\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F"],
-      jurisdiction: "CENTRAL",
-      userQuestion: query,
-      requestedInformationType: infoType,
-      officialDomains: ["scholarships.gov.in", "mahadbt.maharashtra.gov.in", "education.gov.in"],
-      searchScope: "Central and State official scholarship portals",
-      isRecognizedScheme: true,
-      isDeliberatelyNonexistent: false,
-      isAmbiguous: true,
-      clarificationPrompt: language === "mr" ? "\u0906\u092A\u0923 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0936\u093E\u0938\u0928\u093E\u091A\u0940 (MahaDBT) \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940 \u0936\u094B\u0927\u0924 \u0906\u0939\u093E\u0924 \u0915\u0940 \u0915\u0947\u0902\u0926\u094D\u0930 \u0936\u093E\u0938\u0928\u093E\u091A\u0940 (NSP) \u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940?" : language === "hi" ? "\u0915\u094D\u092F\u093E \u0906\u092A \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0936\u093E\u0938\u0928 \u0915\u0940 (MahaDBT) \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F \u0916\u094B\u091C \u0930\u0939\u0947 \u0939\u0948\u0902 \u092F\u093E \u0915\u0947\u0902\u0926\u094D\u0930 \u0938\u0930\u0915\u093E\u0930 \u0915\u0940 \u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F (NSP) \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F?" : "Are you looking for Maharashtra State scholarships (MahaDBT) or Central Government scholarships (NSP)?",
-      confidence: 0.75
-    };
-  }
   const tokens = lquery.split(/\s+/).filter((t) => t.length >= 2);
   const genericWords = /* @__PURE__ */ new Set([
     "tell",
@@ -1319,6 +1337,7 @@ async function identifyRequestedScheme(rawQuery, language = "en") {
     "scheme",
     "schemes",
     "yojana",
+    "yojna",
     "eligibility",
     "eligible",
     "check",
@@ -1340,6 +1359,10 @@ async function identifyRequestedScheme(rawQuery, language = "en") {
     "help",
     "am",
     "i",
+    "scholarship",
+    "scholarships",
+    "student",
+    "students",
     "\u092F\u094B\u091C\u0928\u093E",
     "\u092A\u093E\u0924\u094D\u0930\u0924\u093E",
     "\u0905\u0930\u094D\u091C",
@@ -1351,9 +1374,39 @@ async function identifyRequestedScheme(rawQuery, language = "en") {
     "\u091C\u093E\u0928\u0915\u093E\u0930\u0940",
     "\u092C\u0924\u093E\u0907\u090F",
     "\u0915\u094D\u092F\u093E",
-    "\u092E\u0948\u0902"
+    "\u092E\u0948\u0902",
+    "\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940",
+    "\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F",
+    "\u0938\u094D\u0915\u0949\u0932\u0930\u0936\u093F\u092A",
+    "\u0915\u0936\u0940",
+    "\u0915\u0938\u0947",
+    "\u0915\u0948\u0938\u0947",
+    "\u0915\u094B\u0923\u0924\u0940",
+    "\u0915\u094C\u0928\u0938\u0940"
   ]);
   const specificTokens = tokens.filter((t) => !genericWords.has(t));
+  if (specificTokens.length === 0 && (lquery.includes("scholarship") || lquery.includes("\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940") || lquery.includes("\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F") || lquery.includes("\u0938\u094D\u0915\u0949\u0932\u0930\u0936\u093F\u092A")) && !lquery.includes("mahadbt") && !lquery.includes("nsp") && !lquery.includes("shahu")) {
+    if (lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930")) {
+      const mahaMatch = KNOWN_SCHEME_REGISTRY.find((s) => s.canonicalId === "sch-mahadbt-scholarship");
+      return buildIdentityFromDef(mahaMatch, query, infoType, 0.9);
+    }
+    return {
+      canonicalId: "sch-general-scholarships",
+      schemeName: "Government Scholarship Schemes (Central & State Portals)",
+      commonName: "Government Scholarships",
+      aliases: ["scholarship", "scholarships", "\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940", "\u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F"],
+      jurisdiction: "CENTRAL",
+      userQuestion: query,
+      requestedInformationType: infoType,
+      officialDomains: ["scholarships.gov.in", "mahadbt.maharashtra.gov.in", "education.gov.in"],
+      searchScope: "Central and State official scholarship portals",
+      isRecognizedScheme: true,
+      isDeliberatelyNonexistent: false,
+      isAmbiguous: true,
+      clarificationPrompt: language === "mr" ? "\u0906\u092A\u0923 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0936\u093E\u0938\u0928\u093E\u091A\u0940 (MahaDBT) \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940 \u0936\u094B\u0927\u0924 \u0906\u0939\u093E\u0924 \u0915\u0940 \u0915\u0947\u0902\u0926\u094D\u0930 \u0936\u093E\u0938\u0928\u093E\u091A\u0940 (NSP) \u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940?" : language === "hi" ? "\u0915\u094D\u092F\u093E \u0906\u092A \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0936\u093E\u0938\u0928 \u0915\u0940 (MahaDBT) \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F \u0916\u094B\u091C \u0930\u0939\u0947 \u0939\u0948\u0902 \u092F\u093E \u0915\u0947\u0902\u0926\u094D\u0930 \u0938\u0930\u0915\u093E\u0930 \u0915\u0940 \u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F (NSP) \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F?" : "Are you looking for Maharashtra State scholarships (MahaDBT) or Central Government scholarships (NSP)?",
+      confidence: 0.75
+    };
+  }
   if (specificTokens.length === 0) {
     return {
       canonicalId: "sch-unknown",
@@ -1376,15 +1429,17 @@ async function identifyRequestedScheme(rawQuery, language = "en") {
   if (geminiStatus.isConfigured) {
     try {
       const extractionPrompt = `You are a Government Scheme Entity Extractor for GovVerify AI (India).
-Analyze the citizen's query: "${query}"
+Analyze the citizen's query (may be in English, Hindi, or Marathi): "${query}"
 
 Extract in JSON:
 {
-  "extractedSchemeName": "Extracted official scheme name or portal name, or empty string if unclear",
+  "extractedSchemeName": "Full official English scheme name (transliterate/translate Hindi or Marathi scheme names into exact official Indian government scheme title, or empty string if unclear)",
+  "searchKeywords": ["3 to 5 concise English search terms including key person/scheme words and portal name e.g. myscheme or mahadbt"],
   "jurisdiction": "CENTRAL" or "STATE",
-  "state": "State name if mentioned or applicable (e.g. Maharashtra), else null",
-  "isRecognizedScheme": true or false,
-  "isDeliberatelyNonexistent": true or false
+  "state": "State name if applicable (e.g. Maharashtra), else null",
+  "officialDomainHints": ["relevant official domains like mahadbt.maharashtra.gov.in or myscheme.gov.in"],
+  "isRecognizedScheme": true if this refers to a real or plausible Indian government welfare/scholarship scheme, false otherwise,
+  "isDeliberatelyNonexistent": true ONLY if clearly fictional nonsense (e.g. flying carpet, moon land grant, alien subsidy)
 }
 Return ONLY valid JSON.`;
       const timeoutPromise = new Promise(
@@ -1401,26 +1456,37 @@ Return ONLY valid JSON.`;
         }),
         timeoutPromise
       ]);
-      const parsed = JSON.parse(response.text || "{}");
+      const cleaned = String(response.text || "{}").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
+      const parsed = JSON.parse(cleaned || "{}");
       if (parsed.extractedSchemeName && parsed.extractedSchemeName.trim()) {
         const cleanName = parsed.extractedSchemeName.trim();
         const isFictional = Boolean(parsed.isDeliberatelyNonexistent);
         const stateVal = parsed.state || void 0;
+        const kwList = Array.isArray(parsed.searchKeywords) ? parsed.searchKeywords.map((k) => String(k).toLowerCase().trim()).filter(Boolean) : [];
+        const domainHints = Array.isArray(parsed.officialDomainHints) ? parsed.officialDomainHints.map((d) => String(d).toLowerCase().trim()).filter((d) => d.includes(".gov.in") || d.includes(".nic.in")) : [];
         return {
-          canonicalId: `sch-dyn-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
+          canonicalId: isFictional ? "sch-unverified-nonexistent" : `sch-dyn-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
           schemeName: cleanName,
           commonName: cleanName,
-          aliases: [cleanName.toLowerCase()],
+          aliases: Array.from(/* @__PURE__ */ new Set([cleanName.toLowerCase(), ...kwList, ...specificTokens])),
           jurisdiction: parsed.jurisdiction === "STATE" ? "STATE" : "CENTRAL",
           state: stateVal,
           userQuestion: query,
           requestedInformationType: infoType,
-          officialDomains: stateVal?.toLowerCase() === "maharashtra" ? ["maharashtra.gov.in", "mahadbt.maharashtra.gov.in", "gov.in", "nic.in"] : ["gov.in", "nic.in", "pib.gov.in"],
+          officialDomains: Array.from(
+            /* @__PURE__ */ new Set([
+              ...domainHints,
+              ...stateVal?.toLowerCase() === "maharashtra" ? ["maharashtra.gov.in", "mahadbt.maharashtra.gov.in"] : [],
+              "myscheme.gov.in",
+              "gov.in",
+              "nic.in"
+            ])
+          ),
           searchScope: stateVal ? `${stateVal} government sources` : "Central government sources",
           isRecognizedScheme: !isFictional,
           isDeliberatelyNonexistent: isFictional,
           isAmbiguous: false,
-          confidence: isFictional ? 0 : 0.7
+          confidence: isFictional ? 0 : 0.78
         };
       }
     } catch {
@@ -1429,18 +1495,18 @@ Return ONLY valid JSON.`;
   return {
     canonicalId: "sch-unknown",
     schemeName: query,
-    commonName: query,
+    commonName: specificTokens.join(" ") || query,
     aliases: specificTokens,
     jurisdiction: lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930") ? "STATE" : "CENTRAL",
     state: lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930") ? "Maharashtra" : void 0,
     userQuestion: query,
     requestedInformationType: infoType,
-    officialDomains: ["gov.in", "nic.in", "pib.gov.in"],
+    officialDomains: ["myscheme.gov.in", "gov.in", "nic.in", "pib.gov.in"],
     searchScope: "Indian official government sources",
     isRecognizedScheme: false,
     isDeliberatelyNonexistent: false,
     isAmbiguous: false,
-    confidence: 0.35
+    confidence: 0.45
   };
 }
 function validatePostRetrievalIdentity(source, identity) {
@@ -1523,6 +1589,19 @@ function validatePostRetrievalIdentity(source, identity) {
       matchedAnyTerm = true;
     } else if (textLower.includes(term)) {
       score += 20;
+      matchedAnyTerm = true;
+    }
+  }
+  if (!matchedAnyTerm && identity.canonicalId?.startsWith("sch-dyn-")) {
+    const stopTokens = /* @__PURE__ */ new Set(["scheme", "yojana", "yojna", "scholarship", "maharashtra", "government", "central", "state", "india", "portal", "bhatta", "grant", "allowance"]);
+    const significantWords = Array.from(
+      new Set(
+        targetTerms.flatMap((t) => t.split(/\s+/)).filter((w) => w.length >= 4 && !stopTokens.has(w))
+      )
+    );
+    const wordMatches = significantWords.filter((w) => combined.includes(w));
+    if (wordMatches.length >= 1) {
+      score += Math.min(45, wordMatches.length * 20);
       matchedAnyTerm = true;
     }
   }
@@ -12072,6 +12151,42 @@ ${candidateAnswer}
           ]
         }
       },
+      "sch-maha-panjabrao-deshmukh": {
+        hi: {
+          summary: "\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0938\u0930\u0915\u093E\u0930 \u0915\u0947 \u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940 (MahaDBT) \u092A\u094B\u0930\u094D\u091F\u0932 \u0915\u0940 \u0921\u0949. \u092A\u0902\u091C\u093E\u092C\u0930\u093E\u0935 \u0926\u0947\u0936\u092E\u0941\u0916 \u0935\u0938\u0924\u093F\u0917\u0943\u0939 \u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E \u092F\u094B\u091C\u0928\u093E, \u091C\u093F\u0938\u0915\u0947 \u0924\u0939\u0924 \u092A\u0902\u091C\u0940\u0915\u0943\u0924 \u0928\u093F\u0930\u094D\u092E\u093E\u0923 \u0936\u094D\u0930\u092E\u093F\u0915\u094B\u0902 \u092F\u093E \u0905\u0932\u094D\u092A\u092D\u0942\u0927\u093E\u0930\u0915 \u0915\u093F\u0938\u093E\u0928\u094B\u0902 \u0915\u0947 \u092C\u091A\u094D\u091A\u094B\u0902 \u0924\u0925\u093E \u20B98 \u0932\u093E\u0916 \u0924\u0915 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0906\u092F \u0935\u093E\u0932\u0947 \u092A\u093E\u0924\u094D\u0930 \u0935\u093F\u0926\u094D\u092F\u093E\u0930\u094D\u0925\u093F\u092F\u094B\u0902 \u0915\u094B \u091B\u093E\u0924\u094D\u0930\u093E\u0935\u093E\u0938 \u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E \u092E\u093F\u0932\u0924\u093E \u0939\u0948\u0964",
+          elig: [
+            "\u0906\u0935\u0947\u0926\u0915 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0915\u093E \u0928\u093F\u0935\u093E\u0938\u0940 (Domicile) \u0914\u0930 \u092E\u093E\u0928\u094D\u092F\u0924\u093E \u092A\u094D\u0930\u093E\u092A\u094D\u0924 \u0909\u091A\u094D\u091A/\u0924\u0915\u0928\u0940\u0915\u0940/\u0915\u0943\u0937\u093F/\u092E\u0947\u0921\u093F\u0915\u0932 \u092E\u0939\u093E\u0935\u093F\u0926\u094D\u092F\u093E\u0932\u092F \u0915\u093E \u091B\u093E\u0924\u094D\u0930 \u0939\u094B\u0928\u093E \u091A\u093E\u0939\u093F\u090F\u0964",
+            "\u092E\u093E\u0924\u093E-\u092A\u093F\u0924\u093E \u092A\u0902\u091C\u0940\u0915\u0943\u0924 \u0928\u093F\u0930\u094D\u092E\u093E\u0923 \u0936\u094D\u0930\u092E\u093F\u0915 / \u0905\u0932\u094D\u092A\u092D\u0942\u0927\u093E\u0930\u0915 \u0915\u093F\u0938\u093E\u0928 \u0939\u094B\u0928\u0947 \u091A\u093E\u0939\u093F\u090F \u092F\u093E \u092A\u093E\u0930\u093F\u0935\u093E\u0930\u093F\u0915 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0906\u092F \u20B98.00 \u0932\u093E\u0916 \u0924\u0915 \u0939\u094B\u0928\u0940 \u091A\u093E\u0939\u093F\u090F (\u0938\u091F\u0940\u0915 \u0936\u094D\u0930\u0947\u0923\u0940 \u0938\u0940\u092E\u093E MahaDBT \u092A\u094B\u0930\u094D\u091F\u0932 \u092A\u0930 \u091C\u093E\u0902\u091A\u0947\u0902)\u0964",
+            "\u0928\u0935\u0940\u0928\u0940\u0915\u0930\u0923 \u0915\u0947 \u0932\u093F\u090F \u092A\u093F\u091B\u0932\u0947 \u0938\u0924\u094D\u0930 \u092E\u0947\u0902 \u0928\u094D\u092F\u0942\u0928\u0924\u092E 50% \u0909\u092A\u0938\u094D\u0925\u093F\u0924\u093F \u0906\u0935\u0936\u094D\u092F\u0915 \u0939\u0948\u0964"
+          ],
+          ben: [
+            "\u0906\u0927\u093E\u0930-\u0938\u0940\u0921\u0947\u0921 \u092C\u0948\u0902\u0915 \u0916\u093E\u0924\u0947 \u092E\u0947\u0902 \u0938\u0940\u0927\u0947 (DBT) \u091B\u093E\u0924\u094D\u0930\u093E\u0935\u093E\u0938 \u090F\u0935\u0902 \u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E (\u092E\u0941\u0902\u092C\u0908/\u092A\u0941\u0923\u0947/\u0928\u093E\u0917\u092A\u0941\u0930/\u091B\u0924\u094D\u0930\u092A\u0924\u093F \u0938\u0902\u092D\u093E\u091C\u0940\u0928\u0917\u0930 \u0914\u0930 \u0905\u0928\u094D\u092F \u0936\u0939\u0930\u094B\u0902 \u0915\u0947 \u0905\u0928\u0941\u0938\u093E\u0930 \u0905\u0932\u0917 \u0926\u0930\u0947\u0902) \u092E\u093F\u0932\u0924\u093E \u0939\u0948\u0964"
+          ],
+          docs: [
+            "\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0905\u0927\u093F\u0935\u093E\u0938 \u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930 (Domicile)",
+            "\u0924\u0939\u0938\u0940\u0932\u0926\u093E\u0930 \u0915\u093E \u0906\u092F \u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930 \u092F\u093E \u092A\u0902\u091C\u0940\u0915\u0943\u0924 \u0936\u094D\u0930\u092E\u093F\u0915 / \u0905\u0932\u094D\u092A\u092D\u0942\u0927\u093E\u0930\u0915 \u0915\u093F\u0938\u093E\u0928 \u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930",
+            "\u0915\u0949\u0932\u0947\u091C \u092C\u094B\u0928\u093E\u092B\u093E\u0907\u0921 \u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930, \u0936\u0941\u0932\u094D\u0915 \u0930\u0938\u0940\u0926 \u0935 CAP \u0906\u0935\u0902\u091F\u0928 \u092A\u0924\u094D\u0930",
+            "\u091B\u093E\u0924\u094D\u0930\u093E\u0935\u093E\u0938 \u092A\u094D\u0930\u0935\u0947\u0936 / \u0915\u093F\u0930\u093E\u092F\u093E \u0905\u0928\u0941\u092C\u0902\u0927 \u0935 \u0906\u0927\u093E\u0930-\u0932\u093F\u0902\u0915 \u092C\u0948\u0902\u0915 \u092A\u093E\u0938\u092C\u0941\u0915"
+          ]
+        },
+        mr: {
+          summary: "\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0936\u093E\u0938\u0928\u093E\u091A\u094D\u092F\u093E \u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940 (MahaDBT) \u092A\u094B\u0930\u094D\u091F\u0932\u0935\u0930\u0940\u0932 \u0921\u0949. \u092A\u0902\u091C\u093E\u092C\u0930\u093E\u0935 \u0926\u0947\u0936\u092E\u0941\u0916 \u0935\u0938\u0924\u093F\u0917\u0943\u0939 \u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E \u092F\u094B\u091C\u0928\u093E \u2014 \u0928\u094B\u0902\u0926\u0923\u0940\u0915\u0943\u0924 \u092C\u093E\u0902\u0927\u0915\u093E\u092E \u0915\u093E\u092E\u0917\u093E\u0930 \u0915\u093F\u0902\u0935\u093E \u0905\u0932\u094D\u092A\u092D\u0942\u0927\u093E\u0930\u0915 \u0936\u0947\u0924\u0915\u0931\u094D\u092F\u093E\u0902\u091A\u094D\u092F\u093E \u092A\u093E\u0932\u094D\u092F\u093E\u0902\u0928\u093E \u0924\u0938\u0947\u091A \u20B9\u096E \u0932\u093E\u0916\u093E\u0902\u092A\u0930\u094D\u092F\u0902\u0924 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u0905\u0938\u0932\u0947\u0932\u094D\u092F\u093E \u092A\u093E\u0924\u094D\u0930 \u0935\u093F\u0926\u094D\u092F\u093E\u0930\u094D\u0925\u094D\u092F\u093E\u0902\u0928\u093E \u0935\u0938\u0924\u093F\u0917\u0943\u0939 \u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E \u0926\u093F\u0932\u093E \u091C\u093E\u0924\u094B.",
+          elig: [
+            "\u0905\u0930\u094D\u091C\u0926\u093E\u0930 \u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0930\u093E\u091C\u094D\u092F\u093E\u091A\u093E \u0930\u0939\u093F\u0935\u093E\u0938\u0940 (Domicile) \u0905\u0938\u0942\u0928 \u092E\u093E\u0928\u094D\u092F\u0924\u093E\u092A\u094D\u0930\u093E\u092A\u094D\u0924 \u0909\u091A\u094D\u091A, \u0924\u093E\u0902\u0924\u094D\u0930\u093F\u0915, \u0915\u0943\u0937\u0940 \u0915\u093F\u0902\u0935\u093E \u0935\u0948\u0926\u094D\u092F\u0915\u0940\u092F \u0905\u092D\u094D\u092F\u093E\u0938\u0915\u094D\u0930\u092E\u093E\u091A\u093E \u0935\u093F\u0926\u094D\u092F\u093E\u0930\u094D\u0925\u0940 \u0905\u0938\u093E\u0935\u093E.",
+            "\u092A\u093E\u0932\u0915 \u0928\u094B\u0902\u0926\u0923\u0940\u0915\u0943\u0924 \u092C\u093E\u0902\u0927\u0915\u093E\u092E \u0915\u093E\u092E\u0917\u093E\u0930 / \u0905\u0932\u094D\u092A\u092D\u0942\u0927\u093E\u0930\u0915 \u0936\u0947\u0924\u0915\u0930\u0940 \u0905\u0938\u093E\u0935\u0947\u0924 \u0915\u093F\u0902\u0935\u093E \u0915\u0941\u091F\u0941\u0902\u092C\u093E\u091A\u0947 \u0935\u093E\u0930\u094D\u0937\u093F\u0915 \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u20B9\u096E.\u0966\u0966 \u0932\u093E\u0916\u093E\u0902\u092A\u0930\u094D\u092F\u0902\u0924 \u0905\u0938\u093E\u0935\u0947 (\u0905\u0926\u094D\u092F\u092F\u093E\u0935\u0924 \u0905\u091F\u0940 MahaDBT \u092A\u094B\u0930\u094D\u091F\u0932\u0935\u0930 \u0924\u092A\u093E\u0938\u093E).",
+            "\u0928\u0942\u0924\u0928\u0940\u0915\u0930\u0923\u093E\u0938\u093E\u0920\u0940 \u092E\u093E\u0917\u0940\u0932 \u0938\u0924\u094D\u0930\u093E\u0924 \u0915\u093F\u092E\u093E\u0928 \u096B\u0966% \u0909\u092A\u0938\u094D\u0925\u093F\u0924\u0940 \u0905\u0938\u0923\u0947 \u0906\u0935\u0936\u094D\u092F\u0915 \u0906\u0939\u0947."
+          ],
+          ben: [
+            "\u0906\u0927\u093E\u0930-\u0938\u0940\u0921\u0947\u0921 \u092C\u0901\u0915 \u0916\u093E\u0924\u094D\u092F\u093E\u0924 \u0925\u0947\u091F (DBT) \u0935\u0938\u0924\u093F\u0917\u0943\u0939 \u0928\u093F\u0930\u094D\u0935\u093E\u0939 \u092D\u0924\u094D\u0924\u093E \u091C\u092E\u093E \u0915\u0947\u0932\u093E \u091C\u093E\u0924\u094B (\u092E\u0941\u0902\u092C\u0908, \u092A\u0941\u0923\u0947, \u0928\u093E\u0917\u092A\u0942\u0930, \u091B\u0924\u094D\u0930\u092A\u0924\u0940 \u0938\u0902\u092D\u093E\u091C\u0940\u0928\u0917\u0930 \u0906\u0923\u093F \u0907\u0924\u0930 \u091C\u093F\u0932\u094D\u0939\u094D\u092F\u093E\u0902\u0928\u0941\u0938\u093E\u0930 \u0926\u0930 \u092D\u093F\u0928\u094D\u0928 \u0905\u0938\u0924\u093E\u0924)."
+          ],
+          docs: [
+            "\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930 \u0905\u0927\u093F\u0935\u093E\u0938 \u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930 (Domicile)",
+            "\u0924\u0939\u0938\u0940\u0932\u0926\u093E\u0930\u093E\u0902\u091A\u0947 \u0909\u0924\u094D\u092A\u0928\u094D\u0928 \u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930 \u0915\u093F\u0902\u0935\u093E \u0928\u094B\u0902\u0926\u0923\u0940\u0915\u0943\u0924 \u0915\u093E\u092E\u0917\u093E\u0930 / \u0905\u0932\u094D\u092A\u092D\u0942\u0927\u093E\u0930\u0915 \u0936\u0947\u0924\u0915\u0930\u0940 \u0926\u093E\u0916\u0932\u093E",
+            "\u092E\u0939\u093E\u0935\u093F\u0926\u094D\u092F\u093E\u0932\u092F\u093E\u091A\u0947 \u092C\u094B\u0928\u093E\u092B\u093E\u0907\u0921 \u092A\u094D\u0930\u092E\u093E\u0923\u092A\u0924\u094D\u0930, \u0936\u0941\u0932\u094D\u0915 \u092A\u093E\u0935\u0924\u0940 \u0935 CAP \u0935\u093E\u091F\u092A \u092A\u0924\u094D\u0930",
+            "\u0935\u0938\u0924\u093F\u0917\u0943\u0939 \u092A\u094D\u0930\u0935\u0947\u0936 \u092A\u093E\u0935\u0924\u0940 / \u092D\u093E\u0921\u0947 \u0915\u0930\u093E\u0930\u0928\u093E\u092E\u093E \u0906\u0923\u093F \u0906\u0927\u093E\u0930-\u0932\u093F\u0902\u0915 \u092C\u0901\u0915 \u092A\u093E\u0938\u092C\u0941\u0915"
+          ]
+        }
+      },
       "sch-pm-kisan": {
         hi: {
           summary: "\u092D\u093E\u0930\u0924 \u0938\u0930\u0915\u093E\u0930 \u0915\u0940 \u092A\u094D\u0930\u0927\u093E\u0928\u092E\u0902\u0924\u094D\u0930\u0940 \u0915\u093F\u0938\u093E\u0928 \u0938\u092E\u094D\u092E\u093E\u0928 \u0928\u093F\u0927\u093F (PM-KISAN) \u092F\u094B\u091C\u0928\u093E, \u091C\u093F\u0938\u0915\u0947 \u0924\u0939\u0924 \u092A\u093E\u0924\u094D\u0930 \u092D\u0942\u092E\u093F\u0927\u093E\u0930\u0915 \u0915\u093F\u0938\u093E\u0928 \u092A\u0930\u093F\u0935\u093E\u0930\u094B\u0902 \u0915\u094B \u0939\u0930 \u0935\u0930\u094D\u0937 \u20B96,000 \u0915\u0940 \u0906\u0930\u094D\u0925\u093F\u0915 \u0938\u0939\u093E\u092F\u0924\u093E \u0924\u0940\u0928 \u0938\u092E\u093E\u0928 \u0915\u093F\u0938\u094D\u0924\u094B\u0902 (\u20B92,000 \u092A\u094D\u0930\u0924\u094D\u092F\u0947\u0915) \u092E\u0947\u0902 \u0938\u0940\u0927\u0947 \u092C\u0948\u0902\u0915 \u0916\u093E\u0924\u0947 \u092E\u0947\u0902 \u0926\u0940 \u091C\u093E\u0924\u0940 \u0939\u0948\u0964",
@@ -12156,14 +12271,27 @@ ${candidateAnswer}
     };
   }
   const topSource = sources[0];
-  const dynamicDisplay = `### ${schemeIdentity.schemeName}
+  const dynamicDisplay = language === "mr" ? `### ${schemeIdentity.schemeName}
+- **\u0905\u0927\u093F\u0915\u0943\u0924 \u0938\u0930\u0915\u093E\u0930\u0940 \u0938\u094D\u0930\u094B\u0924\u093E\u0902\u092E\u0927\u0940\u0932 \u092E\u093E\u0939\u093F\u0924\u0940**:
+${sources.map((s) => `- ${s.extractedText} ([${s.domain}](${s.url}))`).join("\n")}
+
+- **\u092A\u0921\u0924\u093E\u0933\u0923\u0940 \u0928 \u091D\u093E\u0932\u0947\u0932\u0940 \u092E\u093E\u0939\u093F\u0924\u0940**: \u0905\u0902\u0924\u093F\u092E \u0905\u0930\u094D\u091C \u0924\u093E\u0930\u0940\u0916 \u0906\u0923\u093F \u0938\u0935\u093F\u0938\u094D\u0924\u0930 \u0905\u091F\u0940\u0902\u0938\u093E\u0920\u0940 \u0935\u0930\u0940\u0932 \u0905\u0927\u093F\u0915\u0943\u0924 \u092A\u094B\u0930\u094D\u091F\u0932\u0935\u0930 \u0916\u093E\u0924\u094D\u0930\u0940 \u0915\u0930\u093E.
+
+*${retrievedLine}*` : language === "hi" ? `### ${schemeIdentity.schemeName}
+- **\u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0938\u0930\u0915\u093E\u0930\u0940 \u0938\u094D\u0930\u094B\u0924\u094B\u0902 \u0938\u0947 \u092A\u094D\u0930\u093E\u092A\u094D\u0924 \u091C\u093E\u0928\u0915\u093E\u0930\u0940**:
+${sources.map((s) => `- ${s.extractedText} ([${s.domain}](${s.url}))`).join("\n")}
+
+- **\u091C\u094B \u0938\u0924\u094D\u092F\u093E\u092A\u093F\u0924 \u0928\u0939\u0940\u0902 \u0939\u094B \u0938\u0915\u093E**: \u0905\u0902\u0924\u093F\u092E \u0924\u093F\u0925\u093F \u0914\u0930 \u0935\u093F\u0938\u094D\u0924\u0943\u0924 \u0936\u0930\u094D\u0924\u094B\u0902 \u0915\u0947 \u0932\u093F\u090F \u0915\u0943\u092A\u092F\u093E \u090A\u092A\u0930 \u0926\u093F\u090F \u0917\u090F \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092A\u094B\u0930\u094D\u091F\u0932 \u092A\u0930 \u091C\u093E\u0902\u091A \u0915\u0930\u0947\u0902\u0964
+
+*${retrievedLine}*` : `### ${schemeIdentity.schemeName}
 - **Information from official sources**: ${sources.map((s) => `${s.extractedText} ([${s.domain}](${s.url}))`).join("\n\n")}
 - **What could not be verified**: Complete step-by-step eligibility checklist and deadlines could not be confirmed beyond the retrieved pages.
 
 *${retrievedLine}*`;
+  const dynamicSpoken = language === "mr" ? `${schemeIdentity.commonName} \u092C\u093E\u092C\u0924 ${topSource.domain} \u0935\u0930\u0942\u0928 \u0905\u0927\u093F\u0915\u0943\u0924 \u092E\u093E\u0939\u093F\u0924\u0940 \u092E\u093F\u0933\u093E\u0932\u0940 \u0906\u0939\u0947.` : language === "hi" ? `${schemeIdentity.commonName} \u0915\u0947 \u092C\u093E\u0930\u0947 \u092E\u0947\u0902 ${topSource.domain} \u0938\u0947 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u091C\u093E\u0928\u0915\u093E\u0930\u0940 \u092A\u094D\u0930\u093E\u092A\u094D\u0924 \u0939\u0941\u0908 \u0939\u0948\u0964` : `Here is information found from ${topSource.domain} regarding ${schemeIdentity.commonName}.`;
   return {
     answer: dynamicDisplay,
-    spokenText: `Here is information found from ${topSource.domain} regarding ${schemeIdentity.commonName}.`,
+    spokenText: dynamicSpoken,
     insufficientEvidence: false
   };
 }
@@ -12866,7 +12994,92 @@ async function processVoiceCitizenRequest(request) {
     if (!targetScheme && knownDef) {
       targetScheme = buildSchemeFromDefinition(knownDef);
     }
+    const hasNamedDynamicQuery = !schemeIdentity.isAmbiguous && !schemeIdentity.isDeliberatelyNonexistent && (schemeIdentity.isRecognizedScheme || Array.isArray(schemeIdentity.aliases) && schemeIdentity.aliases.length > 0);
+    let discoveredSources = [];
+    let retrievedAt = (/* @__PURE__ */ new Date()).toISOString();
+    let liveRetrievalFailed = false;
+    let retrievalWarning;
+    if (targetScheme || hasNamedDynamicQuery) {
+      try {
+        const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+          provider: "tavily",
+          tavilyOptions: {
+            schemeIdentity: schemeIdentity.canonicalId !== "sch-unknown" ? schemeIdentity : void 0
+          }
+        });
+        discoveredSources = discovery.sources || [];
+        retrievedAt = discovery.retrievedAt || retrievedAt;
+        if (!discovery.hasVerifiedEvidence && discovery.groundingStatus !== "SUCCESS") {
+          liveRetrievalFailed = true;
+          retrievalWarning = discovery.groundingLimitation;
+        }
+      } catch (e) {
+        liveRetrievalFailed = true;
+        retrievalWarning = e.message;
+        console.warn("[voiceAssistant] Tavily discovery in eligibility:", e.message);
+      }
+    }
+    const documents = formatDiscoveredDocuments(discoveredSources);
     if (!targetScheme) {
+      if (!schemeIdentity.isDeliberatelyNonexistent && discoveredSources.length > 0) {
+        const synthesized = await synthesizeSchemeAnswer({
+          schemeIdentity,
+          userQuestion: sanitizedMessage,
+          sources: discoveredSources,
+          language: lang,
+          retrievedAt,
+          liveRetrievalFailed,
+          retrievalWarning,
+          knownDefinition: knownDef
+        });
+        const portalUrl = documents[0]?.url || "https://www.india.gov.in";
+        const roadmap = buildSevenStepRoadmap({
+          schemeName: schemeIdentity.schemeName,
+          portalUrl,
+          portalStatus: documents[0]?.linkStatus,
+          applicationPeriodNote: "Check official portal for active dates",
+          requiredDocs: [],
+          onlineSteps: [],
+          sources: discoveredSources,
+          language: lang,
+          isSchemeSpecific: true
+        });
+        return normalizeVoiceResponse(
+          {
+            intent: "ELIGIBILITY_ASSESSMENT",
+            spokenText: synthesized.spokenText,
+            displayText: synthesized.answer,
+            language: lang,
+            insufficientEvidence: synthesized.insufficientEvidence,
+            retrievedAt,
+            resolvedScheme: {
+              canonicalId: schemeIdentity.canonicalId,
+              schemeName: schemeIdentity.schemeName,
+              commonName: schemeIdentity.commonName,
+              state: schemeIdentity.state,
+              jurisdiction: schemeIdentity.jurisdiction,
+              searchScope: schemeIdentity.searchScope
+            },
+            sessionState: {
+              mode: "DISCOVERY",
+              currentSchemeId: schemeIdentity.canonicalId,
+              currentSchemeName: schemeIdentity.schemeName,
+              schemeId: schemeIdentity.canonicalId
+            },
+            documents,
+            roadmap,
+            citations: documents.slice(0, 5).map((d) => ({
+              title: d.title,
+              url: d.url,
+              domain: d.domain,
+              authority: d.department,
+              linkStatus: d.linkStatus,
+              httpStatus: d.httpStatus
+            }))
+          },
+          lang
+        );
+      }
       const notFoundMsg = lang === "mr" ? `"${sanitizedMessage}" \u0938\u093E\u0920\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u0928\u093F\u092F\u092E \u0909\u092A\u0932\u092C\u094D\u0927 \u0938\u094D\u0930\u094B\u0924\u093E\u0902\u092E\u0927\u0942\u0928 \u0938\u093E\u092A\u0921\u0932\u0947 \u0928\u093E\u0939\u0940\u0924. \u0915\u0943\u092A\u092F\u093E \u092F\u094B\u091C\u0928\u0947\u091A\u0947 \u0928\u0947\u092E\u0915\u0947 \u0928\u093E\u0935 \u0938\u093E\u0902\u0917\u093E (\u0909\u0926\u093E. MahaDBT, \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923, \u092A\u0940\u090F\u092E \u0915\u093F\u0938\u093E\u0928).` : lang === "hi" ? `"${sanitizedMessage}" \u0915\u0947 \u0932\u093F\u090F \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u0928\u093F\u092F\u092E \u0909\u092A\u0932\u092C\u094D\u0927 \u0938\u094D\u0930\u094B\u0924\u094B\u0902 \u0938\u0947 \u092A\u094D\u0930\u093E\u092A\u094D\u0924 \u0928\u0939\u0940\u0902 \u0939\u094B \u0938\u0915\u0947\u0964 \u0915\u0943\u092A\u092F\u093E \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0938\u0939\u0940 \u0928\u093E\u092E \u092C\u0924\u093E\u090F\u0902 (\u091C\u0948\u0938\u0947 MahaDBT, \u092A\u0940\u090F\u092E \u0915\u093F\u0938\u093E\u0928, \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923)\u0964` : `Official eligibility criteria for "${sanitizedMessage}" could not be reliably retrieved. Please specify the exact official scheme name (such as MahaDBT, PM-KISAN, or Ladki Bahin Yojana).`;
       return normalizeVoiceResponse(
         {
@@ -12875,6 +13088,7 @@ async function processVoiceCitizenRequest(request) {
           displayText: notFoundMsg,
           language: lang,
           insufficientEvidence: true,
+          retrievedAt,
           sessionState: { mode: "IDLE" },
           documents: [],
           citations: []
@@ -12882,51 +13096,48 @@ async function processVoiceCitizenRequest(request) {
         lang
       );
     }
-    let discoveredSources = [];
-    let retrievedAt = (/* @__PURE__ */ new Date()).toISOString();
-    try {
-      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
-        provider: "tavily",
-        tavilyOptions: { schemeIdentity }
-      });
-      discoveredSources = discovery.sources || [];
-      retrievedAt = discovery.retrievedAt || retrievedAt;
-    } catch (e) {
-      console.warn("[voiceAssistant] Tavily discovery in eligibility:", e.message);
-    }
-    const documents = formatDiscoveredDocuments(discoveredSources);
     const mappedQuestionsKey = targetScheme.id === "sch-maha-shahu-maharaj" ? "sch-mahadbt-scholarship" : targetScheme.id === "sch-ayushman-pmjay" ? "sch-ab-pmjay" : targetScheme.id === "sch-nsp-csss" ? "sch-nsp-scholarship" : targetScheme.id;
     const questions = SCHEME_PROGRESSIVE_QUESTIONS[mappedQuestionsKey];
     if (!questions || questions.length === 0) {
-      const conditions = targetScheme.eligibilityConditions || [];
-      if (conditions.length === 0) {
-        const msg = lang === "mr" ? `${targetScheme.schemeName} \u091A\u0947 \u0905\u0927\u093F\u0915\u0943\u0924 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u0928\u093F\u0915\u0937 \u0938\u0927\u094D\u092F\u093E \u0909\u092A\u0932\u092C\u094D\u0927 \u0928\u093E\u0939\u0940\u0924.` : lang === "hi" ? `${targetScheme.schemeName} \u0915\u0947 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u092E\u093E\u0928\u0926\u0902\u0921 \u0905\u092D\u0940 \u0909\u092A\u0932\u092C\u094D\u0927 \u0928\u0939\u0940\u0902 \u0939\u0948\u0902\u0964` : `Official eligibility criteria for ${targetScheme.schemeName} could not yet be verified.`;
-        return normalizeVoiceResponse(
-          {
-            intent: "ELIGIBILITY_ASSESSMENT",
-            spokenText: msg,
-            displayText: msg,
-            language: lang,
-            insufficientEvidence: true,
-            retrievedAt,
-            documents,
-            sessionState: { mode: "IDLE", currentSchemeId: targetScheme.id, currentSchemeName: targetScheme.schemeName }
-          },
-          lang
-        );
-      }
+      const synthesized = await synthesizeSchemeAnswer({
+        schemeIdentity,
+        userQuestion: sanitizedMessage,
+        sources: discoveredSources,
+        language: lang,
+        retrievedAt,
+        liveRetrievalFailed,
+        retrievalWarning,
+        knownDefinition: knownDef
+      });
       const evaluation = await evaluatePersonalizedEligibility(targetScheme, sessionState.eligibilityProfile || {}, lang);
       return normalizeVoiceResponse(
         {
           intent: "ELIGIBILITY_ASSESSMENT",
-          spokenText: evaluation.summaryExplanation,
-          displayText: `### ${evaluation.summaryTitle}
+          spokenText: synthesized.insufficientEvidence ? evaluation.summaryExplanation : synthesized.spokenText,
+          displayText: synthesized.insufficientEvidence ? `### ${evaluation.summaryTitle}
 ${evaluation.summaryExplanation}
 
-${conditions.map((c, i) => `${i + 1}. ${c}`).join("\n")}`,
+${(targetScheme.eligibilityConditions || []).map((c, i) => `${i + 1}. ${c}`).join("\n")}` : synthesized.answer,
           language: lang,
+          insufficientEvidence: synthesized.insufficientEvidence && (targetScheme.eligibilityConditions || []).length === 0,
           retrievedAt,
+          resolvedScheme: {
+            canonicalId: targetScheme.id,
+            schemeName: targetScheme.schemeName,
+            commonName: targetScheme.shortName || targetScheme.schemeName,
+            state: targetScheme.state,
+            jurisdiction: targetScheme.jurisdiction === "STATE" ? "STATE" : "CENTRAL",
+            searchScope: schemeIdentity.searchScope
+          },
           documents,
+          citations: documents.slice(0, 5).map((d) => ({
+            title: d.title,
+            url: d.url,
+            domain: d.domain,
+            authority: d.department,
+            linkStatus: d.linkStatus,
+            httpStatus: d.httpStatus
+          })),
           sessionState: { mode: "IDLE", currentSchemeId: targetScheme.id, currentSchemeName: targetScheme.schemeName },
           actionPayload: {
             eligibilityStep: {
@@ -13113,8 +13324,9 @@ ${assessment.summaryExplanation}
   if (intent === "APPLICATION_ASSISTANCE") {
     const knownDef = KNOWN_SCHEME_REGISTRY.find((d) => d.canonicalId === schemeIdentity.canonicalId);
     const hasExplicitScheme = schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== "sch-unknown";
-    const targetSchemeId = hasExplicitScheme ? schemeIdentity.canonicalId : sessionState.currentSchemeId;
-    if (!targetSchemeId) {
+    const hasNamedDynamicScheme = !schemeIdentity.isAmbiguous && !schemeIdentity.isDeliberatelyNonexistent && Array.isArray(schemeIdentity.aliases) && schemeIdentity.aliases.length > 0;
+    const targetSchemeId = hasExplicitScheme ? schemeIdentity.canonicalId : sessionState.currentSchemeId || (hasNamedDynamicScheme ? schemeIdentity.canonicalId : void 0);
+    if (!targetSchemeId || schemeIdentity.isDeliberatelyNonexistent) {
       const clarifyMsg = lang === "mr" ? "\u0924\u0941\u092E\u094D\u0939\u093E\u0932\u093E \u0915\u094B\u0923\u0924\u094D\u092F\u093E \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u0947\u091A\u0940 \u0905\u0930\u094D\u091C \u092A\u094D\u0930\u0915\u094D\u0930\u093F\u092F\u093E \u0906\u0923\u093F \u0915\u093E\u0917\u0926\u092A\u0924\u094D\u0930\u0947 \u0939\u0935\u0940 \u0906\u0939\u0947\u0924? \u0915\u0943\u092A\u092F\u093E \u092F\u094B\u091C\u0928\u0947\u091A\u0947 \u0928\u093E\u0935 \u0938\u093E\u0902\u0917\u093E (\u0909\u0926\u093E. MahaDBT, \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923, \u092A\u0940\u090F\u092E \u0915\u093F\u0938\u093E\u0928)." : lang === "hi" ? "\u0906\u092A \u0915\u093F\u0938 \u0938\u0930\u0915\u093E\u0930\u0940 \u092F\u094B\u091C\u0928\u093E \u0915\u0940 \u0906\u0935\u0947\u0926\u0928 \u092A\u094D\u0930\u0915\u094D\u0930\u093F\u092F\u093E \u0914\u0930 \u0926\u0938\u094D\u0924\u093E\u0935\u0947\u091C \u0926\u0947\u0916\u0928\u093E \u091A\u093E\u0939\u0924\u0947 \u0939\u0948\u0902? \u0915\u0943\u092A\u092F\u093E \u092F\u094B\u091C\u0928\u093E \u0915\u093E \u0928\u093E\u092E \u092C\u0924\u093E\u090F\u0902 (\u091C\u0948\u0938\u0947 MahaDBT, \u092A\u0940\u090F\u092E \u0915\u093F\u0938\u093E\u0928)\u0964" : "Which government scheme would you like the application steps and document checklist for? Please name the scheme (such as MahaDBT, PM-KISAN, or Ladki Bahin).";
       return normalizeVoiceResponse(
         {

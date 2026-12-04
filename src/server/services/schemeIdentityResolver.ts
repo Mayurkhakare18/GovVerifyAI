@@ -247,6 +247,47 @@ export const KNOWN_SCHEME_REGISTRY: KnownSchemeDefinition[] = [
     ],
   },
 
+  // 4c. Maharashtra: Dr. Panjabrao Deshmukh Vasatigruh Nirvah Bhatta Yojna (MahaDBT Hostel Allowance)
+  {
+    canonicalId: 'sch-maha-panjabrao-deshmukh',
+    schemeName: 'Dr. Panjabrao Deshmukh Vasatigruh Nirvah Bhatta Yojna (MahaDBT)',
+    commonName: 'Panjabrao Deshmukh Vasatigruh Nirvah Bhatta Yojna',
+    aliases: [
+      'panjabrao deshmukh',
+      'punjab rao deshmukh',
+      'panjabrao deshmukh scholarship',
+      'vasatigruh nirvah bhatta',
+      'hostel allowance maharashtra',
+      'पंजाबराव देशमुख',
+      'डॉ पंजाबराव देशमुख',
+      'पंजाबराव देशमुख वसतिगृह',
+      'वसतिगृह निर्वाह भत्ता',
+      'निर्वाह भत्ता योजना',
+    ],
+    excludedTerms: ['pm kisan', 'pm-kisan', 'ladki bahin'],
+    jurisdiction: 'STATE',
+    state: 'Maharashtra',
+    department: 'Directorate of Higher Education / Directorate of Technical Education, Government of Maharashtra (MahaDBT)',
+    officialDomains: ['mahadbt.maharashtra.gov.in', 'mahadbt2.maharashtra.gov.in', 'dhepune.gov.in', 'dtemaharashtra.gov.in', 'maharashtra.gov.in'],
+    defaultPortalUrl: 'https://mahadbt.maharashtra.gov.in/',
+    summary: 'Maharashtra MahaDBT hostel and maintenance allowance scheme for students whose parents are registered construction/labour workers or small/marginal farmers (Alpa Bhu-dharak) pursuing higher/technical courses.',
+    eligibilityKeyPoints: [
+      'Domicile of Maharashtra studying in a recognized college/institute under DHE/DTE/Agriculture/Medical courses on MahaDBT',
+      'Parents must be registered construction workers / marginal landholders (Alpa Bhu-dharak) OR annual family income within Rs 8.00 Lakh ceiling',
+      'Minimum 50% attendance in previous term (for renewal) and not availing another hostel stipend',
+    ],
+    benefitsKeyPoints: [
+      'Annual hostel maintenance allowance transferred directly via Aadhaar-seeded DBT (higher allowance slab for Mumbai/Pune/Nagpur/Chhatrapati Sambhajinagar cities and general slab for other regions; verify current rates on mahadbt.maharashtra.gov.in)',
+    ],
+    documentsKeyPoints: [
+      'Maharashtra Domicile Certificate',
+      'Current Year Income Certificate (Tahsildar) OR Registered Labour / Marginal Farmer Certificate (Alpa Bhu-dharak)',
+      'College Bonafide Certificate, Fee Receipt & CAP Allotment Letter',
+      'Hostel Admission / Rent Agreement or Mess Receipt',
+      'Aadhaar Card linked with NPCI-seeded Bank Account',
+    ],
+  },
+
   // 4b. Maharashtra: MahaDBT Farmer (Distinguished from MahaDBT Scholarship!)
   {
     canonicalId: 'sch-mahadbt-farmer',
@@ -746,9 +787,20 @@ export async function identifyRequestedScheme(
     return buildIdentityFromDef(bestMatch, query, infoType, 0.96);
   }
 
-  // 5. Ambiguous Scholarship Query (no specific portal/state named)
+  // 5. Ambiguous Scholarship Query (ONLY when user gave no specific scheme name/keyword)
+  const tokens = lquery.split(/\s+/).filter((t) => t.length >= 2);
+  const genericWords = new Set([
+    'tell', 'me', 'about', 'what', 'is', 'are', 'the', 'scheme', 'schemes', 'yojana', 'yojna', 'eligibility', 'eligible',
+    'check', 'how', 'to', 'apply', 'documents', 'required', 'for', 'benefits', 'portal', 'official', 'government',
+    'info', 'information', 'details', 'please', 'show', 'help', 'am', 'i', 'scholarship', 'scholarships', 'student', 'students',
+    'योजना', 'पात्रता', 'अर्ज', 'कागदपत्रे', 'माहिती', 'सांगा', 'आवेदन', 'दस्तावेज', 'जानकारी', 'बताइए', 'क्या', 'मैं',
+    'शिष्यवृत्ती', 'छात्रवृत्ति', 'स्कॉलरशिप', 'कशी', 'कसे', 'कैसे', 'कोणती', 'कौनसी',
+  ]);
+  const specificTokens = tokens.filter((t) => !genericWords.has(t));
+
   if (
-    (lquery.includes('scholarship') || lquery.includes('शिष्यवृत्ती') || lquery.includes('छात्रवृत्ति')) &&
+    specificTokens.length === 0 &&
+    (lquery.includes('scholarship') || lquery.includes('शिष्यवृत्ती') || lquery.includes('छात्रवृत्ति') || lquery.includes('स्कॉलरशिप')) &&
     !lquery.includes('mahadbt') &&
     !lquery.includes('nsp') &&
     !lquery.includes('shahu')
@@ -782,14 +834,6 @@ export async function identifyRequestedScheme(
   }
 
   // 6. Ambiguous query with NO scheme name at all (e.g. "Am I eligible?", "How to apply?", "Tell me about scheme")
-  const tokens = lquery.split(/\s+/).filter((t) => t.length >= 2);
-  const genericWords = new Set([
-    'tell', 'me', 'about', 'what', 'is', 'are', 'the', 'scheme', 'schemes', 'yojana', 'eligibility', 'eligible',
-    'check', 'how', 'to', 'apply', 'documents', 'required', 'for', 'benefits', 'portal', 'official', 'government',
-    'info', 'information', 'details', 'please', 'show', 'help', 'am', 'i',
-    'योजना', 'पात्रता', 'अर्ज', 'कागदपत्रे', 'माहिती', 'सांगा', 'आवेदन', 'दस्तावेज', 'जानकारी', 'बताइए', 'क्या', 'मैं',
-  ]);
-  const specificTokens = tokens.filter((t) => !genericWords.has(t));
   if (specificTokens.length === 0) {
     return {
       canonicalId: 'sch-unknown',
@@ -814,20 +858,22 @@ export async function identifyRequestedScheme(
     };
   }
 
-  // 7. Dynamic extraction for unrecognized schemes (with strict 4.5s timeout so API never hangs)
+  // 7. Dynamic AI Entity Extraction for uncatalogued Indian Government Schemes (with 4.5s strict timeout)
   const geminiStatus = getGeminiConfigStatus();
   if (geminiStatus.isConfigured) {
     try {
       const extractionPrompt = `You are a Government Scheme Entity Extractor for GovVerify AI (India).
-Analyze the citizen's query: "${query}"
+Analyze the citizen's query (may be in English, Hindi, or Marathi): "${query}"
 
 Extract in JSON:
 {
-  "extractedSchemeName": "Extracted official scheme name or portal name, or empty string if unclear",
+  "extractedSchemeName": "Full official English scheme name (transliterate/translate Hindi or Marathi scheme names into exact official Indian government scheme title, or empty string if unclear)",
+  "searchKeywords": ["3 to 5 concise English search terms including key person/scheme words and portal name e.g. myscheme or mahadbt"],
   "jurisdiction": "CENTRAL" or "STATE",
-  "state": "State name if mentioned or applicable (e.g. Maharashtra), else null",
-  "isRecognizedScheme": true or false,
-  "isDeliberatelyNonexistent": true or false
+  "state": "State name if applicable (e.g. Maharashtra), else null",
+  "officialDomainHints": ["relevant official domains like mahadbt.maharashtra.gov.in or myscheme.gov.in"],
+  "isRecognizedScheme": true if this refers to a real or plausible Indian government welfare/scholarship scheme, false otherwise,
+  "isDeliberatelyNonexistent": true ONLY if clearly fictional nonsense (e.g. flying carpet, moon land grant, alien subsidy)
 }
 Return ONLY valid JSON.`;
 
@@ -847,52 +893,71 @@ Return ONLY valid JSON.`;
         timeoutPromise,
       ]);
 
-      const parsed = JSON.parse(response.text || '{}');
+      const cleaned = String(response.text || '{}')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '');
+      const parsed = JSON.parse(cleaned || '{}');
       if (parsed.extractedSchemeName && parsed.extractedSchemeName.trim()) {
         const cleanName = parsed.extractedSchemeName.trim();
         const isFictional = Boolean(parsed.isDeliberatelyNonexistent);
         const stateVal = parsed.state || undefined;
+        const kwList: string[] = Array.isArray(parsed.searchKeywords)
+          ? parsed.searchKeywords.map((k: any) => String(k).toLowerCase().trim()).filter(Boolean)
+          : [];
+        const domainHints: string[] = Array.isArray(parsed.officialDomainHints)
+          ? parsed.officialDomainHints.map((d: any) => String(d).toLowerCase().trim()).filter((d: string) => d.includes('.gov.in') || d.includes('.nic.in'))
+          : [];
 
         return {
-          canonicalId: `sch-dyn-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
+          canonicalId: isFictional
+            ? 'sch-unverified-nonexistent'
+            : `sch-dyn-${cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
           schemeName: cleanName,
           commonName: cleanName,
-          aliases: [cleanName.toLowerCase()],
+          aliases: Array.from(new Set([cleanName.toLowerCase(), ...kwList, ...specificTokens])),
           jurisdiction: parsed.jurisdiction === 'STATE' ? 'STATE' : 'CENTRAL',
           state: stateVal,
           userQuestion: query,
           requestedInformationType: infoType,
-          officialDomains:
-            stateVal?.toLowerCase() === 'maharashtra'
-              ? ['maharashtra.gov.in', 'mahadbt.maharashtra.gov.in', 'gov.in', 'nic.in']
-              : ['gov.in', 'nic.in', 'pib.gov.in'],
+          officialDomains: Array.from(
+            new Set([
+              ...domainHints,
+              ...(stateVal?.toLowerCase() === 'maharashtra'
+                ? ['maharashtra.gov.in', 'mahadbt.maharashtra.gov.in']
+                : []),
+              'myscheme.gov.in',
+              'gov.in',
+              'nic.in',
+            ])
+          ),
           searchScope: stateVal ? `${stateVal} government sources` : 'Central government sources',
           isRecognizedScheme: !isFictional,
           isDeliberatelyNonexistent: isFictional,
           isAmbiguous: false,
-          confidence: isFictional ? 0.0 : 0.7,
+          confidence: isFictional ? 0.0 : 0.78,
         };
       }
     } catch {
-      // Fall through to deterministic unrecognized identity
+      // Fall through to deterministic dynamic search identity
     }
   }
 
   return {
     canonicalId: 'sch-unknown',
     schemeName: query,
-    commonName: query,
+    commonName: specificTokens.join(' ') || query,
     aliases: specificTokens,
     jurisdiction: lquery.includes('maharashtra') || lquery.includes('महाराष्ट्र') ? 'STATE' : 'CENTRAL',
     state: lquery.includes('maharashtra') || lquery.includes('महाराष्ट्र') ? 'Maharashtra' : undefined,
     userQuestion: query,
     requestedInformationType: infoType,
-    officialDomains: ['gov.in', 'nic.in', 'pib.gov.in'],
+    officialDomains: ['myscheme.gov.in', 'gov.in', 'nic.in', 'pib.gov.in'],
     searchScope: 'Indian official government sources',
     isRecognizedScheme: false,
     isDeliberatelyNonexistent: false,
     isAmbiguous: false,
-    confidence: 0.35,
+    confidence: 0.45,
   };
 }
 
@@ -1008,6 +1073,24 @@ export function validatePostRetrievalIdentity(
       matchedAnyTerm = true;
     } else if (textLower.includes(term)) {
       score += 20;
+      matchedAnyTerm = true;
+    }
+  }
+
+  // Token-level matching for dynamically extracted schemes (sch-dyn-*) so official pages
+  // matching key words (e.g. "panjabrao", "deshmukh", "swadhar") are never discarded
+  if (!matchedAnyTerm && identity.canonicalId?.startsWith('sch-dyn-')) {
+    const stopTokens = new Set(['scheme', 'yojana', 'yojna', 'scholarship', 'maharashtra', 'government', 'central', 'state', 'india', 'portal', 'bhatta', 'grant', 'allowance']);
+    const significantWords = Array.from(
+      new Set(
+        targetTerms
+          .flatMap((t) => t.split(/\s+/))
+          .filter((w) => w.length >= 4 && !stopTokens.has(w))
+      )
+    );
+    const wordMatches = significantWords.filter((w) => combined.includes(w));
+    if (wordMatches.length >= 1) {
+      score += Math.min(45, wordMatches.length * 20);
       matchedAnyTerm = true;
     }
   }

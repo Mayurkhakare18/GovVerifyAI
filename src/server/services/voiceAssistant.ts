@@ -596,6 +596,42 @@ Return ONLY valid JSON.`;
           ],
         },
       },
+      'sch-maha-panjabrao-deshmukh': {
+        hi: {
+          summary: 'महाराष्ट्र सरकार के महाडीबीटी (MahaDBT) पोर्टल की डॉ. पंजाबराव देशमुख वसतिगृह निर्वाह भत्ता योजना, जिसके तहत पंजीकृत निर्माण श्रमिकों या अल्पभूधारक किसानों के बच्चों तथा ₹8 लाख तक वार्षिक आय वाले पात्र विद्यार्थियों को छात्रावास निर्वाह भत्ता मिलता है।',
+          elig: [
+            'आवेदक महाराष्ट्र का निवासी (Domicile) और मान्यता प्राप्त उच्च/तकनीकी/कृषि/मेडिकल महाविद्यालय का छात्र होना चाहिए।',
+            'माता-पिता पंजीकृत निर्माण श्रमिक / अल्पभूधारक किसान होने चाहिए या पारिवारिक वार्षिक आय ₹8.00 लाख तक होनी चाहिए (सटीक श्रेणी सीमा MahaDBT पोर्टल पर जांचें)।',
+            'नवीनीकरण के लिए पिछले सत्र में न्यूनतम 50% उपस्थिति आवश्यक है।',
+          ],
+          ben: [
+            'आधार-सीडेड बैंक खाते में सीधे (DBT) छात्रावास एवं निर्वाह भत्ता (मुंबई/पुणे/नागपुर/छत्रपति संभाजीनगर और अन्य शहरों के अनुसार अलग दरें) मिलता है।',
+          ],
+          docs: [
+            'महाराष्ट्र अधिवास प्रमाणपत्र (Domicile)',
+            'तहसीलदार का आय प्रमाणपत्र या पंजीकृत श्रमिक / अल्पभूधारक किसान प्रमाणपत्र',
+            'कॉलेज बोनाफाइड प्रमाणपत्र, शुल्क रसीद व CAP आवंटन पत्र',
+            'छात्रावास प्रवेश / किराया अनुबंध व आधार-लिंक बैंक पासबुक',
+          ],
+        },
+        mr: {
+          summary: 'महाराष्ट्र शासनाच्या महाडीबीटी (MahaDBT) पोर्टलवरील डॉ. पंजाबराव देशमुख वसतिगृह निर्वाह भत्ता योजना — नोंदणीकृत बांधकाम कामगार किंवा अल्पभूधारक शेतकऱ्यांच्या पाल्यांना तसेच ₹८ लाखांपर्यंत वार्षिक उत्पन्न असलेल्या पात्र विद्यार्थ्यांना वसतिगृह निर्वाह भत्ता दिला जातो.',
+          elig: [
+            'अर्जदार महाराष्ट्र राज्याचा रहिवासी (Domicile) असून मान्यताप्राप्त उच्च, तांत्रिक, कृषी किंवा वैद्यकीय अभ्यासक्रमाचा विद्यार्थी असावा.',
+            'पालक नोंदणीकृत बांधकाम कामगार / अल्पभूधारक शेतकरी असावेत किंवा कुटुंबाचे वार्षिक उत्पन्न ₹८.०० लाखांपर्यंत असावे (अद्ययावत अटी MahaDBT पोर्टलवर तपासा).',
+            'नूतनीकरणासाठी मागील सत्रात किमान ५०% उपस्थिती असणे आवश्यक आहे.',
+          ],
+          ben: [
+            'आधार-सीडेड बँक खात्यात थेट (DBT) वसतिगृह निर्वाह भत्ता जमा केला जातो (मुंबई, पुणे, नागपूर, छत्रपती संभाजीनगर आणि इतर जिल्ह्यांनुसार दर भिन्न असतात).',
+          ],
+          docs: [
+            'महाराष्ट्र अधिवास प्रमाणपत्र (Domicile)',
+            'तहसीलदारांचे उत्पन्न प्रमाणपत्र किंवा नोंदणीकृत कामगार / अल्पभूधारक शेतकरी दाखला',
+            'महाविद्यालयाचे बोनाफाइड प्रमाणपत्र, शुल्क पावती व CAP वाटप पत्र',
+            'वसतिगृह प्रवेश पावती / भाडे करारनामा आणि आधार-लिंक बँक पासबुक',
+          ],
+        },
+      },
       'sch-pm-kisan': {
         hi: {
           summary: 'भारत सरकार की प्रधानमंत्री किसान सम्मान निधि (PM-KISAN) योजना, जिसके तहत पात्र भूमिधारक किसान परिवारों को हर वर्ष ₹6,000 की आर्थिक सहायता तीन समान किस्तों (₹2,000 प्रत्येक) में सीधे बैंक खाते में दी जाती है।',
@@ -682,13 +718,28 @@ Return ONLY valid JSON.`;
   // Live sources found for a scheme not in static KNOWN_SCHEME_REGISTRY
   const topSource = sources[0];
   const dynamicDisplay =
-    `### ${schemeIdentity.schemeName}\n` +
-    `- **Information from official sources**: ${sources.map((s) => `${s.extractedText} ([${s.domain}](${s.url}))`).join('\n\n')}\n` +
-    `- **What could not be verified**: Complete step-by-step eligibility checklist and deadlines could not be confirmed beyond the retrieved pages.\n\n*${retrievedLine}*`;
+    language === 'mr'
+      ? `### ${schemeIdentity.schemeName}\n` +
+        `- **अधिकृत सरकारी स्रोतांमधील माहिती**:\n${sources.map((s) => `- ${s.extractedText} ([${s.domain}](${s.url}))`).join('\n')}\n\n` +
+        `- **पडताळणी न झालेली माहिती**: अंतिम अर्ज तारीख आणि सविस्तर अटींसाठी वरील अधिकृत पोर्टलवर खात्री करा.\n\n*${retrievedLine}*`
+      : language === 'hi'
+      ? `### ${schemeIdentity.schemeName}\n` +
+        `- **आधिकारिक सरकारी स्रोतों से प्राप्त जानकारी**:\n${sources.map((s) => `- ${s.extractedText} ([${s.domain}](${s.url}))`).join('\n')}\n\n` +
+        `- **जो सत्यापित नहीं हो सका**: अंतिम तिथि और विस्तृत शर्तों के लिए कृपया ऊपर दिए गए आधिकारिक पोर्टल पर जांच करें।\n\n*${retrievedLine}*`
+      : `### ${schemeIdentity.schemeName}\n` +
+        `- **Information from official sources**: ${sources.map((s) => `${s.extractedText} ([${s.domain}](${s.url}))`).join('\n\n')}\n` +
+        `- **What could not be verified**: Complete step-by-step eligibility checklist and deadlines could not be confirmed beyond the retrieved pages.\n\n*${retrievedLine}*`;
+
+  const dynamicSpoken =
+    language === 'mr'
+      ? `${schemeIdentity.commonName} बाबत ${topSource.domain} वरून अधिकृत माहिती मिळाली आहे.`
+      : language === 'hi'
+      ? `${schemeIdentity.commonName} के बारे में ${topSource.domain} से आधिकारिक जानकारी प्राप्त हुई है।`
+      : `Here is information found from ${topSource.domain} regarding ${schemeIdentity.commonName}.`;
 
   return {
     answer: dynamicDisplay,
-    spokenText: `Here is information found from ${topSource.domain} regarding ${schemeIdentity.commonName}.`,
+    spokenText: dynamicSpoken,
     insufficientEvidence: false,
   };
 }
@@ -1534,7 +1585,101 @@ export async function processVoiceCitizenRequest(
       targetScheme = buildSchemeFromDefinition(knownDef);
     }
 
+    const hasNamedDynamicQuery =
+      !schemeIdentity.isAmbiguous &&
+      !schemeIdentity.isDeliberatelyNonexistent &&
+      (schemeIdentity.isRecognizedScheme || (Array.isArray(schemeIdentity.aliases) && schemeIdentity.aliases.length > 0));
+
+    let discoveredSources: DiscoveredSource[] = [];
+    let retrievedAt = new Date().toISOString();
+    let liveRetrievalFailed = false;
+    let retrievalWarning: string | undefined;
+
+    if (targetScheme || hasNamedDynamicQuery) {
+      try {
+        const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
+          provider: 'tavily',
+          tavilyOptions: {
+            schemeIdentity: schemeIdentity.canonicalId !== 'sch-unknown' ? schemeIdentity : undefined,
+          },
+        });
+        discoveredSources = discovery.sources || [];
+        retrievedAt = discovery.retrievedAt || retrievedAt;
+        if (!discovery.hasVerifiedEvidence && discovery.groundingStatus !== 'SUCCESS') {
+          liveRetrievalFailed = true;
+          retrievalWarning = discovery.groundingLimitation;
+        }
+      } catch (e: any) {
+        liveRetrievalFailed = true;
+        retrievalWarning = e.message;
+        console.warn('[voiceAssistant] Tavily discovery in eligibility:', e.message);
+      }
+    }
+
+    const documents = formatDiscoveredDocuments(discoveredSources);
+
+    // Dynamic Live AI + Tavily fallback when scheme is NOT hardcoded in static catalog
     if (!targetScheme) {
+      if (!schemeIdentity.isDeliberatelyNonexistent && discoveredSources.length > 0) {
+        const synthesized = await synthesizeSchemeAnswer({
+          schemeIdentity,
+          userQuestion: sanitizedMessage,
+          sources: discoveredSources,
+          language: lang,
+          retrievedAt,
+          liveRetrievalFailed,
+          retrievalWarning,
+          knownDefinition: knownDef,
+        });
+        const portalUrl = documents[0]?.url || 'https://www.india.gov.in';
+        const roadmap = buildSevenStepRoadmap({
+          schemeName: schemeIdentity.schemeName,
+          portalUrl,
+          portalStatus: documents[0]?.linkStatus,
+          applicationPeriodNote: 'Check official portal for active dates',
+          requiredDocs: [],
+          onlineSteps: [],
+          sources: discoveredSources,
+          language: lang,
+          isSchemeSpecific: true,
+        });
+        return normalizeVoiceResponse(
+          {
+            intent: 'ELIGIBILITY_ASSESSMENT',
+            spokenText: synthesized.spokenText,
+            displayText: synthesized.answer,
+            language: lang,
+            insufficientEvidence: synthesized.insufficientEvidence,
+            retrievedAt,
+            resolvedScheme: {
+              canonicalId: schemeIdentity.canonicalId,
+              schemeName: schemeIdentity.schemeName,
+              commonName: schemeIdentity.commonName,
+              state: schemeIdentity.state,
+              jurisdiction: schemeIdentity.jurisdiction,
+              searchScope: schemeIdentity.searchScope,
+            },
+            sessionState: {
+              mode: 'DISCOVERY',
+              currentSchemeId: schemeIdentity.canonicalId,
+              currentSchemeName: schemeIdentity.schemeName,
+              schemeId: schemeIdentity.canonicalId,
+            },
+            documents,
+            roadmap,
+            citations: documents.slice(0, 5).map((d) => ({
+              title: d.title,
+              url: d.url,
+              domain: d.domain,
+              authority: d.department,
+              linkStatus: d.linkStatus,
+              httpStatus: d.httpStatus,
+            })),
+          },
+          lang
+        );
+      }
+
       const notFoundMsg =
         lang === 'mr'
           ? `"${sanitizedMessage}" साठी अधिकृत पात्रता नियम उपलब्ध स्रोतांमधून सापडले नाहीत. कृपया योजनेचे नेमके नाव सांगा (उदा. MahaDBT, लाडकी बहीण, पीएम किसान).`
@@ -1549,6 +1694,7 @@ export async function processVoiceCitizenRequest(
           displayText: notFoundMsg,
           language: lang,
           insufficientEvidence: true,
+          retrievedAt,
           sessionState: { mode: 'IDLE' },
           documents: [],
           citations: [],
@@ -1556,20 +1702,6 @@ export async function processVoiceCitizenRequest(
         lang
       );
     }
-
-    let discoveredSources: DiscoveredSource[] = [];
-    let retrievedAt = new Date().toISOString();
-    try {
-      const discovery = await discoverAuthoritativeSources(sanitizedMessage, {
-        provider: 'tavily',
-        tavilyOptions: { schemeIdentity },
-      });
-      discoveredSources = discovery.sources || [];
-      retrievedAt = discovery.retrievedAt || retrievedAt;
-    } catch (e: any) {
-      console.warn('[voiceAssistant] Tavily discovery in eligibility:', e.message);
-    }
-    const documents = formatDiscoveredDocuments(discoveredSources);
 
     // STRICTLY scheme-specific questions (NEVER default to PM-KISAN for another scheme!)
     const mappedQuestionsKey =
@@ -1583,40 +1715,47 @@ export async function processVoiceCitizenRequest(
 
     const questions = SCHEME_PROGRESSIVE_QUESTIONS[mappedQuestionsKey];
 
-    // If scheme has no curated interactive questions and no structured conditions, explain honestly
+    // If scheme has no curated interactive Q&A, synthesize clear multilingual eligibility rules from Tavily + registry
     if (!questions || questions.length === 0) {
-      const conditions = targetScheme.eligibilityConditions || [];
-      if (conditions.length === 0) {
-        const msg =
-          lang === 'mr'
-            ? `${targetScheme.schemeName} चे अधिकृत पात्रता निकष सध्या उपलब्ध नाहीत.`
-            : lang === 'hi'
-            ? `${targetScheme.schemeName} के आधिकारिक पात्रता मानदंड अभी उपलब्ध नहीं हैं।`
-            : `Official eligibility criteria for ${targetScheme.schemeName} could not yet be verified.`;
-        return normalizeVoiceResponse(
-          {
-            intent: 'ELIGIBILITY_ASSESSMENT',
-            spokenText: msg,
-            displayText: msg,
-            language: lang,
-            insufficientEvidence: true,
-            retrievedAt,
-            documents,
-            sessionState: { mode: 'IDLE', currentSchemeId: targetScheme.id, currentSchemeName: targetScheme.schemeName },
-          },
-          lang
-        );
-      }
+      const synthesized = await synthesizeSchemeAnswer({
+        schemeIdentity,
+        userQuestion: sanitizedMessage,
+        sources: discoveredSources,
+        language: lang,
+        retrievedAt,
+        liveRetrievalFailed,
+        retrievalWarning,
+        knownDefinition: knownDef,
+      });
 
       const evaluation = await evaluatePersonalizedEligibility(targetScheme, sessionState.eligibilityProfile || {}, lang);
       return normalizeVoiceResponse(
         {
           intent: 'ELIGIBILITY_ASSESSMENT',
-          spokenText: evaluation.summaryExplanation,
-          displayText: `### ${evaluation.summaryTitle}\n${evaluation.summaryExplanation}\n\n${conditions.map((c, i) => `${i + 1}. ${c}`).join('\n')}`,
+          spokenText: synthesized.insufficientEvidence ? evaluation.summaryExplanation : synthesized.spokenText,
+          displayText: synthesized.insufficientEvidence
+            ? `### ${evaluation.summaryTitle}\n${evaluation.summaryExplanation}\n\n${(targetScheme.eligibilityConditions || []).map((c, i) => `${i + 1}. ${c}`).join('\n')}`
+            : synthesized.answer,
           language: lang,
+          insufficientEvidence: synthesized.insufficientEvidence && (targetScheme.eligibilityConditions || []).length === 0,
           retrievedAt,
+          resolvedScheme: {
+            canonicalId: targetScheme.id,
+            schemeName: targetScheme.schemeName,
+            commonName: targetScheme.shortName || targetScheme.schemeName,
+            state: targetScheme.state,
+            jurisdiction: targetScheme.jurisdiction === 'STATE' ? 'STATE' : 'CENTRAL',
+            searchScope: schemeIdentity.searchScope,
+          },
           documents,
+          citations: documents.slice(0, 5).map((d) => ({
+            title: d.title,
+            url: d.url,
+            domain: d.domain,
+            authority: d.department,
+            linkStatus: d.linkStatus,
+            httpStatus: d.httpStatus,
+          })),
           sessionState: { mode: 'IDLE', currentSchemeId: targetScheme.id, currentSchemeName: targetScheme.schemeName },
           actionPayload: {
             eligibilityStep: {
@@ -1834,11 +1973,17 @@ export async function processVoiceCitizenRequest(
     const hasExplicitScheme =
       schemeIdentity.isRecognizedScheme && schemeIdentity.canonicalId !== 'sch-unknown';
 
+    const hasNamedDynamicScheme =
+      !schemeIdentity.isAmbiguous &&
+      !schemeIdentity.isDeliberatelyNonexistent &&
+      Array.isArray(schemeIdentity.aliases) &&
+      schemeIdentity.aliases.length > 0;
+
     const targetSchemeId = hasExplicitScheme
       ? schemeIdentity.canonicalId
-      : sessionState.currentSchemeId;
+      : sessionState.currentSchemeId || (hasNamedDynamicScheme ? schemeIdentity.canonicalId : undefined);
 
-    if (!targetSchemeId) {
+    if (!targetSchemeId || schemeIdentity.isDeliberatelyNonexistent) {
       const clarifyMsg =
         lang === 'mr'
           ? 'तुम्हाला कोणत्या सरकारी योजनेची अर्ज प्रक्रिया आणि कागदपत्रे हवी आहेत? कृपया योजनेचे नाव सांगा (उदा. MahaDBT, लाडकी बहीण, पीएम किसान).'

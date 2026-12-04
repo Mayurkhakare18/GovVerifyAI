@@ -352,6 +352,16 @@ async function main() {
       language: 'en',
     });
     assert.ok(claimRes.displayText.length > 20, 'Voice claim check must populate user-facing displayText');
+
+    // Regression: Panjabrao Deshmukh Marathi eligibility query must resolve cleanly in Marathi without false "not found"
+    const panjabraoRes = await processVoiceCitizenRequest({
+      message: 'स्कॉलरशिप पंजाबराव देशमुख पात्रता',
+      language: 'mr',
+    });
+    assert.strictEqual(panjabraoRes.resolvedScheme?.canonicalId, 'sch-maha-panjabrao-deshmukh');
+    assert.strictEqual(panjabraoRes.insufficientEvidence, false, 'Panjabrao Deshmukh must not falsely claim scheme not found');
+    assert.ok(/[\u0900-\u097F]/.test(panjabraoRes.displayText), 'Panjabrao Deshmukh response must be in Marathi');
+    assert.ok(!panjabraoRes.displayText.toLowerCase().includes('pm-kisan'), 'Must not leak PM-KISAN');
   });
 
   console.log('\n================================================================');
