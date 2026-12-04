@@ -2448,8 +2448,42 @@ export async function processVoiceCitizenRequest(
 }
 
 /**
- * Fallback Multimodal Audio Transcription via Gemini.
- * Preserves verbatim citizen speech in English, Hindi, or Marathi.
+ * Normalizes frequent acoustic mishearings for Indian government schemes across EN/HI/MR
+ * without altering user intent.
+ */
+export function postProcessSttTranscript(
+  rawTranscript: string,
+  language: 'en' | 'hi' | 'mr'
+): string {
+  let out = (rawTranscript || '').replace(/\s+/g, ' ').trim();
+  if (!out) return '';
+
+  // Normalize common English/mixed-script acoustic confusions for Indian scheme names
+  out = out
+    .replace(/\bmaha\s*d\.?b\.?t\.?\b/gi, 'MahaDBT')
+    .replace(/\bmaha\s*dvd\b/gi, 'MahaDBT')
+    .replace(/\bp\.?\s*m\.?\s*kissan\b|\bpm\s*kisan\b/gi, 'PM-KISAN')
+    .replace(/\bp\.?\s*m\.?\s*j\.?\s*a\.?\s*y\.?\b/gi, 'PM-JAY')
+    .replace(/\bayushman\s*bharat\b/gi, 'Ayushman Bharat')
+    .replace(/\bladki\s*behen\b/gi, 'Ladki Bahin');
+
+  if (language === 'mr') {
+    out = out
+      .replace(/योजणा/g, 'योजना')
+      .replace(/शिष्यवृत्ती\s+पात्रता/g, 'शिष्यवृत्ती पात्रता')
+      .replace(/महा\s*डीबीटी/g, 'महाडीबीटी');
+  } else if (language === 'hi') {
+    out = out
+      .replace(/योजणा/g, 'योजना')
+      .replace(/महा\s*डीबीटी/g, 'महाडीबीटी');
+  }
+
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Fallback & Accuracy-Refinement Multimodal Audio Transcription via Gemini.
+ * Preserves verbatim citizen speech accurately across English (en-IN), Hindi (hi-IN), and Marathi (mr-IN).
  */
 export async function transcribeCitizenAudio(params: {
   audioBase64: string;
@@ -2467,20 +2501,25 @@ export async function transcribeCitizenAudio(params: {
     return { transcript: '', language, confidence: 0 };
   }
 
-  const langName =
+  const langSpec =
     language === 'hi'
-      ? 'Hindi (Devanagari script)'
+      ? 'Hindi (हिन्दी in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC cleanly when spoken in English)'
       : language === 'mr'
-      ? 'Marathi (Devanagari script)'
-      : 'English';
+      ? 'Marathi (मराठी in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC, CAP cleanly when spoken in English)'
+      : 'Indian English (en-IN); write Indian government scheme names accurately (e.g., MahaDBT, PM-KISAN, Ladki Bahin Yojana, Panjabrao Deshmukh, Ayushman Bharat)';
 
-  const prompt = `You are a verbatim speech-to-text transcriber.
-Listen to the audio and transcribe the exact spoken words in ${langName}.
+  const prompt = `You are a highly accurate speech-to-text transcriber for Indian citizens asking about government welfare schemes and scholarships.
+Listen carefully to the audio and transcribe the exact spoken words in ${langSpec}.
+
+Common domain words you may hear (only write them if actually spoken):
+MahaDBT, PM-KISAN, Ayushman Bharat, Ladki Bahin / माझी लाडकी बहीण, Rajarshi Shahu Maharaj / राजर्षी शाहू महाराज, Panjabrao Deshmukh / पंजाबराव देशमुख, Birsa Munda / बिरसा मुंडा, Swadhar / स्वाधार, Rajiv Gandhi Gramin Nivara / राजीव गांधी ग्रामीण निवारा, PM Vishwakarma, पात्रता, अर्ज, कागदपत्रे, दस्तावेज़, छात्रवृत्ति, शिष्यवृत्ती, आवेदन, निवारा.
+
 Rules:
-1. Transcribe ONLY exact words heard.
-2. Do NOT answer the question or add words not spoken.
-3. If silent or no intelligible speech is heard, return an empty string.
-4. Return ONLY the plain transcript text.`;
+1. Transcribe ONLY exact words spoken by the citizen. Never hallucinate words.
+2. Preserve natural code-switching properly (e.g., "MahaDBT ची पात्रता सांगा" or "PM-KISAN की किस्त कब आएगी").
+3. Do NOT answer the question or add punctuation noise beyond natural question/sentence marks.
+4. If silent or only background noise without intelligible speech, return an empty string.
+5. Return ONLY the plain transcript text.`;
 
   try {
     const cleanBase64 = audioBase64.includes(',')
@@ -2510,7 +2549,8 @@ Rules:
       },
     });
 
-    const transcript = (response.text || '').trim().replace(/^["']|["']$/g, '');
+    const rawTranscript = (response.text || '').trim().replace(/^["']|["']$/g, '');
+    const transcript = postProcessSttTranscript(rawTranscript, language);
     return {
       transcript,
       language,

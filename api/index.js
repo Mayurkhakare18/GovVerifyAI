@@ -13859,6 +13859,17 @@ ${assessment.summaryExplanation}
     lang
   );
 }
+function postProcessSttTranscript(rawTranscript, language) {
+  let out = (rawTranscript || "").replace(/\s+/g, " ").trim();
+  if (!out) return "";
+  out = out.replace(/\bmaha\s*d\.?b\.?t\.?\b/gi, "MahaDBT").replace(/\bmaha\s*dvd\b/gi, "MahaDBT").replace(/\bp\.?\s*m\.?\s*kissan\b|\bpm\s*kisan\b/gi, "PM-KISAN").replace(/\bp\.?\s*m\.?\s*j\.?\s*a\.?\s*y\.?\b/gi, "PM-JAY").replace(/\bayushman\s*bharat\b/gi, "Ayushman Bharat").replace(/\bladki\s*behen\b/gi, "Ladki Bahin");
+  if (language === "mr") {
+    out = out.replace(/योजणा/g, "\u092F\u094B\u091C\u0928\u093E").replace(/शिष्यवृत्ती\s+पात्रता/g, "\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940 \u092A\u093E\u0924\u094D\u0930\u0924\u093E").replace(/महा\s*डीबीटी/g, "\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940");
+  } else if (language === "hi") {
+    out = out.replace(/योजणा/g, "\u092F\u094B\u091C\u0928\u093E").replace(/महा\s*डीबीटी/g, "\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940");
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
 async function transcribeCitizenAudio(params) {
   const { audioBase64, mimeType = "audio/webm", language = "en" } = params;
   if (!audioBase64 || audioBase64.trim().length === 0) {
@@ -13868,14 +13879,19 @@ async function transcribeCitizenAudio(params) {
   if (!geminiStatus.isConfigured) {
     return { transcript: "", language, confidence: 0 };
   }
-  const langName = language === "hi" ? "Hindi (Devanagari script)" : language === "mr" ? "Marathi (Devanagari script)" : "English";
-  const prompt = `You are a verbatim speech-to-text transcriber.
-Listen to the audio and transcribe the exact spoken words in ${langName}.
+  const langSpec = language === "hi" ? "Hindi (\u0939\u093F\u0928\u094D\u0926\u0940 in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC cleanly when spoken in English)" : language === "mr" ? "Marathi (\u092E\u0930\u093E\u0920\u0940 in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC, CAP cleanly when spoken in English)" : "Indian English (en-IN); write Indian government scheme names accurately (e.g., MahaDBT, PM-KISAN, Ladki Bahin Yojana, Panjabrao Deshmukh, Ayushman Bharat)";
+  const prompt = `You are a highly accurate speech-to-text transcriber for Indian citizens asking about government welfare schemes and scholarships.
+Listen carefully to the audio and transcribe the exact spoken words in ${langSpec}.
+
+Common domain words you may hear (only write them if actually spoken):
+MahaDBT, PM-KISAN, Ayushman Bharat, Ladki Bahin / \u092E\u093E\u091D\u0940 \u0932\u093E\u0921\u0915\u0940 \u092C\u0939\u0940\u0923, Rajarshi Shahu Maharaj / \u0930\u093E\u091C\u0930\u094D\u0937\u0940 \u0936\u093E\u0939\u0942 \u092E\u0939\u093E\u0930\u093E\u091C, Panjabrao Deshmukh / \u092A\u0902\u091C\u093E\u092C\u0930\u093E\u0935 \u0926\u0947\u0936\u092E\u0941\u0916, Birsa Munda / \u092C\u093F\u0930\u0938\u093E \u092E\u0941\u0902\u0921\u093E, Swadhar / \u0938\u094D\u0935\u093E\u0927\u093E\u0930, Rajiv Gandhi Gramin Nivara / \u0930\u093E\u091C\u0940\u0935 \u0917\u093E\u0902\u0927\u0940 \u0917\u094D\u0930\u093E\u092E\u0940\u0923 \u0928\u093F\u0935\u093E\u0930\u093E, PM Vishwakarma, \u092A\u093E\u0924\u094D\u0930\u0924\u093E, \u0905\u0930\u094D\u091C, \u0915\u093E\u0917\u0926\u092A\u0924\u094D\u0930\u0947, \u0926\u0938\u094D\u0924\u093E\u0935\u0947\u091C\u093C, \u091B\u093E\u0924\u094D\u0930\u0935\u0943\u0924\u094D\u0924\u093F, \u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940, \u0906\u0935\u0947\u0926\u0928, \u0928\u093F\u0935\u093E\u0930\u093E.
+
 Rules:
-1. Transcribe ONLY exact words heard.
-2. Do NOT answer the question or add words not spoken.
-3. If silent or no intelligible speech is heard, return an empty string.
-4. Return ONLY the plain transcript text.`;
+1. Transcribe ONLY exact words spoken by the citizen. Never hallucinate words.
+2. Preserve natural code-switching properly (e.g., "MahaDBT \u091A\u0940 \u092A\u093E\u0924\u094D\u0930\u0924\u093E \u0938\u093E\u0902\u0917\u093E" or "PM-KISAN \u0915\u0940 \u0915\u093F\u0938\u094D\u0924 \u0915\u092C \u0906\u090F\u0917\u0940").
+3. Do NOT answer the question or add punctuation noise beyond natural question/sentence marks.
+4. If silent or only background noise without intelligible speech, return an empty string.
+5. Return ONLY the plain transcript text.`;
   try {
     const cleanBase64 = audioBase64.includes(",") ? audioBase64.split(",")[1].trim() : audioBase64.replace(/^data:[^,]+,/, "").trim();
     const cleanMime = mimeType.split(";")[0].trim() || "audio/webm";
@@ -13899,7 +13915,8 @@ Rules:
         topP: 0.1
       }
     });
-    const transcript = (response.text || "").trim().replace(/^["']|["']$/g, "");
+    const rawTranscript = (response.text || "").trim().replace(/^["']|["']$/g, "");
+    const transcript = postProcessSttTranscript(rawTranscript, language);
     return {
       transcript,
       language,

@@ -41,6 +41,7 @@ import {
 import {
   processVoiceCitizenRequest,
   classifyVoiceIntent,
+  postProcessSttTranscript,
 } from '../src/server/services/voiceAssistant';
 
 let passed = 0;
@@ -399,6 +400,11 @@ async function main() {
       rajivId
     );
     assert.strictEqual(niwaraCheck.isRelevant, true, 'Must accept Niwara spelling variant for Nivara scheme');
+
+    // Regression: Trilingual STT post-processing normalization (EN / HI / MR)
+    assert.strictEqual(postProcessSttTranscript('tell me about maha dvd eligibility', 'en'), 'tell me about MahaDBT eligibility');
+    assert.strictEqual(postProcessSttTranscript('pm kissan किस्त कब आएगी', 'hi'), 'PM-KISAN किस्त कब आएगी');
+    assert.strictEqual(postProcessSttTranscript('महाडीबीटी योजणा पात्रता', 'mr'), 'महाडीबीटी योजना पात्रता');
   });
 
   console.log('\n================================================================');

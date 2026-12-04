@@ -110,9 +110,12 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   const [isTranscribing, setIsTranscribing] = useState(false);
 
   // Baseline text accumulated before current recording cycle began
+  const initialBaseBeforeRecordingRef = useRef('');
   const baseTranscriptRef = useRef('');
   const sessionFinalRef = useRef('');
   const sessionInterimRef = useRef('');
+  const confidenceSumRef = useRef(0);
+  const confidenceCountRef = useRef(0);
   const editableTranscriptRef = useRef('');
   const lifecycleStateRef = useRef<VoiceRecordingState>('IDLE');
   const selectedLanguageRef = useRef<SupportedLanguage>(selectedLanguage);
@@ -318,6 +321,17 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       baseTranscriptRef.current.trim()
     ).trim();
 
+    const preSessionBase = initialBaseBeforeRecordingRef.current.trim();
+    const newlySpokenSegment =
+      preSessionBase && currentRecognizedText.startsWith(preSessionBase)
+        ? currentRecognizedText.slice(preSessionBase.length).trim()
+        : currentRecognizedText;
+
+    const avgConfidence =
+      confidenceCountRef.current > 0
+        ? confidenceSumRef.current / confidenceCountRef.current
+        : 0.5;
+
     if (currentRecognizedText.length > 0) {
       editableTranscriptRef.current = currentRecognizedText;
       baseTranscriptRef.current = currentRecognizedText;
@@ -326,34 +340,46 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       setInterimTranscript('');
       sessionInterimRef.current = '';
 
-      console.log('[VoiceInput] Transcript finalized from live speech:', currentRecognizedText);
-
-      const pii = checkSensitiveIdentifierViolation(currentRecognizedText, selectedLanguageRef.current);
-      if (pii.isViolated) {
-        setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
-      }
-      stopAudioCapture();
-      updateState('TRANSCRIPT_READY');
-      return;
+      console.log(`[VoiceInput] Live speech text (avgConf=${avgConfidence.toFixed(2)}):`, currentRecognizedText);
     }
 
-    // Only if no text was captured from Web Speech API: fall back to Gemini audio transcribe
-    if (audioChunksRef.current.length > 0) {
-      console.log(`[VoiceInput][${sessId}] Web Speech yielded no text; attempting Gemini STT fallback...`);
-      const fallbackText = await transcribeAudioBuffer(sessId);
+    // Dual-engine accuracy boost:
+    // If real audio was recorded and EITHER:
+    //  1. Web Speech yielded nothing, OR
+    //  2. Active language is Hindi/Marathi (multimodal audio handles regional scheme names + Devanagari script accurately), OR
+    //  3. Web Speech recognition confidence was < 0.85,
+    // refine the newly spoken audio segment via Gemini STT while preserving existing live text if STT fails/empty.
+    const recordedAudioBytes = audioChunksRef.current.reduce((sum, c) => sum + c.size, 0);
+    const activeLang = selectedLanguageRef.current || 'en';
+    const shouldRefineWithAudioAi =
+      recordedAudioBytes >= 3000 &&
+      (newlySpokenSegment.length === 0 ||
+        activeLang === 'hi' ||
+        activeLang === 'mr' ||
+        avgConfidence < 0.85);
+
+    if (shouldRefineWithAudioAi) {
+      if (newlySpokenSegment.length === 0) {
+        console.log(`[VoiceInput][${sessId}] Web Speech yielded no text; attempting Gemini STT...`);
+      } else {
+        console.log(`[VoiceInput][${sessId}] Refining ${activeLang} voice accuracy via Gemini audio STT (conf=${avgConfidence.toFixed(2)})...`);
+      }
+      const refinedSegment = await transcribeAudioBuffer(sessId);
       stopAudioCapture();
 
-      if (fallbackText) {
-        console.log('[VoiceInput] Final text from Gemini STT fallback:', fallbackText);
+      if (refinedSegment) {
+        const mergedText = [preSessionBase, refinedSegment].filter(Boolean).join(' ').trim();
+        console.log('[VoiceInput] Refined text from Gemini STT:', mergedText);
 
-        setEditableTranscript(fallbackText);
-        editableTranscriptRef.current = fallbackText;
-        setFinalTranscript(fallbackText);
+        setEditableTranscript(mergedText);
+        editableTranscriptRef.current = mergedText;
+        baseTranscriptRef.current = mergedText;
+        setFinalTranscript(mergedText);
         setInterimTranscript('');
-        sessionFinalRef.current = fallbackText;
+        sessionFinalRef.current = refinedSegment;
         sessionInterimRef.current = '';
 
-        const pii = checkSensitiveIdentifierViolation(fallbackText, selectedLanguageRef.current);
+        const pii = checkSensitiveIdentifierViolation(mergedText, activeLang);
         if (pii.isViolated) {
           setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
         } else {
@@ -364,9 +390,19 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         updateState('TRANSCRIPT_READY');
         return;
       }
+    } else {
+      stopAudioCapture();
     }
 
-    stopAudioCapture();
+    if (currentRecognizedText.length > 0) {
+      const pii = checkSensitiveIdentifierViolation(currentRecognizedText, activeLang);
+      if (pii.isViolated) {
+        setPiiWarning(pii.refusalMessage || 'Sensitive identifier detected');
+      }
+      updateState('TRANSCRIPT_READY');
+      return;
+    }
+
     if (baseTranscriptRef.current.length > 0) {
       updateState('TRANSCRIPT_READY');
     } else {
@@ -409,9 +445,12 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     console.log(`[VoiceInput][${sessionId}] Initializing dual-engine recording session...`);
 
     // Baseline text preservation
+    initialBaseBeforeRecordingRef.current = editableTranscriptRef.current.trim();
     baseTranscriptRef.current = editableTranscriptRef.current.trim();
     sessionFinalRef.current = '';
     sessionInterimRef.current = '';
+    confidenceSumRef.current = 0;
+    confidenceCountRef.current = 0;
     setInterimTranscript('');
 
     // Cancel active TTS speech immediately
@@ -493,7 +532,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         const recognition = new SpeechRec();
         recognition.continuous = true;
         recognition.interimResults = true;
-        recognition.maxAlternatives = 1;
+        recognition.maxAlternatives = 3;
 
         // Locales: en-IN, hi-IN, mr-IN
         const localeMap: Record<SupportedLanguage, string> = {
@@ -533,16 +572,47 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
           let currentFinal = '';
           let currentInterim = '';
+          let currentConfSum = 0;
+          let currentConfCount = 0;
 
           for (let i = 0; i < event.results.length; ++i) {
             const res = event.results[i];
-            const text = res[0]?.transcript || '';
+            let bestText = res[0]?.transcript || '';
+            let bestConf = typeof res[0]?.confidence === 'number' ? res[0].confidence : 0.7;
+
+            if (res.length > 1) {
+              const isIndicLang = selectedLanguageRef.current === 'hi' || selectedLanguageRef.current === 'mr';
+              for (let altIdx = 0; altIdx < res.length; altIdx++) {
+                const alt = res[altIdx];
+                if (!alt?.transcript) continue;
+                const altConf = typeof alt.confidence === 'number' ? alt.confidence : 0.65;
+                const hasDevanagari = /[\u0900-\u097F]/.test(alt.transcript);
+                const bestHasDevanagari = /[\u0900-\u097F]/.test(bestText);
+
+                if (isIndicLang && hasDevanagari && !bestHasDevanagari && altConf >= bestConf - 0.25) {
+                  bestText = alt.transcript;
+                  bestConf = altConf;
+                } else if (altConf > bestConf + 0.05) {
+                  bestText = alt.transcript;
+                  bestConf = altConf;
+                }
+              }
+            }
 
             if (res.isFinal) {
-              currentFinal += (currentFinal ? ' ' : '') + text.trim();
+              currentFinal += (currentFinal ? ' ' : '') + bestText.trim();
+              if (bestConf > 0) {
+                currentConfSum += bestConf;
+                currentConfCount += 1;
+              }
             } else {
-              currentInterim += (currentInterim ? ' ' : '') + text.trim();
+              currentInterim += (currentInterim ? ' ' : '') + bestText.trim();
             }
+          }
+
+          if (currentConfCount > 0) {
+            confidenceSumRef.current = currentConfSum;
+            confidenceCountRef.current = currentConfCount;
           }
 
           if (currentInterim) {
@@ -617,6 +687,13 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
 
           // If still actively listening and citizen did not manually stop, seamlessly resume Web Speech
           if (!isManuallyStoppedRef.current && lifecycleStateRef.current === 'LISTENING') {
+            if (sessionFinalRef.current) {
+              baseTranscriptRef.current = [baseTranscriptRef.current, sessionFinalRef.current]
+                .filter(Boolean)
+                .join(' ')
+                .trim();
+              sessionFinalRef.current = '';
+            }
             console.log(`[VoiceInput][${sessionId}] Sustaining active listening session...`);
             try {
               recognition.start();
@@ -854,7 +931,13 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
         <div className="flex items-center gap-2 p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs animate-in fade-in">
           <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
           <span className="font-medium">
-            {isTranscribing ? 'Transcribing speech with AI...' : t('voice.processing')}
+            {isTranscribing
+              ? selectedLanguage === 'mr'
+                ? 'AI द्वारे तुमचे बोलणे अचूक मजकुरात रूपांतरित करत आहे...'
+                : selectedLanguage === 'hi'
+                ? 'AI से आवाज़ को सटीक पाठ में बदला जा रहा है...'
+                : 'Refining voice transcription accuracy with AI...'
+              : t('voice.processing')}
           </span>
         </div>
       )}
