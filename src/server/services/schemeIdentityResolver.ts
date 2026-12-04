@@ -519,6 +519,59 @@ const CANONICAL_ID_ALIASES: Record<string, string> = {
 };
 
 /**
+ * Deterministic Devanagari-to-Roman phonetic transliterator so Hindi/Marathi scheme names
+ * can always be searched cleanly on English-indexed .gov.in portals even without LLM translation.
+ */
+export function transliterateDevanagariToRoman(input: string): string {
+  const vowelsIndep: Record<string, string> = {
+    'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo', 'ऋ': 'ri',
+    'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'अं': 'am', 'अः': 'ah', 'ॲ': 'a', 'ऑ': 'o',
+  };
+  const matras: Record<string, string> = {
+    'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'ृ': 'ri',
+    'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ं': 'n', 'ः': 'h', '्': '', 'ँ': 'n', 'ॅ': 'a', 'ॉ': 'o',
+  };
+  const consonants: Record<string, string> = {
+    'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng',
+    'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny',
+    'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+    'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+    'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+    'य': 'y', 'र': 'r', 'ल': 'l', 'ळ': 'l', 'व': 'v',
+    'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h', 'क्ष': 'ksh', 'ज्ञ': 'dny',
+    'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'd', 'ढ़': 'dh', 'फ़': 'f',
+  };
+
+  let out = '';
+  const chars = Array.from(input);
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (vowelsIndep[ch]) {
+      out += vowelsIndep[ch];
+    } else if (consonants[ch]) {
+      out += consonants[ch];
+      const next = chars[i + 1];
+      if (next && matras[next] !== undefined) {
+        out += matras[next];
+        i++;
+      } else if (next && (consonants[next] || vowelsIndep[next])) {
+        out += 'a';
+      }
+    } else if (matras[ch] !== undefined) {
+      out += matras[ch];
+    } else {
+      out += ch;
+    }
+  }
+  return out
+    .replace(/\byojna\b/gi, 'yojana')
+    .replace(/\bpatrata\b/gi, 'eligibility')
+    .replace(/\bshishyavritti\b|\bshishyavrutti\b|\bskolarship\b/gi, 'scholarship')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Normalizes query text for punctuation-safe token & alias matching.
  */
 function normalizeQueryForMatching(text: string): string {
@@ -943,16 +996,24 @@ Return ONLY valid JSON.`;
     }
   }
 
+  const romanFallback = /[\u0900-\u097F]/.test(query)
+    ? transliterateDevanagariToRoman(specificTokens.join(' ') || query)
+    : specificTokens.join(' ') || query;
+  const romanTokens = romanFallback
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+
   return {
-    canonicalId: 'sch-unknown',
-    schemeName: query,
-    commonName: specificTokens.join(' ') || query,
-    aliases: specificTokens,
-    jurisdiction: lquery.includes('maharashtra') || lquery.includes('महाराष्ट्र') ? 'STATE' : 'CENTRAL',
+    canonicalId: romanTokens.length > 0 ? `sch-dyn-${romanTokens.slice(0, 5).join('-').replace(/[^a-z0-9-]/g, '')}` : 'sch-unknown',
+    schemeName: /[\u0900-\u097F]/.test(query) && romanFallback ? `${query} (${romanFallback})` : query,
+    commonName: romanFallback || specificTokens.join(' ') || query,
+    aliases: Array.from(new Set([...specificTokens, ...romanTokens])),
+    jurisdiction: lquery.includes('maharashtra') || lquery.includes('महाराष्ट्र') || /ग्रामीण|निवारा|शेतकरी|शिष्यवृत्ती|वसतिगृह/.test(query) ? 'STATE' : 'CENTRAL',
     state: lquery.includes('maharashtra') || lquery.includes('महाराष्ट्र') ? 'Maharashtra' : undefined,
     userQuestion: query,
     requestedInformationType: infoType,
-    officialDomains: ['myscheme.gov.in', 'gov.in', 'nic.in', 'pib.gov.in'],
+    officialDomains: ['myscheme.gov.in', 'maharashtra.gov.in', 'gov.in', 'nic.in', 'pib.gov.in'],
     searchScope: 'Indian official government sources',
     isRecognizedScheme: false,
     isDeliberatelyNonexistent: false,

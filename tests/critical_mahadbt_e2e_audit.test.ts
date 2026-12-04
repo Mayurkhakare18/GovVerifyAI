@@ -12,6 +12,7 @@ import { execSync } from 'node:child_process';
 
 import {
   identifyRequestedScheme,
+  transliterateDevanagariToRoman,
 } from '../src/server/services/schemeIdentityResolver';
 import {
   discoverSchemes,
@@ -20,6 +21,7 @@ import {
 import {
   generateTargetedSchemeQueries,
   validateSourceRelevance,
+  extractGroundedExcerpt,
 } from '../src/server/services/tavily';
 import {
   validateSourceLink,
@@ -362,6 +364,20 @@ async function main() {
     assert.strictEqual(panjabraoRes.insufficientEvidence, false, 'Panjabrao Deshmukh must not falsely claim scheme not found');
     assert.ok(/[\u0900-\u097F]/.test(panjabraoRes.displayText), 'Panjabrao Deshmukh response must be in Marathi');
     assert.ok(!panjabraoRes.displayText.toLowerCase().includes('pm-kisan'), 'Must not leak PM-KISAN');
+
+    // Regression: Devanagari uncatalogued scheme ("राजीव गांधी ग्रामीण निवारा योजना पात्रता") must transliterate & match English .gov.in excerpts
+    const roman = transliterateDevanagariToRoman('राजीव गांधी ग्रामीण निवारा योजना पात्रता');
+    assert.ok(roman.includes('rajiv') && roman.includes('gandhi') && roman.includes('gramin'), `Roman transliteration failed: ${roman}`);
+    const rajivId = await identifyRequestedScheme('राजीव गांधी ग्रामीण निवारा योजना पात्रता');
+    assert.ok(rajivId.canonicalId.startsWith('sch-dyn-'), `Expected dynamic ID, got ${rajivId.canonicalId}`);
+    assert.ok(rajivId.aliases.includes('rajiv') && rajivId.aliases.includes('gramin'));
+    const excerpt = extractGroundedExcerpt(
+      'राजीव गांधी ग्रामीण निवारा योजना पात्रता',
+      'Rajiv Gandhi Gramin Niwara Yojana (RGGNY) and Indira Awas Yojana primarily focus on slum dwellers and rural poor in Maharashtra housing.',
+      undefined,
+      rajivId
+    );
+    assert.ok(excerpt && excerpt.includes('Rajiv Gandhi Gramin'), 'Must extract cross-script grounded excerpt cleanly');
   });
 
   console.log('\n================================================================');

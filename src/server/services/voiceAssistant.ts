@@ -385,6 +385,38 @@ function checkSynthesizedResponseSafety(
 }
 
 /**
+ * Selects verified grounded sources, or promotes relevant Tier-1/2 official .gov.in/.nic.in
+ * portals found via live Tavily search when raw_content was blocked (e.g. PDF / HTTP 403).
+ */
+function selectVerifiedOrOfficialDiscoverySources(
+  discovery: { sources?: DiscoveredSource[]; candidateSources?: DiscoveredSource[] },
+  schemeIdentity: SchemeIdentity
+): DiscoveredSource[] {
+  const verified = discovery.sources || [];
+  if (verified.length > 0) return verified;
+
+  if (!Array.isArray(discovery.candidateSources)) return [];
+  return discovery.candidateSources
+    .filter(
+      (c) =>
+        (c.tier ?? 4) <= 2 &&
+        c.linkStatus !== 'REJECTED_UNSAFE' &&
+        c.linkStatus !== 'UNAVAILABLE' &&
+        c.linkStatus !== 'SOFT_ERROR' &&
+        Boolean(c.title) &&
+        validatePostRetrievalIdentity(
+          { title: c.title, url: c.url, extractedText: c.extractedText || c.title },
+          schemeIdentity
+        ).isRelevant
+    )
+    .slice(0, 4)
+    .map((c) => ({
+      ...c,
+      extractedText: c.extractedText || `${c.title} (${c.domain}) — Official government portal reference.`,
+    }));
+}
+
+/**
  * Synthesizes a simple, citizen-friendly, evidence-grounded answer using Gemini Flash (temperature: 0.0).
  */
 async function synthesizeSchemeAnswer(params: {
@@ -489,7 +521,7 @@ RETRIEVED EVIDENCE:
 ${evidenceBlocks}
 
 MANDATORY GROUNDING & SIMPLICITY RULES:
-1. Answer ONLY from the retrieved evidence and verified reference above. NEVER invent eligibility rules, money amounts, deadlines, documents, application steps, or URLs.
+1. PRIORITIZE LIVE WEB SEARCH EVIDENCE (Source 1..N above) for real-time scheme facts, eligibility details, and live official URLs. Never rely purely on static memory when live web sources are present, and NEVER invent eligibility rules, money amounts, deadlines, documents, application steps, or URLs.
 2. ZERO CROSS-SCHEME MIXING: Talk ONLY about ${schemeIdentity.commonName}. Never mention PM-KISAN, Ladki Bahin, or other unrelated schemes unless the user asked about them.
 3. SIMPLE LANGUAGE: Write short, clear sentences for ordinary citizens (avoid words like "stipulated", "competent authority", "statutory parameters"). Say "set by the government" or "approved by your district office".
 4. HONESTY: Include a brief "What could not be verified" note for things not present in the evidence (for example, exact current academic-year deadline dates if not confirmed). Never promise official approval!
@@ -1332,7 +1364,7 @@ export async function processVoiceCitizenRequest(
       });
       retrievedAt = discovery.retrievedAt || discovery.timestamp || retrievedAt;
       isCached = Boolean(discovery.cached);
-      discoveredSources = discovery.sources || [];
+      discoveredSources = selectVerifiedOrOfficialDiscoverySources(discovery, schemeIdentity);
       unavailableSources = (discovery.candidateSources || [])
         .filter((c) => c.linkStatus === 'UNAVAILABLE' || c.linkStatus === 'SOFT_ERROR' || c.linkStatus === 'REJECTED_UNSAFE')
         .map((c) => ({
@@ -1603,7 +1635,7 @@ export async function processVoiceCitizenRequest(
             schemeIdentity: schemeIdentity.canonicalId !== 'sch-unknown' ? schemeIdentity : undefined,
           },
         });
-        discoveredSources = discovery.sources || [];
+        discoveredSources = selectVerifiedOrOfficialDiscoverySources(discovery, schemeIdentity);
         retrievedAt = discovery.retrievedAt || retrievedAt;
         if (!discovery.hasVerifiedEvidence && discovery.groundingStatus !== 'SUCCESS') {
           liveRetrievalFailed = true;
@@ -2010,7 +2042,7 @@ export async function processVoiceCitizenRequest(
         provider: 'tavily',
         tavilyOptions: { schemeIdentity },
       });
-      discoveredSources = discovery.sources || [];
+      discoveredSources = selectVerifiedOrOfficialDiscoverySources(discovery, schemeIdentity);
       retrievedAt = discovery.retrievedAt || retrievedAt;
     } catch (e: any) {
       console.warn('[voiceAssistant] Tavily discovery in application assistance:', e.message);
@@ -2046,6 +2078,75 @@ export async function processVoiceCitizenRequest(
       language: lang,
       isSchemeSpecific: Boolean(knownDef || roadmapData),
     });
+
+    if (!roadmapData && !knownDef) {
+      if (discoveredSources.length > 0) {
+        const synthesizedApp = await synthesizeSchemeAnswer({
+          schemeIdentity,
+          userQuestion: sanitizedMessage,
+          sources: discoveredSources,
+          language: lang,
+          retrievedAt,
+          liveRetrievalFailed: false,
+        });
+        return normalizeVoiceResponse(
+          {
+            intent: 'APPLICATION_ASSISTANCE',
+            spokenText: synthesizedApp.spokenText,
+            displayText: synthesizedApp.answer,
+            language: lang,
+            retrievedAt,
+            insufficientEvidence: synthesizedApp.insufficientEvidence,
+            resolvedScheme: {
+              canonicalId: targetSchemeId,
+              schemeName,
+              commonName: schemeIdentity.commonName || schemeName,
+              state: schemeIdentity.state,
+              jurisdiction: schemeIdentity.jurisdiction,
+              searchScope: schemeIdentity.searchScope,
+            },
+            sessionState: {
+              mode: 'APPLICATION',
+              currentSchemeId: targetSchemeId,
+              schemeId: targetSchemeId,
+              currentSchemeName: schemeName,
+            },
+            documents,
+            roadmap,
+            citations: documents.slice(0, 5).map((d) => ({
+              title: d.title,
+              url: d.url,
+              domain: d.domain,
+              authority: d.department,
+              linkStatus: d.linkStatus,
+              httpStatus: d.httpStatus,
+            })),
+          },
+          lang
+        );
+      }
+
+      const noAppMsg =
+        lang === 'mr'
+          ? `"${sanitizedMessage}" साठी अधिकृत अर्ज प्रक्रिया सध्या उपलब्ध शासकीय स्रोतांमधून पुष्टी करता आली नाही.`
+          : lang === 'hi'
+          ? `"${sanitizedMessage}" की आधिकारिक आवेदन प्रक्रिया अभी उपलब्ध सरकारी स्रोतों से पुष्ट नहीं हो सकी।`
+          : `Official application steps for "${sanitizedMessage}" could not be confirmed from available government sources.`;
+      return normalizeVoiceResponse(
+        {
+          intent: 'APPLICATION_ASSISTANCE',
+          spokenText: noAppMsg,
+          displayText: noAppMsg,
+          language: lang,
+          retrievedAt,
+          insufficientEvidence: true,
+          sessionState: { mode: 'IDLE' },
+          documents: [],
+          citations: [],
+        },
+        lang
+      );
+    }
 
     const retrievedLine = formatTimestampForCitizen(retrievedAt, lang);
     const portalName = (() => { try { return new URL(portalUrl).hostname; } catch { return portalUrl; } })();

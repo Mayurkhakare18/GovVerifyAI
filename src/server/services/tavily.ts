@@ -127,7 +127,10 @@ export function generateTargetedSchemeQueries(
   schemeIdentity?: Partial<SchemeIdentity>
 ): string[] {
   const trimmed = claimText.trim();
-  if (!schemeIdentity || !schemeIdentity.isRecognizedScheme || schemeIdentity.canonicalId === 'sch-unknown') {
+  if (!schemeIdentity || schemeIdentity.canonicalId === 'sch-unknown') {
+    return [trimmed];
+  }
+  if (!schemeIdentity.isRecognizedScheme && !schemeIdentity.canonicalId?.startsWith('sch-dyn-')) {
     return [trimmed];
   }
 
@@ -152,7 +155,7 @@ export function generateTargetedSchemeQueries(
 
   switch (infoType) {
     case 'ELIGIBILITY':
-      queries.push(`${name}${state} official eligibility criteria guidelines`);
+      queries.push(`${name}${state} government scheme eligibility criteria official`);
       break;
     case 'DOCUMENTS':
       queries.push(`${name}${state} required documents checklist official portal`);
@@ -168,8 +171,11 @@ export function generateTargetedSchemeQueries(
       break;
   }
 
-  if (schemeIdentity.officialDomains && schemeIdentity.officialDomains.length > 0) {
+  if (schemeIdentity.officialDomains && schemeIdentity.officialDomains.length > 0 && !schemeIdentity.canonicalId?.startsWith('sch-dyn-')) {
     queries.push(`${name}${state} site:${schemeIdentity.officialDomains[0]}`);
+  } else if (/[\u0900-\u097F]/.test(trimmed) && name && name !== trimmed) {
+    // Also search original script query alongside English/Romanized query
+    queries.push(`${name} yojana`);
   }
 
   return Array.from(new Set(queries)).slice(0, 2);
@@ -363,7 +369,8 @@ export function extractGroundedExcerpt(
   }
 
   const clean = rawContent.replace(/\s+/g, ' ').trim();
-  const contextText = `${claimText} ${schemeIdentity?.commonName || ''} ${schemeIdentity?.state || ''}`.toLowerCase();
+  const aliasesJoined = (schemeIdentity?.aliases || []).join(' ');
+  const contextText = `${claimText} ${schemeIdentity?.commonName || ''} ${schemeIdentity?.schemeName || ''} ${aliasesJoined} ${schemeIdentity?.state || ''}`.toLowerCase();
 
   const stopWords = new Set([
     'what', 'this', 'that', 'from', 'with', 'about', 'government', 'will', 'have', 'been', 'were', 'also', 'under', 'into',

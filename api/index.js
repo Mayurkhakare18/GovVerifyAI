@@ -117,21 +117,21 @@ function getGeminiClient() {
   }
   return geminiClientInstance;
 }
-var GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+var GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 var GEMINI_FALLBACK_MODELS = [
   GEMINI_FLASH_MODEL,
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash"
+  "gemini-3.8-flash",
+  "gemini-3.5-flash",
+  "gemini-2.5-flash"
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 async function generateContentWithFallback(params) {
   const gemini = getGeminiClient();
-  const perAttemptTimeoutMs = params.timeoutMs || 1e4;
+  const perAttemptTimeoutMs = params.timeoutMs || 8500;
   const modelsToTry = [
     params.model || GEMINI_FLASH_MODEL,
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash"
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-2.5-flash"
   ].filter((m, i, arr) => arr.indexOf(m) === i);
   let lastError = null;
   for (const model of modelsToTry) {
@@ -1175,6 +1175,110 @@ var CANONICAL_ID_ALIASES = {
   "ab-pmjay": "sch-ab-pmjay",
   "maha-solar-pump": "sch-maha-saur-pump"
 };
+function transliterateDevanagariToRoman(input) {
+  const vowelsIndep = {
+    "\u0905": "a",
+    "\u0906": "aa",
+    "\u0907": "i",
+    "\u0908": "ee",
+    "\u0909": "u",
+    "\u090A": "oo",
+    "\u090B": "ri",
+    "\u090F": "e",
+    "\u0910": "ai",
+    "\u0913": "o",
+    "\u0914": "au",
+    "\u0905\u0902": "am",
+    "\u0905\u0903": "ah",
+    "\u0972": "a",
+    "\u0911": "o"
+  };
+  const matras = {
+    "\u093E": "a",
+    "\u093F": "i",
+    "\u0940": "i",
+    "\u0941": "u",
+    "\u0942": "u",
+    "\u0943": "ri",
+    "\u0947": "e",
+    "\u0948": "ai",
+    "\u094B": "o",
+    "\u094C": "au",
+    "\u0902": "n",
+    "\u0903": "h",
+    "\u094D": "",
+    "\u0901": "n",
+    "\u0945": "a",
+    "\u0949": "o"
+  };
+  const consonants = {
+    "\u0915": "k",
+    "\u0916": "kh",
+    "\u0917": "g",
+    "\u0918": "gh",
+    "\u0919": "ng",
+    "\u091A": "ch",
+    "\u091B": "chh",
+    "\u091C": "j",
+    "\u091D": "jh",
+    "\u091E": "ny",
+    "\u091F": "t",
+    "\u0920": "th",
+    "\u0921": "d",
+    "\u0922": "dh",
+    "\u0923": "n",
+    "\u0924": "t",
+    "\u0925": "th",
+    "\u0926": "d",
+    "\u0927": "dh",
+    "\u0928": "n",
+    "\u092A": "p",
+    "\u092B": "ph",
+    "\u092C": "b",
+    "\u092D": "bh",
+    "\u092E": "m",
+    "\u092F": "y",
+    "\u0930": "r",
+    "\u0932": "l",
+    "\u0933": "l",
+    "\u0935": "v",
+    "\u0936": "sh",
+    "\u0937": "sh",
+    "\u0938": "s",
+    "\u0939": "h",
+    "\u0915\u094D\u0937": "ksh",
+    "\u091C\u094D\u091E": "dny",
+    "\u0915\u093C": "q",
+    "\u0916\u093C": "kh",
+    "\u0917\u093C": "gh",
+    "\u091C\u093C": "z",
+    "\u0921\u093C": "d",
+    "\u0922\u093C": "dh",
+    "\u092B\u093C": "f"
+  };
+  let out = "";
+  const chars = Array.from(input);
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (vowelsIndep[ch]) {
+      out += vowelsIndep[ch];
+    } else if (consonants[ch]) {
+      out += consonants[ch];
+      const next = chars[i + 1];
+      if (next && matras[next] !== void 0) {
+        out += matras[next];
+        i++;
+      } else if (next && (consonants[next] || vowelsIndep[next])) {
+        out += "a";
+      }
+    } else if (matras[ch] !== void 0) {
+      out += matras[ch];
+    } else {
+      out += ch;
+    }
+  }
+  return out.replace(/\byojna\b/gi, "yojana").replace(/\bpatrata\b/gi, "eligibility").replace(/\bshishyavritti\b|\bshishyavrutti\b|\bskolarship\b/gi, "scholarship").replace(/\s+/g, " ").trim();
+}
 function normalizeQueryForMatching(text) {
   return (text || "").toLowerCase().replace(/[.,!?;:"'()[\]{}।]/g, " ").replace(/\s+/g, " ").trim();
 }
@@ -1492,16 +1596,18 @@ Return ONLY valid JSON.`;
     } catch {
     }
   }
+  const romanFallback = /[\u0900-\u097F]/.test(query) ? transliterateDevanagariToRoman(specificTokens.join(" ") || query) : specificTokens.join(" ") || query;
+  const romanTokens = romanFallback.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
   return {
-    canonicalId: "sch-unknown",
-    schemeName: query,
-    commonName: specificTokens.join(" ") || query,
-    aliases: specificTokens,
-    jurisdiction: lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930") ? "STATE" : "CENTRAL",
+    canonicalId: romanTokens.length > 0 ? `sch-dyn-${romanTokens.slice(0, 5).join("-").replace(/[^a-z0-9-]/g, "")}` : "sch-unknown",
+    schemeName: /[\u0900-\u097F]/.test(query) && romanFallback ? `${query} (${romanFallback})` : query,
+    commonName: romanFallback || specificTokens.join(" ") || query,
+    aliases: Array.from(/* @__PURE__ */ new Set([...specificTokens, ...romanTokens])),
+    jurisdiction: lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930") || /ग्रामीण|निवारा|शेतकरी|शिष्यवृत्ती|वसतिगृह/.test(query) ? "STATE" : "CENTRAL",
     state: lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930") ? "Maharashtra" : void 0,
     userQuestion: query,
     requestedInformationType: infoType,
-    officialDomains: ["myscheme.gov.in", "gov.in", "nic.in", "pib.gov.in"],
+    officialDomains: ["myscheme.gov.in", "maharashtra.gov.in", "gov.in", "nic.in", "pib.gov.in"],
     searchScope: "Indian official government sources",
     isRecognizedScheme: false,
     isDeliberatelyNonexistent: false,
@@ -3215,7 +3321,10 @@ function buildSchemeScopedCacheKey(query, identity) {
 }
 function generateTargetedSchemeQueries(claimText, schemeIdentity) {
   const trimmed = claimText.trim();
-  if (!schemeIdentity || !schemeIdentity.isRecognizedScheme || schemeIdentity.canonicalId === "sch-unknown") {
+  if (!schemeIdentity || schemeIdentity.canonicalId === "sch-unknown") {
+    return [trimmed];
+  }
+  if (!schemeIdentity.isRecognizedScheme && !schemeIdentity.canonicalId?.startsWith("sch-dyn-")) {
     return [trimmed];
   }
   const name = schemeIdentity.commonName || schemeIdentity.schemeName || "";
@@ -3237,7 +3346,7 @@ function generateTargetedSchemeQueries(claimText, schemeIdentity) {
   }
   switch (infoType) {
     case "ELIGIBILITY":
-      queries.push(`${name}${state} official eligibility criteria guidelines`);
+      queries.push(`${name}${state} government scheme eligibility criteria official`);
       break;
     case "DOCUMENTS":
       queries.push(`${name}${state} required documents checklist official portal`);
@@ -3252,8 +3361,10 @@ function generateTargetedSchemeQueries(claimText, schemeIdentity) {
       queries.push(`${name}${state} official government scheme eligibility documents apply`);
       break;
   }
-  if (schemeIdentity.officialDomains && schemeIdentity.officialDomains.length > 0) {
+  if (schemeIdentity.officialDomains && schemeIdentity.officialDomains.length > 0 && !schemeIdentity.canonicalId?.startsWith("sch-dyn-")) {
     queries.push(`${name}${state} site:${schemeIdentity.officialDomains[0]}`);
+  } else if (/[\u0900-\u097F]/.test(trimmed) && name && name !== trimmed) {
+    queries.push(`${name} yojana`);
   }
   return Array.from(new Set(queries)).slice(0, 2);
 }
@@ -3396,7 +3507,8 @@ function extractGroundedExcerpt(claimText, rawContent, _fallbackSnippet, schemeI
     return null;
   }
   const clean = rawContent.replace(/\s+/g, " ").trim();
-  const contextText = `${claimText} ${schemeIdentity?.commonName || ""} ${schemeIdentity?.state || ""}`.toLowerCase();
+  const aliasesJoined = (schemeIdentity?.aliases || []).join(" ");
+  const contextText = `${claimText} ${schemeIdentity?.commonName || ""} ${schemeIdentity?.schemeName || ""} ${aliasesJoined} ${schemeIdentity?.state || ""}`.toLowerCase();
   const stopWords = /* @__PURE__ */ new Set([
     "what",
     "this",
@@ -11962,6 +12074,20 @@ function checkSynthesizedResponseSafety(displayText, schemeIdentity, allowedUrls
   }
   return { safe: true };
 }
+function selectVerifiedOrOfficialDiscoverySources(discovery, schemeIdentity) {
+  const verified = discovery.sources || [];
+  if (verified.length > 0) return verified;
+  if (!Array.isArray(discovery.candidateSources)) return [];
+  return discovery.candidateSources.filter(
+    (c) => (c.tier ?? 4) <= 2 && c.linkStatus !== "REJECTED_UNSAFE" && c.linkStatus !== "UNAVAILABLE" && c.linkStatus !== "SOFT_ERROR" && Boolean(c.title) && validatePostRetrievalIdentity(
+      { title: c.title, url: c.url, extractedText: c.extractedText || c.title },
+      schemeIdentity
+    ).isRelevant
+  ).slice(0, 4).map((c) => ({
+    ...c,
+    extractedText: c.extractedText || `${c.title} (${c.domain}) \u2014 Official government portal reference.`
+  }));
+}
 async function synthesizeSchemeAnswer(params) {
   const {
     schemeIdentity,
@@ -12048,7 +12174,7 @@ RETRIEVED EVIDENCE:
 ${evidenceBlocks}
 
 MANDATORY GROUNDING & SIMPLICITY RULES:
-1. Answer ONLY from the retrieved evidence and verified reference above. NEVER invent eligibility rules, money amounts, deadlines, documents, application steps, or URLs.
+1. PRIORITIZE LIVE WEB SEARCH EVIDENCE (Source 1..N above) for real-time scheme facts, eligibility details, and live official URLs. Never rely purely on static memory when live web sources are present, and NEVER invent eligibility rules, money amounts, deadlines, documents, application steps, or URLs.
 2. ZERO CROSS-SCHEME MIXING: Talk ONLY about ${schemeIdentity.commonName}. Never mention PM-KISAN, Ladki Bahin, or other unrelated schemes unless the user asked about them.
 3. SIMPLE LANGUAGE: Write short, clear sentences for ordinary citizens (avoid words like "stipulated", "competent authority", "statutory parameters"). Say "set by the government" or "approved by your district office".
 4. HONESTY: Include a brief "What could not be verified" note for things not present in the evidence (for example, exact current academic-year deadline dates if not confirmed). Never promise official approval!
@@ -12800,7 +12926,7 @@ async function processVoiceCitizenRequest(request) {
       });
       retrievedAt = discovery.retrievedAt || discovery.timestamp || retrievedAt;
       isCached = Boolean(discovery.cached);
-      discoveredSources = discovery.sources || [];
+      discoveredSources = selectVerifiedOrOfficialDiscoverySources(discovery, schemeIdentity);
       unavailableSources = (discovery.candidateSources || []).filter((c) => c.linkStatus === "UNAVAILABLE" || c.linkStatus === "SOFT_ERROR" || c.linkStatus === "REJECTED_UNSAFE").map((c) => ({
         title: c.title,
         url: c.url,
@@ -13007,7 +13133,7 @@ async function processVoiceCitizenRequest(request) {
             schemeIdentity: schemeIdentity.canonicalId !== "sch-unknown" ? schemeIdentity : void 0
           }
         });
-        discoveredSources = discovery.sources || [];
+        discoveredSources = selectVerifiedOrOfficialDiscoverySources(discovery, schemeIdentity);
         retrievedAt = discovery.retrievedAt || retrievedAt;
         if (!discovery.hasVerifiedEvidence && discovery.groundingStatus !== "SUCCESS") {
           liveRetrievalFailed = true;
@@ -13346,7 +13472,7 @@ ${assessment.summaryExplanation}
         provider: "tavily",
         tavilyOptions: { schemeIdentity }
       });
-      discoveredSources = discovery.sources || [];
+      discoveredSources = selectVerifiedOrOfficialDiscoverySources(discovery, schemeIdentity);
       retrievedAt = discovery.retrievedAt || retrievedAt;
     } catch (e) {
       console.warn("[voiceAssistant] Tavily discovery in application assistance:", e.message);
@@ -13375,6 +13501,68 @@ ${assessment.summaryExplanation}
       language: lang,
       isSchemeSpecific: Boolean(knownDef || roadmapData)
     });
+    if (!roadmapData && !knownDef) {
+      if (discoveredSources.length > 0) {
+        const synthesizedApp = await synthesizeSchemeAnswer({
+          schemeIdentity,
+          userQuestion: sanitizedMessage,
+          sources: discoveredSources,
+          language: lang,
+          retrievedAt,
+          liveRetrievalFailed: false
+        });
+        return normalizeVoiceResponse(
+          {
+            intent: "APPLICATION_ASSISTANCE",
+            spokenText: synthesizedApp.spokenText,
+            displayText: synthesizedApp.answer,
+            language: lang,
+            retrievedAt,
+            insufficientEvidence: synthesizedApp.insufficientEvidence,
+            resolvedScheme: {
+              canonicalId: targetSchemeId,
+              schemeName,
+              commonName: schemeIdentity.commonName || schemeName,
+              state: schemeIdentity.state,
+              jurisdiction: schemeIdentity.jurisdiction,
+              searchScope: schemeIdentity.searchScope
+            },
+            sessionState: {
+              mode: "APPLICATION",
+              currentSchemeId: targetSchemeId,
+              schemeId: targetSchemeId,
+              currentSchemeName: schemeName
+            },
+            documents,
+            roadmap,
+            citations: documents.slice(0, 5).map((d) => ({
+              title: d.title,
+              url: d.url,
+              domain: d.domain,
+              authority: d.department,
+              linkStatus: d.linkStatus,
+              httpStatus: d.httpStatus
+            }))
+          },
+          lang
+        );
+      }
+      const noAppMsg = lang === "mr" ? `"${sanitizedMessage}" \u0938\u093E\u0920\u0940 \u0905\u0927\u093F\u0915\u0943\u0924 \u0905\u0930\u094D\u091C \u092A\u094D\u0930\u0915\u094D\u0930\u093F\u092F\u093E \u0938\u0927\u094D\u092F\u093E \u0909\u092A\u0932\u092C\u094D\u0927 \u0936\u093E\u0938\u0915\u0940\u092F \u0938\u094D\u0930\u094B\u0924\u093E\u0902\u092E\u0927\u0942\u0928 \u092A\u0941\u0937\u094D\u091F\u0940 \u0915\u0930\u0924\u093E \u0906\u0932\u0940 \u0928\u093E\u0939\u0940.` : lang === "hi" ? `"${sanitizedMessage}" \u0915\u0940 \u0906\u0927\u093F\u0915\u093E\u0930\u093F\u0915 \u0906\u0935\u0947\u0926\u0928 \u092A\u094D\u0930\u0915\u094D\u0930\u093F\u092F\u093E \u0905\u092D\u0940 \u0909\u092A\u0932\u092C\u094D\u0927 \u0938\u0930\u0915\u093E\u0930\u0940 \u0938\u094D\u0930\u094B\u0924\u094B\u0902 \u0938\u0947 \u092A\u0941\u0937\u094D\u091F \u0928\u0939\u0940\u0902 \u0939\u094B \u0938\u0915\u0940\u0964` : `Official application steps for "${sanitizedMessage}" could not be confirmed from available government sources.`;
+      return normalizeVoiceResponse(
+        {
+          intent: "APPLICATION_ASSISTANCE",
+          spokenText: noAppMsg,
+          displayText: noAppMsg,
+          language: lang,
+          retrievedAt,
+          insufficientEvidence: true,
+          sessionState: { mode: "IDLE" },
+          documents: [],
+          citations: []
+        },
+        lang
+      );
+    }
     const retrievedLine = formatTimestampForCitizen(retrievedAt, lang);
     const portalName = (() => {
       try {

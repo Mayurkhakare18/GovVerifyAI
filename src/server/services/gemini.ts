@@ -63,13 +63,13 @@ export function getGeminiClient(): GoogleGenAI {
   return geminiClientInstance;
 }
 
-export const GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+export const GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
 export const GEMINI_FALLBACK_MODELS = [
   GEMINI_FLASH_MODEL,
+  'gemini-3.8-flash',
+  'gemini-3.5-flash',
   'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 
 /**
@@ -83,12 +83,12 @@ export async function generateContentWithFallback(params: {
   timeoutMs?: number;
 }) {
   const gemini = getGeminiClient();
-  const perAttemptTimeoutMs = params.timeoutMs || 10000;
+  const perAttemptTimeoutMs = params.timeoutMs || 8500;
   const modelsToTry = [
     params.model || GEMINI_FLASH_MODEL,
+    'gemini-3.8-flash',
+    'gemini-3.5-flash',
     'gemini-2.5-flash',
-    'gemini-2.5-flash-lite',
-    'gemini-2.0-flash',
   ].filter((m, i, arr) => arr.indexOf(m) === i);
 
   let lastError: any = null;
