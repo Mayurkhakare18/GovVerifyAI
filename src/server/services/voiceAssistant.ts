@@ -517,7 +517,11 @@ Return ONLY valid JSON.`;
         },
       });
 
-      const parsed = JSON.parse(geminiRes.text || '{}');
+      const cleanedJsonText = String(geminiRes.text || '{}')
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '');
+      const parsed = JSON.parse(cleanedJsonText || '{}');
       if (parsed.displayText && parsed.spokenText) {
         const candidateAnswer = String(parsed.displayText).trim();
         const candidateSpoken = String(parsed.spokenText).trim();
@@ -546,40 +550,110 @@ Return ONLY valid JSON.`;
 
   // 4. Grounded Deterministic Template (Simple citizen-friendly fallback when Gemini unavailable or test mode)
   if (knownDefinition) {
-    const portalUrl = sources[0]?.url || knownDefinition.defaultPortalUrl;
+    const portalUrl = knownDefinition.defaultPortalUrl || sources[0]?.url;
     const warningBanner = liveRetrievalFailed
       ? `> ⚠️ ${retrievalWarning || 'Live web check could not complete; showing verified government reference information.'}\n\n`
       : '';
 
+    const localizedFallback: Record<string, { hi: { summary: string; elig: string[]; ben: string[]; docs: string[] }; mr: { summary: string; elig: string[]; ben: string[]; docs: string[] } }> = {
+      'sch-mahadbt-scholarship': {
+        hi: {
+          summary: 'महाराष्ट्र सरकार का आधिकारिक महाडीबीटी (MahaDBT) पोर्टल, जहाँ कॉलेज और पोस्ट-मैट्रिक छात्रों को छात्रवृत्ति, ट्यूशन शुल्क प्रतिपूर्ति और परीक्षा शुल्क सहायता सीधे बैंक खाते (DBT) से मिलती है।',
+          elig: [
+            'आवेदक महाराष्ट्र राज्य का निवासी (Domicile) होना चाहिए।',
+            'मान्यता प्राप्त कॉलेज / विश्वविद्यालय के पोस्ट-मैट्रिक पाठ्यक्रम में प्रवेश होना आवश्यक है।',
+            'पारिवारिक वार्षिक आय योजना की सीमा के अनुसार (EBC/OBC/SEBC के लिए ₹8 लाख तक; SC/ST के लिए ₹2.5 लाख तक)।',
+            'आधार से जुड़ा सक्रिय बैंक खाता (NPCI मैपर लिंक) होना चाहिए।',
+          ],
+          ben: [
+            'पात्र छात्र के आधार-सीडेड बैंक खाते में सीधे ट्यूशन शुल्क, परीक्षा शुल्क प्रतिपूर्ति और निर्वाह भत्ता (DBT) भेजा जाता है।',
+          ],
+          docs: [
+            'महाराष्ट्र अधिवास प्रमाणपत्र (Domicile)',
+            'तहसीलदार द्वारा जारी चालू वर्ष का आय प्रमाणपत्र',
+            'जाति प्रमाणपत्र व जाति वैधता प्रमाणपत्र (यदि लागू हो)',
+            'कॉलेज शुल्क रसीद, बोनाफाइड प्रमाणपत्र और पिछली अंकसूची',
+            'आधार से लिंक बैंक पासबुक',
+          ],
+        },
+        mr: {
+          summary: 'महाराष्ट्र शासनाचे अधिकृत महाडीबीटी (MahaDBT) शिष्यवृत्ती पोर्टल, ज्याद्वारे महाविद्यालयीन विद्यार्थ्यांना शिक्षण शुल्क प्रतिपूर्ती, परीक्षा शुल्क माफी आणि निर्वाह भत्ता थेट आधार-लिंक बँक खात्यात (DBT) मिळतो.',
+          elig: [
+            'अर्जदार महाराष्ट्र राज्याचा कायमचा रहिवासी (Domicile) असणे आवश्यक आहे.',
+            'मान्यताप्राप्त महाविद्यालय किंवा विद्यापीठातील पोस्ट-मॅट्रिक अभ्यासक्रमात प्रवेश घेतलेला असावा.',
+            'कौटुंबिक वार्षिक उत्पन्न मर्यादेत असावे (EBC/OBC/SEBC साठी ₹८ लाखांपर्यंत; SC/ST साठी ₹२.५ लाखांपर्यंत).',
+            'आधारशी संलग्न (NPCI मॅपर सीडेड) सक्रिय बँक खाते असावे.',
+          ],
+          ben: [
+            'पात्र विद्यार्थ्यांना शिक्षण व परीक्षा शुल्क प्रतिपूर्ती आणि निर्वाह भत्ता थेट आधार-लिंक बँक खात्यात जमा केला जातो.',
+          ],
+          docs: [
+            'महाराष्ट्र अधिवास प्रमाणपत्र (Domicile)',
+            'तहसीलदारांनी दिलेले चालू आर्थिक वर्षाचे उत्पन्न प्रमाणपत्र',
+            'जात प्रमाणपत्र आणि जात वैधता प्रमाणपत्र (लागू असल्यास)',
+            'महाविद्यालय शुल्क पावती, बोनाफाइड प्रमाणपत्र व मागील गुणपत्रिका',
+            'आधार संलग्न बँक पासबुक',
+          ],
+        },
+      },
+      'sch-pm-kisan': {
+        hi: {
+          summary: 'भारत सरकार की प्रधानमंत्री किसान सम्मान निधि (PM-KISAN) योजना, जिसके तहत पात्र भूमिधारक किसान परिवारों को हर वर्ष ₹6,000 की आर्थिक सहायता तीन समान किस्तों (₹2,000 प्रत्येक) में सीधे बैंक खाते में दी जाती है।',
+          elig: [
+            'आवेदक के परिवार के नाम पर कृषि योग्य भूमि (रोआर / खतौनी) दर्ज होनी चाहिए।',
+            'संवैधानिक पद धारक, आयकर दाता, सरकारी कर्मचारी (ग्रुप D/MTS को छोड़कर) और ₹10,000+ मासिक पेंशनभोगी पात्र नहीं हैं।',
+          ],
+          ben: ['प्रति वर्ष ₹6,000 (हर 4 महीने में ₹2,000 की 3 किस्तें) सीधे आधार-सीडेड बैंक खाते में।'],
+          docs: ['आधार कार्ड', 'भूमि स्वामित्व दस्तावेज़ (खतौनी / 7/12 / RoR)', 'आधार से लिंक बैंक खाता', 'ई-केवाईसी (e-KYC)'],
+        },
+        mr: {
+          summary: 'भारत सरकारची प्रधानमंत्री किसान सन्मान निधी (PM-KISAN) योजना, ज्याद्वारे पात्र जमीनधारक शेतकरी कुटुंबांना दरवर्षी ₹६,००० ची आर्थिक मदत तीन हप्त्यांत (प्रत्येकी ₹२,०००) थेट बँक खात्यात दिली जाते.',
+          elig: [
+            'शेतकरी कुटुंबाच्या नावावर लागवडीयोग्य शेतजमीन (७/१२ उतारा) नोंदवलेली असावी.',
+            'आयकर भरणारे, शासकीय कर्मचारी (गट ड वगळून) किंवा संवैधानिक पदावरील व्यक्ती पात्र नाहीत.',
+          ],
+          ben: ['दरवर्षी ₹६,००० (दर ४ महिन्यांनी ₹२,००० चे तीन हप्ते) थेट आधार-लिंक बँक खात्यात.'],
+          docs: ['आधार कार्ड', 'जमिनीचा ७/१२ उतारा', 'आधार संलग्न बँक खाते', 'ई-केवायसी (e-KYC) पूर्ण असणे आवश्यक'],
+        },
+      },
+    };
+
+    const locData = localizedFallback[knownDefinition.canonicalId];
     let spoken = '';
     let display = '';
 
     if (language === 'mr') {
-      spoken = `${knownDefinition.commonName} ही ${knownDefinition.state || 'सरकारी'} योजना आहे. ${knownDefinition.benefitsKeyPoints[0]}.`;
+      const mrData = locData?.mr;
+      spoken = mrData
+        ? `${knownDefinition.commonName}: ${mrData.ben[0]}`
+        : `${knownDefinition.commonName} ही ${knownDefinition.state || 'सरकारी'} योजना आहे. ${knownDefinition.benefitsKeyPoints[0]}.`;
       display =
         warningBanner +
         `### ${knownDefinition.schemeName}\n` +
-        `**योजना काय आहे**: ${knownDefinition.summary}\n\n` +
+        `**योजना काय आहे**: ${mrData?.summary || knownDefinition.summary}\n\n` +
         `**कोण अर्ज करू शकते (पात्रता)**:\n` +
-        knownDefinition.eligibilityKeyPoints.map((p) => `- ${p}`).join('\n') +
+        (mrData?.elig || knownDefinition.eligibilityKeyPoints).map((p) => `- ${p}`).join('\n') +
         `\n\n**लाभ**:\n` +
-        knownDefinition.benefitsKeyPoints.map((p) => `- ${p}`).join('\n') +
+        (mrData?.ben || knownDefinition.benefitsKeyPoints).map((p) => `- ${p}`).join('\n') +
         `\n\n**आवश्यक कागदपत्रे**:\n` +
-        knownDefinition.documentsKeyPoints.map((p) => `- ${p}`).join('\n') +
+        (mrData?.docs || knownDefinition.documentsKeyPoints).map((p) => `- ${p}`).join('\n') +
         `\n\n**अधिकृत पोर्टल**: [${portalUrl}](${portalUrl})\n` +
         `**पडताळणी न झालेली माहिती**: चालू वर्षाची अंतिम अर्ज तारीख अधिकृत पोर्टलवर तपासावी.\n\n*${retrievedLine}*`;
     } else if (language === 'hi') {
-      spoken = `${knownDefinition.commonName} ${knownDefinition.state || 'सरकारी'} योजना है। ${knownDefinition.benefitsKeyPoints[0]}।`;
+      const hiData = locData?.hi;
+      spoken = hiData
+        ? `${knownDefinition.commonName}: ${hiData.ben[0]}`
+        : `${knownDefinition.commonName} ${knownDefinition.state || 'सरकारी'} योजना है। ${knownDefinition.benefitsKeyPoints[0]}।`;
       display =
         warningBanner +
         `### ${knownDefinition.schemeName}\n` +
-        `**यह योजना क्या है**: ${knownDefinition.summary}\n\n` +
+        `**यह योजना क्या है**: ${hiData?.summary || knownDefinition.summary}\n\n` +
         `**कौन आवेदन कर सकता है (पात्रता)**:\n` +
-        knownDefinition.eligibilityKeyPoints.map((p) => `- ${p}`).join('\n') +
+        (hiData?.elig || knownDefinition.eligibilityKeyPoints).map((p) => `- ${p}`).join('\n') +
         `\n\n**लाभ**:\n` +
-        knownDefinition.benefitsKeyPoints.map((p) => `- ${p}`).join('\n') +
+        (hiData?.ben || knownDefinition.benefitsKeyPoints).map((p) => `- ${p}`).join('\n') +
         `\n\n**आवश्यक दस्तावेज**:\n` +
-        knownDefinition.documentsKeyPoints.map((p) => `- ${p}`).join('\n') +
+        (hiData?.docs || knownDefinition.documentsKeyPoints).map((p) => `- ${p}`).join('\n') +
         `\n\n**आधिकारिक पोर्टल**: [${portalUrl}](${portalUrl})\n` +
         `**जो सत्यापित नहीं हो सका**: चालू वर्ष की अंतिम तिथि के लिए कृपया आधिकारिक पोर्टल देखें।\n\n*${retrievedLine}*`;
     } else {
@@ -1385,6 +1459,8 @@ export async function processVoiceCitizenRequest(
         url: d.url,
         domain: d.domain,
         authority: d.department,
+        linkStatus: d.linkStatus,
+        httpStatus: d.httpStatus,
       })),
       ...schemes.flatMap((s) =>
         (s.sourceCitations || []).map((c) => ({
@@ -1671,6 +1747,14 @@ export async function processVoiceCitizenRequest(
             },
           },
           documents,
+          citations: documents.slice(0, 5).map((d) => ({
+            title: d.title,
+            url: d.url,
+            domain: d.domain,
+            authority: d.department,
+            linkStatus: d.linkStatus,
+            httpStatus: d.httpStatus,
+          })),
           actionPayload: {
             eligibilityStep: {
               question: localized.question,
@@ -1788,15 +1872,15 @@ export async function processVoiceCitizenRequest(
     }
 
     const [roadmapData, checklistData] = await Promise.all([
-      getApplicationRoadmap(targetSchemeId).catch(() => null),
-      getDocumentPreparationChecklist(targetSchemeId).catch(() => null),
+      getApplicationRoadmap(targetSchemeId, lang).catch(() => null),
+      getDocumentPreparationChecklist(targetSchemeId, [], lang).catch(() => null),
     ]);
 
     const documents = formatDiscoveredDocuments(discoveredSources);
     const portalUrl =
-      documents.find((d) => d.linkStatus === 'VERIFIED_WORKING')?.url ||
       knownDef?.defaultPortalUrl ||
       roadmapData?.officialApplicationPortal ||
+      documents.find((d) => d.linkStatus === 'VERIFIED_WORKING')?.url ||
       'https://www.india.gov.in';
     const docList = ((checklistData as any)?.documents || roadmapData?.requiredDocuments || []) as any[];
     const onlineSteps = (roadmapData?.stepByStepInstructions?.online || []) as string[];
@@ -1874,6 +1958,8 @@ export async function processVoiceCitizenRequest(
         url: d.url,
         domain: d.domain,
         authority: d.department,
+        linkStatus: d.linkStatus,
+        httpStatus: d.httpStatus,
       })),
       ...(roadmapData?.sourceCitations || []).map((c) => ({
         title: c.title,
@@ -1890,6 +1976,14 @@ export async function processVoiceCitizenRequest(
         displayText,
         language: lang,
         retrievedAt,
+        resolvedScheme: {
+          canonicalId: targetSchemeId,
+          schemeName,
+          commonName: schemeIdentity.commonName || schemeName,
+          state: schemeIdentity.state,
+          jurisdiction: schemeIdentity.jurisdiction,
+          searchScope: schemeIdentity.searchScope,
+        },
         sessionState: {
           mode: 'APPLICATION',
           currentSchemeId: targetSchemeId,

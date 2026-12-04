@@ -269,6 +269,8 @@ async function main() {
       'mr'
     );
     assert.ok(partialRes.conditionBreakdown.some((c) => c.outcome === 'SATISFIED'), 'Domicile/Income/Student must match SATISFIED');
+    assert.ok(!partialRes.conditionBreakdown.some((c) => c.outcome === 'NOT_SATISFIED'), '150000 Rupees (=1.5L) must NEVER produce NOT_SATISFIED');
+    assert.strictEqual(partialRes.overallStatus, 'INSUFFICIENT_INFORMATION', 'Partial profile with valid income and missing bank-seeding must be INSUFFICIENT_INFORMATION');
     assert.ok(partialRes.conditionBreakdown.some((c) => c.outcome === 'UNKNOWN'), 'Omitted criteria must report UNKNOWN rather than failing');
     assert.ok(/[\u0900-\u097F]/.test(partialRes.summaryExplanation), 'Marathi assessment must render Devanagari summary');
 

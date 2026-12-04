@@ -193,7 +193,7 @@ export function sanitizeAndValidateProfile(rawInput: any): {
   if (rawInput.annualIncomeLakhs !== undefined && rawInput.annualIncomeLakhs !== null) {
     const inc = Number(rawInput.annualIncomeLakhs);
     if (!isNaN(inc) && inc >= 0) {
-      profile.annualIncomeLakhs = inc;
+      profile.annualIncomeLakhs = inc > 100 ? inc / 100000 : inc;
     }
   } else if (rawInput.annualIncome !== undefined && rawInput.annualIncome !== null) {
     const rawInc = Number(rawInput.annualIncome);
