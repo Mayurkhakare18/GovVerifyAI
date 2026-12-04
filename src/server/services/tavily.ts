@@ -1,10 +1,10 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * 
+ *
  * GovVerify AI — Tavily Search API Source Discovery Provider
- * Integrates Tavily Search for sovereign Indian government source discovery,
- * enforcing strict evidence provenance and domain trustworthiness.
+ * Integrates Tavily Search with targeted query generation, scheme-isolated caching,
+ * post-retrieval relevance scoring, publication freshness detection, and live link verification.
  */
 
 import dotenv from 'dotenv';
@@ -14,14 +14,20 @@ import {
   DiscoveredSource,
   DiscoveryResult,
   GroundingStatus,
-  classifyIndianAuthorityDomain,
 } from './sourceDiscovery';
 import {
   validateAndClassifyUrl,
   getOfficialSearchDomains,
-  OfficialSourceClassification,
 } from './officialSourceRegistry';
-import { discoverPibFactCheck, PibFactCheckResult } from './pibFactCheck';
+import { discoverPibFactCheck } from './pibFactCheck';
+import {
+  SchemeIdentity,
+  validatePostRetrievalIdentity,
+} from './schemeIdentityResolver';
+import {
+  normalizeSourceUrl,
+  validateSourceLinksBatch,
+} from './linkVerification';
 
 export interface TavilySearchResultItem {
   title: string;
@@ -43,13 +49,9 @@ export interface TavilyDiscoveryOptions {
   mockResults?: TavilySearchResultItem[];
   mockError?: { status: number; message: string };
   timeoutMs?: number;
-  schemeIdentity?: {
-    canonicalId: string;
-    schemeName: string;
-    commonName: string;
-    aliases: string[];
-    isDeliberatelyNonexistent?: boolean;
-  };
+  skipLiveLinkProbe?: boolean;
+  bypassCache?: boolean;
+  schemeIdentity?: Partial<SchemeIdentity>;
 }
 
 export class TavilySearchError extends Error {
@@ -67,8 +69,7 @@ export class TavilySearchError extends Error {
 }
 
 /**
- * Validates Tavily API configuration status.
- * Never exposes the private key.
+ * Validates Tavily API configuration status without exposing secrets.
  */
 export function getTavilyConfigStatus(): {
   isConfigured: boolean;
@@ -89,33 +90,98 @@ export function getTavilyConfigStatus(): {
 }
 
 /**
- * Prioritized sovereign Indian government domain patterns for Tavily search.
+ * Redacts any API keys before logging or surfacing errors.
  */
-export const OFFICIAL_INDIAN_DOMAINS = [
-  'gov.in',
-  'nic.in',
-  'pib.gov.in',
-  'egazette.gov.in',
-  'india.gov.in',
-  'mygov.in',
-  'rbi.org.in',
-  'sebi.gov.in',
-  'sci.gov.in',
-  'maharashtra.gov.in',
-  'pmkisan.gov.in',
-  'pmjay.gov.in',
-  'scholarships.gov.in',
-  'mahadiscom.in',
-];
+function redactSecrets(text: unknown): string {
+  const str = typeof text === 'string' ? text : JSON.stringify(text || '');
+  return str
+    .replace(/tvly-[a-zA-Z0-9_-]{6,}/g, 'tvly-[REDACTED]')
+    .replace(/AIza[a-zA-Z0-9_-]{12,}/g, 'AIza[REDACTED]');
+}
+
+// ==============================================================================
+// SCHEME-ISOLATED SOURCE CACHE (10-minute TTL)
+// Keyed strictly by resolved schemeId, state, infoType, and normalized query.
+// Never shared across schemes.
+// ==============================================================================
+const TAVILY_CACHE_TTL_MS = 10 * 60 * 1000;
+const schemeSourceCache = new Map<string, { result: DiscoveryResult; cachedAt: number }>();
+
+export function clearTavilyDiscoveryCache(): void {
+  schemeSourceCache.clear();
+}
+
+function buildSchemeScopedCacheKey(query: string, identity?: Partial<SchemeIdentity>): string {
+  const schemeId = (identity?.canonicalId || 'generic').toLowerCase();
+  const state = (identity?.state || 'all').toLowerCase();
+  const infoType = (identity?.requestedInformationType || 'GENERAL_DISCOVERY').toLowerCase();
+  const normQ = query.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120);
+  return `${schemeId}|${state}|${infoType}|${normQ}`;
+}
 
 /**
- * Executes a search query via Tavily Search API with sovereign domain filtering.
+ * Generates targeted official search queries based on scheme identity and requested info.
+ */
+export function generateTargetedSchemeQueries(
+  claimText: string,
+  schemeIdentity?: Partial<SchemeIdentity>
+): string[] {
+  const trimmed = claimText.trim();
+  if (!schemeIdentity || !schemeIdentity.isRecognizedScheme || schemeIdentity.canonicalId === 'sch-unknown') {
+    return [trimmed];
+  }
+
+  const name = schemeIdentity.commonName || schemeIdentity.schemeName || '';
+  const state = schemeIdentity.state ? ` ${schemeIdentity.state}` : '';
+  const infoType = schemeIdentity.requestedInformationType || 'GENERAL_DISCOVERY';
+  const queries: string[] = [];
+
+  if (schemeIdentity.canonicalId === 'sch-mahadbt-scholarship') {
+    if (infoType === 'ELIGIBILITY') {
+      queries.push('MahaDBT official scholarship eligibility Maharashtra mahadbt.maharashtra.gov.in');
+      queries.push('MahaDBT official government resolution post matric scholarship income domicile');
+    } else if (infoType === 'APPLICATION_PROCESS' || infoType === 'DOCUMENTS') {
+      queries.push('MahaDBT official application process required documents scholarship Maharashtra');
+      queries.push('MahaDBT scholarship college student registration portal mahadbt2.maharashtra.gov.in');
+    } else {
+      queries.push('MahaDBT official scholarship eligibility Maharashtra mahadbt.maharashtra.gov.in');
+      queries.push('MahaDBT official application process required documents scheme guidelines');
+    }
+    return queries;
+  }
+
+  switch (infoType) {
+    case 'ELIGIBILITY':
+      queries.push(`${name}${state} official eligibility criteria guidelines`);
+      break;
+    case 'DOCUMENTS':
+      queries.push(`${name}${state} required documents checklist official portal`);
+      break;
+    case 'APPLICATION_PROCESS':
+      queries.push(`${name}${state} official application process online portal`);
+      break;
+    case 'BENEFITS':
+      queries.push(`${name}${state} official benefit amount guidelines`);
+      break;
+    default:
+      queries.push(`${name}${state} official government scheme eligibility documents apply`);
+      break;
+  }
+
+  if (schemeIdentity.officialDomains && schemeIdentity.officialDomains.length > 0) {
+    queries.push(`${name}${state} site:${schemeIdentity.officialDomains[0]}`);
+  }
+
+  return Array.from(new Set(queries)).slice(0, 2);
+}
+
+/**
+ * Executes a search query via Tavily Search API with domain prioritization and timeout bounds.
  */
 export async function executeTavilySearch(
   query: string,
   options?: TavilyDiscoveryOptions
 ): Promise<TavilySearchApiResponse> {
-  // Test isolation: strictly reject mocks in production; permit only in non-production test environments
   const isProduction = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
   if (!isProduction && options?.mockError) {
     const error: any = new Error(options.mockError.message);
@@ -138,23 +204,26 @@ export async function executeTavilySearch(
   }
 
   const apiKey = process.env.TAVILY_API_KEY!.trim();
-  const timeoutMs = options?.timeoutMs || 10000;
+  const timeoutMs = options?.timeoutMs || 8500;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  // Domain prioritization: place resolved scheme's official domains first
+  const baseDomains = getOfficialSearchDomains();
+  const priorityDomains = options?.schemeIdentity?.officialDomains || [];
+  const includeDomains = Array.from(new Set([...priorityDomains, ...baseDomains]));
 
   try {
     const response = await fetch('https://api.tavily.com/search', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         api_key: apiKey,
         query,
         search_depth: 'advanced',
-        include_domains: getOfficialSearchDomains(),
+        include_domains: includeDomains,
         include_raw_content: true,
-        max_results: 8,
+        max_results: 6,
       }),
       signal: controller.signal,
     });
@@ -167,13 +236,12 @@ export async function executeTavilySearch(
       try {
         const jsonErr = JSON.parse(errText);
         parsedMessage = jsonErr.detail || jsonErr.message || errText;
-      } catch {
-        // use raw text
-      }
+      } catch {}
 
+      const cleanMsg = redactSecrets(parsedMessage);
       const isRate = response.status === 429;
       const error = new TavilySearchError(
-        `Tavily API responded with HTTP ${response.status}: ${parsedMessage}`,
+        `Tavily API responded with HTTP ${response.status}: ${cleanMsg}`,
         response.status,
         isRate
       );
@@ -183,22 +251,24 @@ export async function executeTavilySearch(
 
     let data: TavilySearchApiResponse = await response.json();
 
-    // If official domain restriction returned 0 results, execute a broadened fallback search
+    // Broadened site:gov.in fallback if official include_domains yielded 0 results (also timeout-guarded!)
     if ((!data.results || data.results.length === 0) && !options?.mockResults) {
+      const fbController = new AbortController();
+      const fbTimer = setTimeout(() => fbController.abort(), 6000);
       try {
         const fallbackRes = await fetch('https://api.tavily.com/search', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             api_key: apiKey,
             query: `${query} site:gov.in OR site:nic.in`,
-            search_depth: 'advanced',
+            search_depth: 'basic',
             include_raw_content: true,
-            max_results: 8,
+            max_results: 6,
           }),
+          signal: fbController.signal,
         });
+        clearTimeout(fbTimer);
         if (fallbackRes.ok) {
           const fallbackData = await fallbackRes.json();
           if (fallbackData.results && fallbackData.results.length > 0) {
@@ -206,7 +276,7 @@ export async function executeTavilySearch(
           }
         }
       } catch {
-        // Keep initial empty data if fallback fails
+        clearTimeout(fbTimer);
       }
     }
 
@@ -230,106 +300,82 @@ export async function executeTavilySearch(
 /**
  * Strict Scheme Relevance Guardrail:
  * Validates that candidate page content belongs to the EXACT requested scheme.
- * Prevents cross-scheme contamination (e.g., rejecting PM-KISAN pages for Ladki Bahin).
  */
 export function validateSourceRelevance(
-  source: { title: string; url: string; extractedText?: string },
-  schemeIdentity?: {
-    canonicalId: string;
-    schemeName: string;
-    commonName: string;
-    aliases: string[];
-    isDeliberatelyNonexistent?: boolean;
-  }
-): { isRelevant: boolean; rejectionReason?: string } {
-  if (!schemeIdentity) return { isRelevant: true };
+  source: { title: string; url: string; extractedText?: string; content?: string },
+  schemeIdentity?: Partial<SchemeIdentity>
+): { isRelevant: boolean; relevanceScore: number; rejectionReason?: string } {
+  return validatePostRetrievalIdentity(
+    {
+      title: source.title,
+      url: source.url,
+      extractedText: source.extractedText || source.content || '',
+    },
+    schemeIdentity
+  );
+}
 
-  if (schemeIdentity.isDeliberatelyNonexistent || schemeIdentity.canonicalId === 'sch-unverified-nonexistent') {
-    return { isRelevant: false, rejectionReason: 'Query refers to an unverified or nonexistent scheme.' };
-  }
-
-  const titleLower = (source.title || '').toLowerCase();
-  const textLower = (source.extractedText || '').toLowerCase();
-  const urlLower = (source.url || '').toLowerCase();
-  const fullContent = `${titleLower} ${textLower} ${urlLower}`;
-
-  // Check if candidate source mentions ANY alias or name of the target scheme
-  const allTargetTerms = [
-    schemeIdentity.schemeName.toLowerCase(),
-    schemeIdentity.commonName.toLowerCase(),
-    ...schemeIdentity.aliases.map((a) => a.toLowerCase()),
-  ].filter((t) => t.length >= 3 && t !== 'scheme' && t !== 'yojana');
-
-  const hasTargetMention = allTargetTerms.some((term) => fullContent.includes(term));
-
-  if (!hasTargetMention) {
+/**
+ * Extracts publication date or academic-year freshness metadata from retrieved source.
+ */
+function extractFreshnessMetadata(
+  item: TavilySearchResultItem,
+  content: string
+): { publicationDate?: string; freshnessNote?: string; isOutdated: boolean } {
+  if (item.published_date) {
+    const yearMatch = item.published_date.match(/\b(20\d{2})\b/);
+    const year = yearMatch ? parseInt(yearMatch[1], 10) : 2025;
     return {
-      isRelevant: false,
-      rejectionReason: `Source does not mention requested scheme "${schemeIdentity.commonName}".`,
+      publicationDate: item.published_date,
+      freshnessNote: year < 2023 ? `Older notice (${item.published_date}); check portal for latest updates.` : undefined,
+      isOutdated: year < 2023,
     };
   }
 
-  // Cross-scheme protection:
-  // If target is Ladki Bahin, reject pages focused on PM-KISAN or PM-KUSUM
-  if (schemeIdentity.canonicalId === 'sch-maha-ladki-bahin') {
-    if (
-      (titleLower.includes('pm kisan') || titleLower.includes('pm-kisan') || titleLower.includes('pm kusum')) &&
-      !titleLower.includes('ladki') &&
-      !titleLower.includes('बहीण')
-    ) {
-      return {
-        isRelevant: false,
-        rejectionReason: 'Source belongs to PM-KISAN / PM-KUSUM, not Ladki Bahin Yojana.',
-      };
-    }
+  const ayMatch = `${item.title} ${content}`.match(/\b(?:A\.?Y\.?|Academic Year)\s*(20\d{2})\s*[-–]\s*(\d{2,4})\b/i);
+  if (ayMatch) {
+    const startYear = parseInt(ayMatch[1], 10);
+    return {
+      publicationDate: `AY ${ayMatch[1]}-${ayMatch[2]}`,
+      freshnessNote:
+        startYear < 2024
+          ? `Document references Academic Year ${ayMatch[1]}-${ayMatch[2]}; verify current academic year rules on official portal.`
+          : undefined,
+      isOutdated: startYear < 2023,
+    };
   }
 
-  // If target is PM-KISAN, reject pages focused on Ladki Bahin or PM-JAY
-  if (schemeIdentity.canonicalId === 'sch-pm-kisan') {
-    if (
-      (titleLower.includes('ladki') || titleLower.includes('बहीण') || titleLower.includes('ayushman')) &&
-      !titleLower.includes('kisan') &&
-      !titleLower.includes('किसान')
-    ) {
-      return {
-        isRelevant: false,
-        rejectionReason: 'Source belongs to another scheme, not PM-KISAN.',
-      };
-    }
-  }
-
-  return { isRelevant: true };
+  return { isOutdated: false };
 }
 
 /**
  * Extracts the most relevant excerpt from raw verified page content.
- * Guarantees that search snippets or model summaries alone are never accepted,
- * and page text must genuinely relate to the claim.
+ * Guarantees that search snippets alone are never accepted as verified evidence.
  */
 export function extractGroundedExcerpt(
   claimText: string,
   rawContent: string,
-  _fallbackSnippet?: string
+  _fallbackSnippet?: string,
+  schemeIdentity?: Partial<SchemeIdentity>
 ): string | null {
   if (!rawContent || typeof rawContent !== 'string' || rawContent.trim().length < 80) {
     return null;
   }
 
   const clean = rawContent.replace(/\s+/g, ' ').trim();
-  const lowerClaim = claimText.toLowerCase();
+  const contextText = `${claimText} ${schemeIdentity?.commonName || ''} ${schemeIdentity?.state || ''}`.toLowerCase();
 
-  // Find significant keywords from claim (supporting English, Hindi, and Marathi Devanagari characters)
   const stopWords = new Set([
     'what', 'this', 'that', 'from', 'with', 'about', 'government', 'will', 'have', 'been', 'were', 'also', 'under', 'into',
-    'आहे', 'होते', 'यांचे', 'साठी', 'काय', 'आहेत', 'कसे', 'आणि', 'किंवा',
-    'योजना', 'scheme', 'yojana' // exclude common scheme generic terms from sole match
+    'tell', 'give', 'please', 'explain', 'details', 'info', 'information',
+    'आहे', 'होते', 'यांचे', 'साठी', 'काय', 'आहेत', 'कसे', 'आणि', 'किंवा', 'मला', 'बद्दल', 'माहिती', 'हवी', 'सांगा',
+    'योजना', 'scheme', 'yojana', 'मुझे', 'बताइए', 'कैसे', 'लिए',
   ]);
-  const keywords = lowerClaim
+  const keywords = contextText
     .split(/[^a-zA-Z0-9\u0900-\u097F]/)
     .filter((w) => w.length >= 3 && !stopWords.has(w));
 
-  // Search for the paragraph/sentence that has highest keyword overlap
-  const sentences = clean.split(/(?<=[.?!])\s+/);
+  const sentences = clean.split(/(?<=[.?!।])\s+/);
   let bestSentence = '';
   let maxMatches = 0;
 
@@ -343,33 +389,29 @@ export function extractGroundedExcerpt(
     }
     if (matches > maxMatches) {
       maxMatches = matches;
-      // If next sentence is also substantive, include it for richer factual context (up to 400 chars)
       let combined = sentence;
-      if (idx + 1 < sentences.length && sentences[idx + 1].length >= 30 && combined.length + sentences[idx + 1].length < 400) {
+      if (idx + 1 < sentences.length && sentences[idx + 1].length >= 30 && combined.length + sentences[idx + 1].length < 450) {
         combined += ' ' + sentences[idx + 1];
       }
       bestSentence = combined;
     }
   }
 
-  // Must match at least 1 significant keyword; otherwise the page does not contain relevant claim context
   if (bestSentence && maxMatches >= 1) {
     return bestSentence.trim();
+  }
+
+  // If sentence splitter didn't match (e.g., bullet lists on portal), take clean lead slice if keyword exists in clean text
+  if (keywords.some((kw) => clean.toLowerCase().includes(kw))) {
+    return clean.slice(0, 380).trim();
   }
 
   return null;
 }
 
 /**
- * Discovers authoritative Indian government sources using the Tavily Search API.
- * 
- * Strict Evidence Integrity & Provenance Guardrails:
- * 1. Only domains classified as sovereign Indian authorities (Tier 1-3) can be grounded.
- * 2. Candidate URLs from untrusted/secondary domains (Tier 4) are rejected from verified evidence.
- * 3. Search snippets, Tavily answer summaries, and relevance scores alone are NEVER accepted as verified evidence.
- * 4. Actual retrieved page content (raw_content) must be validated and substantive (> 80 chars).
- * 5. If extraction fails, the item remains an UNVERIFIED_CANDIDATE and is never inserted as evidence.
- * 6. Honest failure: If Tavily returns 0 results or errors, report the exact limitation.
+ * Discovers authoritative Indian government sources using Tavily Search API
+ * with targeted queries, post-retrieval scheme verification, and live URL reachability checks.
  */
 export async function discoverSourcesWithTavily(
   claimText: string,
@@ -378,16 +420,39 @@ export async function discoverSourcesWithTavily(
   const trimmed = claimText.trim();
   let groundingStatus: GroundingStatus = 'EMPTY_RESULTS';
   let groundingLimitation: string | undefined = undefined;
+  const nowIso = new Date().toISOString();
 
-  const targetTerms = options?.schemeIdentity
-    ? `${options.schemeIdentity.commonName} ${options.schemeIdentity.schemeName} ${trimmed}`.trim()
-    : trimmed;
-  const searchQuery = `site:gov.in OR site:nic.in OR site:maharashtra.gov.in "${targetTerms.slice(0, 80)}"`;
-  const searchQueries: string[] = [searchQuery];
+  // Check scheme-isolated cache unless mocks or bypass requested
+  const isTestMode =
+    Boolean(options?.mockResults) ||
+    Boolean(options?.mockError) ||
+    process.env.NODE_ENV === 'test';
+  const cacheKey = buildSchemeScopedCacheKey(trimmed, options?.schemeIdentity);
+  if (!isTestMode && !options?.bypassCache) {
+    const cached = schemeSourceCache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < TAVILY_CACHE_TTL_MS) {
+      return {
+        ...cached.result,
+        cached: true,
+      };
+    }
+  }
+
+  const targetedQueries = generateTargetedSchemeQueries(trimmed, options?.schemeIdentity);
+  const searchQueries = [...targetedQueries];
 
   try {
-    const apiResponse = await executeTavilySearch(targetTerms, options);
-    const results = apiResponse.results || [];
+    // Execute targeted queries in parallel
+    const responses = await Promise.all(
+      targetedQueries.map((q) => executeTavilySearch(q, options))
+    );
+
+    const results: TavilySearchResultItem[] = [];
+    for (const resp of responses) {
+      if (Array.isArray(resp.results)) {
+        results.push(...resp.results);
+      }
+    }
 
     if (results.length === 0) {
       return {
@@ -399,7 +464,9 @@ export async function discoverSourcesWithTavily(
         candidateSources: [],
         discoveryMethod: 'LIVE_SEARCH_GROUNDED',
         hasVerifiedEvidence: false,
-        timestamp: new Date().toISOString(),
+        timestamp: nowIso,
+        retrievedAt: nowIso,
+        cached: false,
       };
     }
 
@@ -408,15 +475,32 @@ export async function discoverSourcesWithTavily(
     const technicalLimitations: string[] = [];
     const seenUrls = new Set<string>();
 
-    // Phase E: Search published PIB Fact Check releases when accessible
-    if (!options?.mockResults) {
+    // Deduplicate normalized URLs upfront
+    const dedupedItems: Array<{ item: TavilySearchResultItem; normalizedUrl: string }> = [];
+    for (const item of results) {
+      if (!item.url) continue;
+      const normalizedUrl = normalizeSourceUrl(item.url);
+      if (seenUrls.has(normalizedUrl)) continue;
+      seenUrls.add(normalizedUrl);
+      dedupedItems.push({ item, normalizedUrl });
+    }
+
+    // Search published PIB Fact Check releases for claim queries (skip when query is clearly a scheme info query to preserve latency)
+    const shouldCheckPib =
+      !options?.mockResults &&
+      (!options?.schemeIdentity?.isRecognizedScheme || options.schemeIdentity.requestedInformationType === 'GENERAL_DISCOVERY');
+
+    if (shouldCheckPib) {
       try {
-        const pibCheck = await discoverPibFactCheck(trimmed, options);
-        if (pibCheck.hasOfficialFactCheck && pibCheck.factCheckUrl && !seenUrls.has(pibCheck.factCheckUrl)) {
-          seenUrls.add(pibCheck.factCheckUrl);
+        const pibCheck = await discoverPibFactCheck(trimmed, { ...options, timeoutMs: 4500 });
+        if (pibCheck.hasOfficialFactCheck && pibCheck.factCheckUrl && !seenUrls.has(normalizeSourceUrl(pibCheck.factCheckUrl))) {
+          const pibNorm = normalizeSourceUrl(pibCheck.factCheckUrl);
+          seenUrls.add(pibNorm);
           verifiedSources.push({
             title: pibCheck.headline || 'PIB Fact Check Official Finding',
-            url: pibCheck.factCheckUrl,
+            url: pibNorm,
+            originalUrl: pibCheck.factCheckUrl,
+            finalUrl: pibCheck.factCheckUrl,
             domain: 'factcheck.pib.gov.in',
             issuingAuthority: pibCheck.officialAuthority,
             sourceType: 'GROUNDED_SEARCH',
@@ -428,30 +512,34 @@ export async function discoverSourcesWithTavily(
             publicationDate: pibCheck.publishedDate,
             relationship: pibCheck.officialFinding === 'FAKE' ? 'REFUTES' : 'OFFICIAL_CONFIRMATION',
             tier: 1,
+            relevanceScore: 95,
             clauseReference: 'PIB_FACT_CHECK_ARCHIVE',
+            linkStatus: 'VERIFIED_WORKING',
+            contentType: 'HTML',
           });
         }
       } catch (pibErr: any) {
-        technicalLimitations.push(`PIB Fact Check search notice: ${pibErr?.message || pibErr}`);
+        technicalLimitations.push(`PIB Fact Check search notice: ${redactSecrets(pibErr?.message || String(pibErr))}`);
       }
     }
 
-    for (const item of results) {
-      if (!item.url) continue;
-
-      let normalizedUrl = item.url.trim();
-      try {
-        const u = new URL(normalizedUrl);
-        normalizedUrl = `${u.origin}${u.pathname}${u.search}`;
-      } catch {
-        // ignore parsing error
-      }
-
-      if (seenUrls.has(normalizedUrl)) continue;
-      seenUrls.add(normalizedUrl);
-
-      // Phase B: Safe URL & SSRF Validation against Official-Source Registry
+    // Filter candidate items and run real link verification in parallel for top official candidates
+    const officialCandidateUrlsToProbe: string[] = [];
+    const preValidated = dedupedItems.map(({ item, normalizedUrl }) => {
       const validation = validateAndClassifyUrl(normalizedUrl);
+      if (validation.isValid && validation.isOfficial && !options?.mockResults && !options?.skipLiveLinkProbe && process.env.NODE_ENV !== 'test') {
+        officialCandidateUrlsToProbe.push(validation.safeUrl || normalizedUrl);
+      }
+      return { item, normalizedUrl, validation };
+    });
+
+    const linkChecks =
+      officialCandidateUrlsToProbe.length > 0
+        ? await validateSourceLinksBatch(officialCandidateUrlsToProbe.slice(0, 6), { timeoutMs: 3500 })
+        : {};
+
+    for (const { item, normalizedUrl, validation } of preValidated) {
+      // Phase B: Safe URL & SSRF Validation
       if (!validation.isValid) {
         technicalLimitations.push(
           `Discarded unsafe candidate URL ${normalizedUrl}: ${validation.rejectionReason || 'Invalid URL'}`
@@ -459,12 +547,14 @@ export async function discoverSourcesWithTavily(
         continue;
       }
 
-      // Guardrail 1: Check Domain Trustworthiness (Tier 1-3 = Authoritative, Tier 4 = Untrusted/Secondary)
+      const safeUrl = validation.safeUrl || normalizedUrl;
+
+      // Guardrail 1: Check Domain Trustworthiness
       if (!validation.isOfficial) {
-        // Demote to candidate source; never treat untrusted secondary domains as grounded sovereign evidence
         candidateSources.push({
           title: item.title || `Secondary Source - ${validation.hostname || normalizedUrl}`,
-          url: validation.safeUrl || normalizedUrl,
+          url: safeUrl,
+          originalUrl: item.url,
           domain: validation.hostname || 'external',
           issuingAuthority: 'External / Non-Sovereign Domain',
           sourceType: 'UNVERIFIED_CANDIDATE',
@@ -473,19 +563,62 @@ export async function discoverSourcesWithTavily(
           relationship: 'UNVERIFIED_CANDIDATE',
           tier: 4,
           officialClassification: 'UNTRUSTED_OR_SECONDARY',
+          linkStatus: 'UNCHECKED',
         });
         continue;
       }
 
-      // Guardrail 2: Validate Actual Retrieved Content (Never accept snippets alone)
-      const groundedExcerpt = extractGroundedExcerpt(trimmed, item.raw_content || '', item.content);
+      // Check live URL verification result if probed
+      const linkResult = linkChecks[safeUrl];
+      if (linkResult) {
+        if (
+          linkResult.verificationStatus === 'REJECTED_UNSAFE' ||
+          linkResult.verificationStatus === 'UNAVAILABLE' ||
+          linkResult.verificationStatus === 'SOFT_ERROR'
+        ) {
+          technicalLimitations.push(
+            `Unavailable or broken source (${linkResult.httpStatus || 'ERR'}): ${safeUrl} — ${linkResult.errorMessage || linkResult.warningNotice}`
+          );
+          candidateSources.push({
+            title: item.title || `Unavailable Portal - ${validation.hostname}`,
+            url: safeUrl,
+            originalUrl: item.url,
+            finalUrl: linkResult.finalDestinationUrl,
+            domain: validation.hostname || 'gov.in',
+            issuingAuthority: validation.issuingAuthority || 'Government of India',
+            sourceType: 'UNVERIFIED_CANDIDATE',
+            provenance: 'UNVERIFIED_CANDIDATE',
+            isVerified: false,
+            relationship: 'UNVERIFIED_CANDIDATE',
+            tier: validation.tier,
+            officialClassification: validation.classification,
+            linkStatus: linkResult.verificationStatus,
+            httpStatus: linkResult.httpStatus,
+            contentType: linkResult.contentType,
+            linkWarning: linkResult.warningNotice,
+            linkCheckedAt: linkResult.validatedAt,
+          });
+          continue;
+        }
+      }
+
+      // Guardrail 2: Validate Actual Retrieved Content (raw_content from Tavily OR bounded extracted snippet from live 200 HTML probe; never snippet alone!)
+      const rawTextToExtract =
+        item.raw_content && item.raw_content.trim().length >= 80
+          ? item.raw_content
+          : linkResult?.isReachable && linkResult.extractedPageSnippet
+          ? linkResult.extractedPageSnippet
+          : '';
+
+      const groundedExcerpt = extractGroundedExcerpt(trimmed, rawTextToExtract, item.content, options?.schemeIdentity);
 
       if (!groundedExcerpt) {
-        // If full page content was not retrieved or extraction failed, keep as unverified candidate portal
-        technicalLimitations.push(`Page content unretrieved or no factual passage matched for ${validation.safeUrl || normalizedUrl}`);
+        technicalLimitations.push(`Page content unretrieved or no factual passage matched for ${safeUrl}`);
         candidateSources.push({
           title: item.title || `Candidate Portal - ${validation.hostname}`,
-          url: validation.safeUrl || normalizedUrl,
+          url: linkResult?.finalDestinationUrl || safeUrl,
+          originalUrl: item.url,
+          finalUrl: linkResult?.finalDestinationUrl || safeUrl,
           domain: validation.hostname || 'gov.in',
           issuingAuthority: validation.issuingAuthority || 'Government of India',
           sourceType: 'UNVERIFIED_CANDIDATE',
@@ -495,75 +628,110 @@ export async function discoverSourcesWithTavily(
           tier: validation.tier,
           officialClassification: validation.classification,
           authorityRationale: validation.authorityRationale,
+          linkStatus: linkResult?.verificationStatus || 'UNCHECKED',
+          httpStatus: linkResult?.httpStatus,
+          contentType: linkResult?.contentType || (safeUrl.toLowerCase().includes('.pdf') ? 'PDF' : 'HTML'),
+          linkWarning: linkResult?.warningNotice,
+          linkCheckedAt: linkResult?.validatedAt,
         });
         continue;
       }
 
-      // Guardrail 2.5: Scheme Relevance Filter (Prevents cross-scheme contamination)
+      // Guardrail 2.5: Post-Retrieval Scheme Relevance & Identity Filter
+      let relevanceScore = 70;
       if (options?.schemeIdentity) {
         const relevance = validateSourceRelevance(
-          { title: item.title, url: validation.safeUrl || normalizedUrl, extractedText: groundedExcerpt },
+          { title: item.title, url: linkResult?.finalDestinationUrl || safeUrl, extractedText: `${groundedExcerpt} ${rawTextToExtract.slice(0, 1200)}` },
           options.schemeIdentity
         );
         if (!relevance.isRelevant) {
-          technicalLimitations.push(`Discarded unrelated candidate source: ${relevance.rejectionReason}`);
+          technicalLimitations.push(`Discarded unrelated candidate source (${safeUrl}): ${relevance.rejectionReason}`);
           continue;
         }
+        relevanceScore = relevance.relevanceScore;
       }
 
-      // Guardrail 3: Genuine Grounded Sovereign Evidence
+      const freshness = extractFreshnessMetadata(item, rawTextToExtract);
+      const isPdf = linkResult?.isPdf ?? safeUrl.toLowerCase().includes('.pdf');
+
       verifiedSources.push({
         title: item.title || `Official Sovereign Source - ${validation.hostname}`,
-        url: validation.safeUrl || normalizedUrl,
+        url: linkResult?.finalDestinationUrl || safeUrl,
+        originalUrl: item.url,
+        finalUrl: linkResult?.finalDestinationUrl || safeUrl,
         domain: validation.hostname || 'gov.in',
         issuingAuthority: validation.issuingAuthority || 'Government of India',
         sourceType: 'GROUNDED_SEARCH',
         provenance: 'GROUNDED_SEARCH',
         isVerified: true,
         extractedText: groundedExcerpt,
-        publicationDate: item.published_date || undefined,
+        publicationDate: freshness.publicationDate,
+        freshnessNote: freshness.freshnessNote,
+        isOutdated: freshness.isOutdated,
         relationship: 'MENTIONS',
         tier: validation.tier,
+        relevanceScore,
         clauseReference: 'TAVILY_SEARCH_GROUNDING',
         officialClassification: validation.classification,
         authorityRationale: validation.authorityRationale,
+        linkStatus: linkResult?.verificationStatus || 'UNCHECKED',
+        httpStatus: linkResult?.httpStatus,
+        contentType: linkResult?.contentType || (isPdf ? 'PDF' : 'HTML'),
+        linkWarning: linkResult?.warningNotice,
+        linkCheckedAt: linkResult?.validatedAt,
       });
     }
 
-    verifiedSources.sort((a, b) => a.tier - b.tier);
+    // Sort verified sources by: live reachable working first, relevanceScore desc, freshness, tier asc
+    verifiedSources.sort((a, b) => {
+      const reachA = a.linkStatus === 'VERIFIED_WORKING' || a.linkStatus === 'REDIRECTED_WORKING' ? 1 : 0;
+      const reachB = b.linkStatus === 'VERIFIED_WORKING' || b.linkStatus === 'REDIRECTED_WORKING' ? 1 : 0;
+      if (reachB !== reachA) return reachB - reachA;
+      if ((b.relevanceScore || 0) !== (a.relevanceScore || 0)) return (b.relevanceScore || 0) - (a.relevanceScore || 0);
+      if (Boolean(a.isOutdated) !== Boolean(b.isOutdated)) return a.isOutdated ? 1 : -1;
+      return a.tier - b.tier;
+    });
     candidateSources.sort((a, b) => a.tier - b.tier);
 
-    if (verifiedSources.length > 0) {
-      return {
-        claim: trimmed,
-        groundingStatus: 'SUCCESS',
-        searchQueries,
-        sources: verifiedSources,
-        candidateSources,
-        discoveryMethod: 'LIVE_SEARCH_GROUNDED',
-        hasVerifiedEvidence: true,
-        timestamp: new Date().toISOString(),
-        technicalLimitations: technicalLimitations.length > 0 ? technicalLimitations : undefined,
-      };
+    const finalResult: DiscoveryResult =
+      verifiedSources.length > 0
+        ? {
+            claim: trimmed,
+            groundingStatus: 'SUCCESS',
+            searchQueries,
+            sources: verifiedSources,
+            candidateSources,
+            discoveryMethod: 'LIVE_SEARCH_GROUNDED',
+            hasVerifiedEvidence: true,
+            timestamp: nowIso,
+            retrievedAt: nowIso,
+            cached: false,
+            technicalLimitations: technicalLimitations.length > 0 ? technicalLimitations : undefined,
+          }
+        : {
+            claim: trimmed,
+            groundingStatus: 'EMPTY_RESULTS',
+            groundingLimitation:
+              'Tavily search retrieved candidate links, but none satisfied sovereign Indian government domain, scheme relevance, and live verification requirements.',
+            searchQueries,
+            sources: [],
+            candidateSources,
+            discoveryMethod: 'UNVERIFIED_CANDIDATE_SEARCH',
+            hasVerifiedEvidence: false,
+            timestamp: nowIso,
+            retrievedAt: nowIso,
+            cached: false,
+            technicalLimitations: technicalLimitations.length > 0 ? technicalLimitations : undefined,
+          };
+
+    if (!isTestMode && finalResult.hasVerifiedEvidence) {
+      schemeSourceCache.set(cacheKey, { result: finalResult, cachedAt: Date.now() });
     }
 
-    // Results existed, but none satisfied the strict government domain and content verification requirements
-    return {
-      claim: trimmed,
-      groundingStatus: 'EMPTY_RESULTS',
-      groundingLimitation:
-        'Tavily search retrieved candidate links, but none satisfied sovereign Indian government domain and grounded content verification requirements.',
-      searchQueries,
-      sources: [],
-      candidateSources,
-      discoveryMethod: 'UNVERIFIED_CANDIDATE_SEARCH',
-      hasVerifiedEvidence: false,
-      timestamp: new Date().toISOString(),
-      technicalLimitations: technicalLimitations.length > 0 ? technicalLimitations : undefined,
-    };
+    return finalResult;
   } catch (err: any) {
     const errStatus = err?.status || (String(err?.message || '').includes('429') ? 429 : 500);
-    const errMsg = err?.message || String(err);
+    const errMsg = redactSecrets(err?.message || String(err));
 
     if (errStatus === 429 || errMsg.includes('429') || errMsg.includes('quota') || errMsg.includes('rate limit')) {
       groundingStatus = 'QUOTA_EXHAUSTED';
@@ -587,7 +755,9 @@ export async function discoverSourcesWithTavily(
       candidateSources: [],
       discoveryMethod: 'UNVERIFIED_CANDIDATE_SEARCH',
       hasVerifiedEvidence: false,
-      timestamp: new Date().toISOString(),
+      timestamp: nowIso,
+      retrievedAt: nowIso,
+      cached: false,
     };
   }
 }

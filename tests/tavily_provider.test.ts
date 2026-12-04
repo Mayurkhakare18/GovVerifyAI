@@ -79,7 +79,11 @@ async function main() {
       const configured = getTavilyConfigStatus();
       assert(configured.isConfigured, 'Should report configured when key is provided');
     } finally {
-      process.env.TAVILY_API_KEY = originalKey;
+      if (originalKey === undefined) {
+        delete process.env.TAVILY_API_KEY;
+      } else {
+        process.env.TAVILY_API_KEY = originalKey;
+      }
     }
   });
 
@@ -275,8 +279,16 @@ async function main() {
       delete process.env.TAVILY_API_KEY;
       assert(getActiveDiscoveryProvider() === 'gemini', 'Auto without TAVILY_API_KEY should fallback to gemini');
     } finally {
-      process.env.DISCOVERY_PROVIDER = origEnv;
-      process.env.TAVILY_API_KEY = origKey;
+      if (origEnv === undefined) {
+        delete process.env.DISCOVERY_PROVIDER;
+      } else {
+        process.env.DISCOVERY_PROVIDER = origEnv;
+      }
+      if (origKey === undefined) {
+        delete process.env.TAVILY_API_KEY;
+      } else {
+        process.env.TAVILY_API_KEY = origKey;
+      }
     }
   });
 

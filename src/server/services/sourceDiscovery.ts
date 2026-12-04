@@ -37,19 +37,29 @@ export type DiscoveryProvider = 'tavily' | 'gemini' | 'auto';
 export interface DiscoveredSource {
   title: string;
   url: string;
+  originalUrl?: string;
+  finalUrl?: string;
   domain: string;
   issuingAuthority: string;
   sourceType: string;
   provenance: SourceProvenance;
   isVerified: boolean;
   publicationDate?: string;
+  freshnessNote?: string;
+  isOutdated?: boolean;
   extractedText?: string;
   relationship?: 'SUPPORTS' | 'REFUTES' | 'MENTIONS' | 'OFFICIAL_CONFIRMATION' | 'UNVERIFIED_CANDIDATE' | 'UNASSESSED';
   tier: 1 | 2 | 3 | 4;
+  relevanceScore?: number;
   clauseReference?: string;
   pageNumber?: number;
   officialClassification?: OfficialSourceClassification;
   authorityRationale?: string;
+  linkStatus?: 'VERIFIED_WORKING' | 'REDIRECTED_WORKING' | 'BOT_PROTECTED' | 'SOFT_ERROR' | 'UNAVAILABLE' | 'REJECTED_UNSAFE' | 'UNCHECKED';
+  httpStatus?: number;
+  contentType?: 'PDF' | 'HTML' | 'OTHER';
+  linkWarning?: string;
+  linkCheckedAt?: string;
 }
 
 export interface DiscoveryResult {
@@ -63,6 +73,8 @@ export interface DiscoveryResult {
   hasVerifiedEvidence: boolean;
   provider?: 'tavily' | 'gemini';
   timestamp: string;
+  retrievedAt?: string;
+  cached?: boolean;
   technicalLimitations?: string[];
   pibFactCheck?: any;
 }

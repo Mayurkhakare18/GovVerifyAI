@@ -312,7 +312,7 @@ class SchemeApiService {
       return true;
     });
 
-    const activeList = matched.length > 0 ? matched : FALLBACK_SOVEREIGN_SCHEMES;
+    const activeList = matched.length > 0 ? matched : q ? [] : FALLBACK_SOVEREIGN_SCHEMES;
 
     return {
       success: true,
@@ -384,14 +384,15 @@ class SchemeApiService {
    */
   public async evaluatePersonalizedEligibility(
     schemeId: string,
-    citizenProfile: CitizenProfileInput
+    citizenProfile: CitizenProfileInput,
+    language?: string
   ): Promise<DetailedEligibilityAssessment> {
     const res = await safeFetchJson<{ assessment: DetailedEligibilityAssessment }>(
       '/api/v1/schemes/evaluate-eligibility',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ schemeId, citizenProfile }),
+        body: JSON.stringify({ schemeId, citizenProfile, language }),
       }
     );
 
@@ -404,9 +405,10 @@ class SchemeApiService {
   /**
    * Phase 7: Official Application Roadmap
    */
-  public async getApplicationRoadmap(schemeId: string): Promise<ApplicationRoadmapData> {
+  public async getApplicationRoadmap(schemeId: string, language?: string): Promise<ApplicationRoadmapData> {
+    const langQuery = language ? `?language=${encodeURIComponent(language)}` : '';
     const res = await safeFetchJson<{ roadmap: ApplicationRoadmapData }>(
-      `/api/v1/schemes/${encodeURIComponent(schemeId)}/application-guidance`
+      `/api/v1/schemes/${encodeURIComponent(schemeId)}/application-guidance${langQuery}`
     );
     if (!res.ok || !res.data) {
       throw new Error(res.error || 'Failed to load application guidance roadmap.');
@@ -419,9 +421,14 @@ class SchemeApiService {
    */
   public async getDocumentChecklist(
     schemeId: string,
-    readyIds: string[] = []
+    readyIds: string[] = [],
+    language?: string
   ): Promise<DocumentPreparationChecklistData> {
-    const query = readyIds.length > 0 ? `?ready=${readyIds.map(encodeURIComponent).join(',')}` : '';
+    const params = new URLSearchParams();
+    if (readyIds.length > 0) params.set('ready', readyIds.join(','));
+    if (language) params.set('language', language);
+    const queryStr = params.toString();
+    const query = queryStr ? `?${queryStr}` : '';
     const res = await safeFetchJson<{ checklist: DocumentPreparationChecklistData }>(
       `/api/v1/schemes/${encodeURIComponent(schemeId)}/document-checklist${query}`
     );
@@ -436,10 +443,13 @@ class SchemeApiService {
    */
   public async getStatusGuidance(
     schemeId: string,
-    status: string
+    status: string,
+    language?: string
   ): Promise<ApplicationStatusGuidanceData> {
+    const params = new URLSearchParams({ status });
+    if (language) params.set('language', language);
     const res = await safeFetchJson<{ guidance: ApplicationStatusGuidanceData }>(
-      `/api/v1/schemes/${encodeURIComponent(schemeId)}/status-guidance?status=${encodeURIComponent(status)}`
+      `/api/v1/schemes/${encodeURIComponent(schemeId)}/status-guidance?${params.toString()}`
     );
     if (!res.ok || !res.data) {
       throw new Error(res.error || 'Failed to load application status guidance.');

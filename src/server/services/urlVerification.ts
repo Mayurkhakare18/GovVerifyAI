@@ -13,6 +13,7 @@
  */
 
 import { URL } from 'url';
+import dns from 'dns';
 import { Type } from '@google/genai';
 import {
   getGeminiClient,
@@ -21,6 +22,7 @@ import {
   generateContentWithFallback,
 } from './gemini';
 import { classifyIndianAuthorityDomain } from './sourceDiscovery';
+import { isPrivateOrReservedIp } from './officialSourceRegistry';
 import { ExtractedCandidateClaim } from './documentExtraction';
 
 export const MAX_URL_FETCH_BYTES = 2 * 1024 * 1024; // 2 MB limit
@@ -121,12 +123,54 @@ export function validateUrlForSsrf(inputUrl: string): {
     return { isValid: false, error: 'Access to carrier-grade NAT IP range is prohibited.' };
   }
 
-  // 5. Reject IPv6 ULA and link-local ranges
-  if (hostname.startsWith('fc') || hostname.startsWith('fd') || hostname.startsWith('fe80')) {
+  // 5. Reject IPv6 ULA, link-local, and IPv4-mapped IPv6 ranges
+  if (hostname.startsWith('fc') || hostname.startsWith('fd') || hostname.startsWith('fe80') || hostname.startsWith('[::ffff:') || hostname.startsWith('::ffff:')) {
     return { isValid: false, error: 'Access to private/link-local IPv6 addresses is prohibited.' };
   }
 
   return { isValid: true, parsedUrl: parsed };
+}
+
+/**
+ * Resolves DNS for a hostname and blocks any domain resolving to loopback,
+ * RFC1918 private, link-local, or cloud metadata IPs (DNS rebinding defense).
+ */
+export async function resolveAndValidateDns(hostname: string): Promise<{
+  isSafe: boolean;
+  resolvedIps: string[];
+  error?: string;
+}> {
+  const cleanHost = hostname.trim().replace(/^\[|\]$/g, '').toLowerCase();
+
+  if (isPrivateOrReservedIp(cleanHost)) {
+    return { isSafe: false, resolvedIps: [cleanHost], error: `Hostname "${cleanHost}" is a prohibited private or loopback address.` };
+  }
+
+  // Literal IP addresses don't need DNS lookup
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(cleanHost) || cleanHost.includes(':')) {
+    return { isSafe: true, resolvedIps: [cleanHost] };
+  }
+
+  try {
+    const records = await dns.promises.lookup(cleanHost, { all: true });
+    const ips = records.map((r) => r.address);
+    for (const ip of ips) {
+      if (isPrivateOrReservedIp(ip)) {
+        return {
+          isSafe: false,
+          resolvedIps: ips,
+          error: `DNS resolution blocked (SSRF / DNS rebinding protection): "${cleanHost}" resolved to private or metadata IP ${ip}.`,
+        };
+      }
+    }
+    return { isSafe: true, resolvedIps: ips };
+  } catch (err: any) {
+    return {
+      isSafe: false,
+      resolvedIps: [],
+      error: `DNS lookup failed for "${cleanHost}": ${err?.code || err?.message || 'ENOTFOUND'}`,
+    };
+  }
 }
 
 /**
@@ -172,6 +216,7 @@ export function analyzeDomainImpersonation(domain: string): {
     'ayushman-card',
     'ayushmanbharat',
     'ladkibahin',
+    'ladakibahin',
     'ladki-bahin',
     'mahadbt',
     'maha-dbt',
@@ -291,8 +336,13 @@ export async function fetchSafeWebpage(targetUrl: string, depth = 0): Promise<{ 
   }
 
   const ssrfCheck = validateUrlForSsrf(targetUrl);
-  if (!ssrfCheck.isValid) {
+  if (!ssrfCheck.isValid || !ssrfCheck.parsedUrl) {
     throw new Error(ssrfCheck.error || 'URL failed SSRF validation.');
+  }
+
+  const dnsCheck = await resolveAndValidateDns(ssrfCheck.parsedUrl.hostname);
+  if (!dnsCheck.isSafe) {
+    throw new Error(dnsCheck.error || 'DNS resolution failed SSRF safety check.');
   }
 
   const controller = new AbortController();

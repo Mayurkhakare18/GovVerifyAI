@@ -251,6 +251,97 @@ const DEFAULT_OFFICIAL_REGISTRY: OfficialRegistryEntry[] = [
     tier: 2,
     allowSubdomains: true,
   },
+  // 7. MAHARASHTRA & EDUCATION / HEALTH SOVEREIGN PORTALS
+  {
+    domain: 'mahadbt.maharashtra.gov.in',
+    name: 'MahaDBT Official Portal (Government of Maharashtra)',
+    issuingAuthority: 'Government of Maharashtra (Aaple Sarkar DBT)',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official Direct Benefit Transfer portal of the Government of Maharashtra for scholarships, farmer subsidies, and welfare schemes.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'mahadbt2.maharashtra.gov.in',
+    name: 'MahaDBT 2.0 Portal (Government of Maharashtra)',
+    issuingAuthority: 'Government of Maharashtra (MahaDBT)',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official Maharashtra DBT informational and student portal.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'gr.maharashtra.gov.in',
+    name: 'Maharashtra Government Resolutions Repository',
+    issuingAuthority: 'Government of Maharashtra',
+    classification: 'PRIMARY_LEGAL_RECORD',
+    authorityRationale: 'Official statutory Government Resolutions (GRs), circulars, and scheme notifications of Maharashtra.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'maharashtra.gov.in',
+    name: 'Government of Maharashtra Official Portal',
+    issuingAuthority: 'Government of Maharashtra',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Primary state government administrative portal of Maharashtra.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'ladakibahin.maharashtra.gov.in',
+    name: 'Mukhyamantri Majhi Ladki Bahin Official Portal',
+    issuingAuthority: 'Women and Child Development Department, Government of Maharashtra',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official state portal for Mukhyamantri Majhi Ladki Bahin Yojana.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'scholarships.gov.in',
+    name: 'National Scholarship Portal (NSP)',
+    issuingAuthority: 'Ministry of Electronics & Information Technology / Ministry of Education',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official central portal for Government of India scholarship schemes.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'pmjay.gov.in',
+    name: 'Ayushman Bharat PM-JAY Official Portal',
+    issuingAuthority: 'National Health Authority, Ministry of Health and Family Welfare',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official nodal portal for Ayushman Bharat PM-JAY.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'nha.gov.in',
+    name: 'National Health Authority Portal',
+    issuingAuthority: 'National Health Authority, Government of India',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official statutory authority portal for PM-JAY and ABDM.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'pmsuryaghar.gov.in',
+    name: 'PM Surya Ghar Muft Bijli Yojana Portal',
+    issuingAuthority: 'Ministry of New and Renewable Energy (MNRE)',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official national portal for rooftop solar subsidy applications.',
+    tier: 1,
+    allowSubdomains: true,
+  },
+  {
+    domain: 'mahadiscom.in',
+    name: 'MSEDCL (Mahavitaran) Official Portal',
+    issuingAuthority: 'Maharashtra State Electricity Distribution Co. Ltd. (Govt. of Maharashtra)',
+    classification: 'OFFICIAL_ADMINISTRATIVE_PORTAL',
+    authorityRationale: 'Official state electricity utility portal hosting Maharashtra Solar Agricultural Pump scheme.',
+    tier: 2,
+    allowSubdomains: true,
+  },
 ];
 
 // Runtime mutable registry allowing runtime configuration updates
@@ -343,21 +434,27 @@ export function isPrivateOrReservedIp(ip: string): boolean {
     return true;
   }
 
-  // IPv6 Loopback, Link-Local, and Unique Local
+  // IPv6 Loopback, Link-Local, Unique Local, and IPv4-mapped IPv6
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('::ffff:')) {
+    const mappedV4 = lower.slice(7);
+    return isPrivateOrReservedIp(mappedV4);
+  }
+
   if (
-    trimmed === '::1' ||
-    trimmed === '::' ||
-    trimmed.toLowerCase().startsWith('fe80:') ||
-    trimmed.toLowerCase().startsWith('fc00:') ||
-    trimmed.toLowerCase().startsWith('fd00:')
+    lower === '::1' ||
+    lower === '::' ||
+    lower.startsWith('fe80:') ||
+    lower.startsWith('fc') ||
+    lower.startsWith('fd')
   ) {
     return true;
   }
 
   // Cloud metadata hostnames
   if (
-    trimmed.includes('metadata.google.internal') ||
-    trimmed.includes('metadata.internal')
+    lower.includes('metadata.google.internal') ||
+    lower.includes('metadata.internal')
   ) {
     return true;
   }

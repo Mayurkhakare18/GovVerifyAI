@@ -50,7 +50,7 @@ export const PersonalizedAssessmentModal: React.FC<PersonalizedAssessmentModalPr
   onClose,
   onSelectAlternativeScheme,
 }) => {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
 
   // Wizard Step State (1 through 6)
   const [currentStep, setCurrentStep] = useState<number>(1);
@@ -142,7 +142,7 @@ export const PersonalizedAssessmentModal: React.FC<PersonalizedAssessmentModalPr
     if (isTaxPayee !== null) profile.isTaxPayee = isTaxPayee;
 
     try {
-      const result = await schemeApi.evaluatePersonalizedEligibility(scheme.id, profile);
+      const result = await schemeApi.evaluatePersonalizedEligibility(scheme.id, profile, language);
       setAssessment(result);
       setCurrentStep(3); // Jump to Step 3: Condition Breakdown
     } catch (err: any) {

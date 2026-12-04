@@ -115,8 +115,8 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
         id: botMsgId,
         role: 'assistant',
         sender: 'assistant',
-        content: response.spokenResponse || response.spokenText,
-        text: response.spokenResponse || response.spokenText,
+        content: response.displayText || response.spokenResponse || response.spokenText,
+        text: response.displayText || response.spokenResponse || response.spokenText,
         timestamp: new Date().toISOString(),
         intent: response.intent,
         schemes: response.schemes || response.actionPayload?.schemes,
@@ -173,26 +173,26 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
   // Quick prompt chips by language
   const quickPrompts = {
     en: [
-      { label: 'Farmer Schemes', query: 'Show me government schemes for farmers' },
-      { label: 'PM-KISAN Eligibility', query: 'Am I eligible for PM-KISAN?' },
-      { label: 'Student Scholarship Docs', query: 'What documents are required for post-matric scholarships?' },
+      { label: 'MahaDBT Scholarships', query: 'Tell me about MahaDBT scholarships.' },
+      { label: 'PM-KISAN Eligibility', query: 'What are the eligibility requirements for PM-KISAN?' },
+      { label: 'Ladki Bahin Docs', query: 'What documents are required for Ladki Bahin Yojana?' },
       { label: 'Verify WhatsApp Claim', query: 'Is the WhatsApp message about 50,000 subsidy payout genuine?' },
     ],
     hi: [
-      { label: 'किसान योजनाएं', query: 'मुझे किसानों के लिए सरकारी योजनाएं बताइए।' },
+      { label: 'MahaDBT छात्रवृत्ति', query: 'मुझे MahaDBT छात्रवृत्ति के लिए आवेदन कैसे करना है?' },
       { label: 'पीएम किसान पात्रता', query: 'क्या मैं पीएम किसान सम्मान निधि के लिए पात्र हूँ?' },
-      { label: 'छात्रवृत्ति दस्तावेज', query: 'छात्रवृत्ति के लिए कौन से दस्तावेज चाहिए?' },
+      { label: 'किसान योजनाएं', query: 'मुझे किसानों के लिए सरकारी योजनाएं बताइए।' },
       { label: 'दावे का सत्यापन', query: 'क्या सभी को ₹50,000 मिलने का दावा सच है?' },
     ],
     mr: [
-      { label: 'शेतकरी योजना', query: 'महाराष्ट्रातील शेतकऱ्यांसाठी कोणत्या योजना आहेत?' },
+      { label: 'MahaDBT शिष्यवृत्ती', query: 'मला MahaDBT शिष्यवृत्तीची पात्रता आणि अर्ज प्रक्रिया सांगा.' },
+      { label: 'लाडकी बहीण योजना', query: 'लाडकी बहीण योजनेसाठी कोणती कागदपत्रे लागतात?' },
       { label: 'पीएम किसान पात्रता', query: 'मी पीएम किसान योजनेसाठी पात्र आहे का?' },
-      { label: 'शिष्यवृत्ती कागदपत्रे', query: 'महाडीबीटी शिष्यवृत्तीसाठी कोणती कागदपत्रे लागतात?' },
       { label: 'दावा पडताळा', query: 'व्हॉट्सॲपवरील ₹५०,००० अनुदानाचा दावा खरा आहे का?' },
     ],
   }[language] || [
-    { label: 'Farmer Schemes', query: 'Show me government schemes for farmers' },
-    { label: 'Check Eligibility', query: 'Am I eligible for PM-KISAN?' },
+    { label: 'MahaDBT Scholarships', query: 'Tell me about MahaDBT scholarships.' },
+    { label: 'PM-KISAN Eligibility', query: 'What are the eligibility requirements for PM-KISAN?' },
   ];
 
   if (!isOpen) return null;

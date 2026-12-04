@@ -163,20 +163,20 @@ export const VERIFIED_SOVEREIGN_SCHEMES: GovernmentScheme[] = [
     applicationProcedure: {
       mode: 'ONLINE',
       steps: [
-        'Visit official portal ladkibahin.maharashtra.gov.in',
+        'Visit official portal ladakibahin.maharashtra.gov.in',
         'Register applicant profile using mobile number and Aadhaar',
         'Fill application form with family and income details',
         'Upload required documents and Hamipatra',
         'Submit online or through authorized Anganwadi / Maha e-Seva Kendra',
       ],
-      officialPortalUrl: 'https://ladkibahin.maharashtra.gov.in',
+      officialPortalUrl: 'https://ladakibahin.maharashtra.gov.in/',
     },
-    officialUrl: 'https://ladkibahin.maharashtra.gov.in',
+    officialUrl: 'https://ladakibahin.maharashtra.gov.in/',
     sourceCitations: [
       {
-        title: 'Mukhyamantri Majhi Ladki Bahin Yojana Government Resolution',
-        url: 'https://womenchild.maharashtra.gov.in',
-        domain: 'womenchild.maharashtra.gov.in',
+        title: 'Mukhyamantri Majhi Ladki Bahin Yojana Portal',
+        url: 'https://ladakibahin.maharashtra.gov.in/',
+        domain: 'ladakibahin.maharashtra.gov.in',
         issuingAuthority: 'Women and Child Development Department, Government of Maharashtra',
       },
     ],
@@ -512,6 +512,63 @@ export const VERIFIED_SOVEREIGN_SCHEMES: GovernmentScheme[] = [
     lastVerifiedDate: '2025-01-15T00:00:00.000Z',
   },
   {
+    id: 'sch-mahadbt-scholarship',
+    schemeName: 'Maharashtra Direct Benefit Transfer (MahaDBT) Post-Matric Scholarship Schemes',
+    shortName: 'MahaDBT Scholarship',
+    slug: 'mahadbt-scholarships',
+    administeringMinistry: 'Government of Maharashtra',
+    department: 'Higher & Technical Education / Social Justice / Tribal & OBC Welfare, MahaDBT',
+    jurisdiction: 'STATE',
+    state: 'Maharashtra',
+    category: 'Scholarships & Education',
+    description:
+      'Official Maharashtra State DBT portal providing post-matric scholarships, tuition fee reimbursement, exam fee waivers, and maintenance allowances for SC, ST, OBC, VJNT, SBC, SEBC, and EWS/EBC students.',
+    benefits:
+      '50% to 100% Tuition and Exam Fee Reimbursement plus monthly maintenance allowance directly via Aadhaar-seeded DBT.',
+    eligibilityConditions: [
+      'Domicile of Maharashtra state',
+      'Enrolled in recognized post-SSC or post-HSC degree/diploma courses (CAP rounds where applicable)',
+      'Family annual income within category threshold (up to Rs 8.00 Lakh for EBC/OBC/SEBC; up to Rs 2.50 Lakh for SC/ST)',
+      'Aadhaar-linked active bank account (NPCI seeded)',
+    ],
+    requiredDocuments: [
+      'Maharashtra Domicile Certificate',
+      'Current financial year Income Certificate issued by Tahsildar',
+      'Caste Certificate and Caste Validity Certificate (for reserved categories)',
+      'College Fee Receipt, CAP Allotment Letter, and Bonafide Certificate',
+      'Previous academic marksheet',
+      'Aadhaar Card linked to bank account',
+    ],
+    applicationProcedure: {
+      mode: 'ONLINE',
+      steps: [
+        'Visit official MahaDBT portal at mahadbt.maharashtra.gov.in',
+        'Complete Aadhaar-based Applicant Registration and profile setup',
+        'Verify your domicile, income, caste, and current course details',
+        'Select your eligible scholarship scheme and upload required documents',
+        'Submit the application and provide the printed copy to your college scholarship desk if requested',
+      ],
+      officialPortalUrl: 'https://mahadbt.maharashtra.gov.in/',
+    },
+    officialUrl: 'https://mahadbt.maharashtra.gov.in/',
+    sourceCitations: [
+      {
+        title: 'MahaDBT Official Portal - Maharashtra Government',
+        url: 'https://mahadbt.maharashtra.gov.in/',
+        domain: 'mahadbt.maharashtra.gov.in',
+        issuingAuthority: 'Government of Maharashtra',
+      },
+      {
+        title: 'MahaDBT College Student Information Portal',
+        url: 'https://mahadbt2.maharashtra.gov.in/en/college-student',
+        domain: 'mahadbt2.maharashtra.gov.in',
+        issuingAuthority: 'Government of Maharashtra (MahaDBT)',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2026-01-15T00:00:00.000Z',
+  },
+  {
     id: 'sch-maha-mjpsky',
     schemeName: 'Mahatma Jyotirao Phule Shetkari Karjmukti Yojana',
     shortName: 'MJPSKY',
@@ -804,29 +861,40 @@ export async function parseSchemeSearchIntent(userQuery: string): Promise<Scheme
       lq.includes('maha') ||
       lq.includes('mumbai') ||
       lq.includes('pune') ||
+      lq.includes('ladki bahin') ||
+      lq.includes('ladaki bahin') ||
       lq.includes('महाराष्ट्र') ||
       lq.includes('मुंबई') ||
       lq.includes('पुणे') ||
-      lq.includes('महाडीबीटी')
+      lq.includes('महाडीबीटी') ||
+      lq.includes('लाडकी बहीण')
     ) {
       jurisdiction = 'STATE';
       state = 'Maharashtra';
     } else if (
       lq.includes('central') ||
       lq.includes('pm ') ||
+      lq.includes('pm-') ||
+      lq.includes('pmkisan') ||
+      lq.includes('ayushman') ||
       lq.includes('national') ||
       lq.includes('india') ||
       lq.includes('केंद्र') ||
       lq.includes('राष्ट्रीय') ||
       lq.includes('भारत') ||
       lq.includes('प्रधानमंत्री') ||
-      lq.includes('पंतप्रधान')
+      lq.includes('पंतप्रधान') ||
+      lq.includes('पीएम किसान')
     ) {
       jurisdiction = 'CENTRAL';
     }
 
     // Detect category & demographic (English, Hindi, Marathi)
     if (
+      lq.includes('mahadbt') ||
+      lq.includes('maha dbt') ||
+      lq.includes('महाडीबीटी') ||
+      lq.includes('shahu maharaj') ||
       lq.includes('scholarship') ||
       lq.includes('student') ||
       lq.includes('college') ||
@@ -841,6 +909,14 @@ export async function parseSchemeSearchIntent(userQuery: string): Promise<Scheme
       category = 'Scholarships & Education';
       targetDemographic = 'Students & Researchers';
       benefitType = 'Scholarship & Fee Reimbursement';
+    } else if (
+      lq.includes('ladki bahin') ||
+      lq.includes('ladaki bahin') ||
+      lq.includes('लाडकी बहीण')
+    ) {
+      category = 'Women and Child Welfare';
+      targetDemographic = 'Resident Women (21-65 years)';
+      benefitType = 'Monthly Direct Cash Assistance';
     } else if (
       lq.includes('farm') ||
       lq.includes('kisan') ||
@@ -939,9 +1015,15 @@ export async function parseSchemeSearchIntent(userQuery: string): Promise<Scheme
     };
   };
 
+  const deterministicIntent = fallbackIntentParser(trimmed);
+  // Fast-path: If deterministic parser already resolved exact scheme/category, avoid slow LLM roundtrip
+  if (deterministicIntent.category) {
+    return deterministicIntent;
+  }
+
   const geminiStatus = getGeminiConfigStatus();
-  if (!geminiStatus.isConfigured) {
-    return fallbackIntentParser(trimmed);
+  if (!geminiStatus.isConfigured || process.env.NODE_ENV === 'test') {
+    return deterministicIntent;
   }
 
   try {
@@ -953,43 +1035,51 @@ Never create duplicate scheme records for different languages. The underlying sc
 
 QUERY: "${trimmed}"`;
 
-    const response = await gemini.models.generateContent({
-      model: GEMINI_FLASH_MODEL,
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            category: {
-              type: Type.STRING,
-              description: 'Agriculture, Scholarships & Education, Healthcare, Small Business & MSME, Housing, or Welfare Benefits',
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Intent extraction timeout (4500ms)')), 4500)
+    );
+
+    const response = await Promise.race([
+      gemini.models.generateContent({
+        model: GEMINI_FLASH_MODEL,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          temperature: 0.0,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              category: {
+                type: Type.STRING,
+                description: 'Agriculture, Scholarships & Education, Healthcare, Small Business & MSME, Housing, or Welfare Benefits',
+              },
+              jurisdiction: {
+                type: Type.STRING,
+                description: 'CENTRAL, STATE, or ALL',
+              },
+              state: {
+                type: Type.STRING,
+                description: 'Target Indian State e.g. Maharashtra if mentioned or implied, otherwise null',
+              },
+              targetDemographic: {
+                type: Type.STRING,
+                description: 'e.g. College Students, Farmers, Women Entrepreneurs, Senior Citizens, Street Vendors',
+              },
+              benefitType: {
+                type: Type.STRING,
+                description: 'e.g. Direct Cash, Subsidy, Loan, Health Cover, Tuition Waiver',
+              },
+              summary: {
+                type: Type.STRING,
+                description: 'Brief 1-sentence explanation of citizen requirement',
+              },
             },
-            jurisdiction: {
-              type: Type.STRING,
-              description: 'CENTRAL, STATE, or ALL',
-            },
-            state: {
-              type: Type.STRING,
-              description: 'Target Indian State e.g. Maharashtra if mentioned or implied, otherwise null',
-            },
-            targetDemographic: {
-              type: Type.STRING,
-              description: 'e.g. College Students, Farmers, Women Entrepreneurs, Senior Citizens, Street Vendors',
-            },
-            benefitType: {
-              type: Type.STRING,
-              description: 'e.g. Direct Cash, Subsidy, Loan, Health Cover, Tuition Waiver',
-            },
-            summary: {
-              type: Type.STRING,
-              description: 'Brief 1-sentence explanation of citizen requirement',
-            },
+            required: ['category', 'jurisdiction', 'summary'],
           },
-          required: ['category', 'jurisdiction', 'summary'],
         },
-      },
-    });
+      }),
+      timeoutPromise,
+    ]);
 
     const parsed = JSON.parse(response.text || '{}');
     const jur = parsed.jurisdiction === 'CENTRAL' || parsed.jurisdiction === 'STATE' ? parsed.jurisdiction : 'ALL';
@@ -1111,11 +1201,11 @@ export async function discoverSchemes(params: SchemeSearchParams): Promise<Schem
     return true;
   });
 
-  // Relevance ranking when search query is provided
+  // Relevance ranking when search query is provided (punctuation-normalized!)
   if (queryText) {
-    const qLower = queryText.toLowerCase();
+    const qLower = queryText.toLowerCase().replace(/[.,!?;:"'()[\]{}।]/g, ' ').replace(/\s+/g, ' ').trim();
     const rawTokens = qLower.split(/\s+/).filter((t) => t.length > 2);
-    const multilingualTokens = normalizeMultilingualTokens(queryText);
+    const multilingualTokens = normalizeMultilingualTokens(qLower);
     const queryTokens = Array.from(new Set([...rawTokens, ...multilingualTokens]));
 
     filtered.sort((a, b) => {
@@ -1188,11 +1278,21 @@ export async function discoverSchemes(params: SchemeSearchParams): Promise<Schem
 // 5. SCHEME LOOKUP BY SLUG OR ID
 // ==============================================================================
 export async function getSchemeByIdOrSlug(idOrSlug: string): Promise<GovernmentScheme | null> {
-  const norm = idOrSlug.trim().toLowerCase();
+  const rawNorm = idOrSlug.trim().toLowerCase();
+  const aliasMap: Record<string, string> = {
+    'sch-ab-pmjay': 'sch-ayushman-pmjay',
+    'ab-pmjay': 'sch-ayushman-pmjay',
+    'sch-nsp-scholarship': 'sch-nsp-csss',
+    'sch-nsp': 'sch-nsp-csss',
+    'sch-pm-awas': 'sch-pm-awas-gramin',
+    'sch-mahadbt': 'sch-mahadbt-scholarship',
+    mahadbt: 'sch-mahadbt-scholarship',
+  };
+  const norm = aliasMap[rawNorm] || rawNorm;
 
   // 1. Check baseline catalogue
   const baselineMatch = VERIFIED_SOVEREIGN_SCHEMES.find(
-    (s) => s.id.toLowerCase() === norm || s.slug.toLowerCase() === norm
+    (s) => s.id.toLowerCase() === norm || s.slug.toLowerCase() === norm || s.id.toLowerCase() === rawNorm
   );
   if (baselineMatch) return baselineMatch;
 

@@ -47,6 +47,9 @@ export interface CitizenProfile {
   hasElectricityConnection?: boolean;
   hasActiveCropLoan?: boolean;
   isTaxPayee?: boolean;
+  hasRationCard?: boolean;
+  isSeccDeprived?: boolean;
+  hasAadhaarSeededBank?: boolean;
   declaredDocuments?: string[];
   documentIssueDates?: Record<string, string>;
 }
@@ -192,6 +195,11 @@ export function sanitizeAndValidateProfile(rawInput: any): {
     if (!isNaN(inc) && inc >= 0) {
       profile.annualIncomeLakhs = inc;
     }
+  } else if (rawInput.annualIncome !== undefined && rawInput.annualIncome !== null) {
+    const rawInc = Number(rawInput.annualIncome);
+    if (!isNaN(rawInc) && rawInc >= 0) {
+      profile.annualIncomeLakhs = rawInc > 100 ? rawInc / 100000 : rawInc;
+    }
   }
 
   if (typeof rawInput.educationLevel === 'string') {
@@ -231,6 +239,20 @@ export function sanitizeAndValidateProfile(rawInput: any): {
 
   if (typeof rawInput.isCollegeEnrolled === 'boolean') {
     profile.isCollegeEnrolled = rawInput.isCollegeEnrolled;
+  } else if (typeof rawInput.isStudent === 'boolean') {
+    profile.isCollegeEnrolled = rawInput.isStudent;
+  }
+
+  if (typeof rawInput.hasRationCard === 'boolean') {
+    profile.hasRationCard = rawInput.hasRationCard;
+  }
+
+  if (typeof rawInput.isSeccDeprived === 'boolean') {
+    profile.isSeccDeprived = rawInput.isSeccDeprived;
+  }
+
+  if (typeof rawInput.hasAadhaarSeededBank === 'boolean') {
+    profile.hasAadhaarSeededBank = rawInput.hasAadhaarSeededBank;
   }
 
   if (rawInput.attendancePercentage !== undefined && rawInput.attendancePercentage !== null) {
@@ -389,15 +411,157 @@ export function evaluateCondition(
   conditionText: string,
   conditionIndex: number,
   profile: CitizenProfile,
-  scheme: GovernmentScheme
+  scheme: GovernmentScheme,
+  language: 'en' | 'hi' | 'mr' = 'en'
 ): ConditionEvaluation {
   const lcond = conditionText.toLowerCase();
   const defaultCitation: SourceCitation = scheme.sourceCitations[0] || {
     title: `${scheme.shortName || scheme.schemeName} Official Guidelines`,
     url: scheme.officialUrl,
-    domain: new URL(scheme.officialUrl).hostname,
+    domain: (() => { try { return new URL(scheme.officialUrl).hostname; } catch { return 'gov.in'; } })(),
     issuingAuthority: scheme.administeringMinistry,
   };
+
+  // 0. AGE RANGE & GENDER CRITERION (e.g. Ladki Bahin 21-65 resident woman)
+  const ageRangeMatch = lcond.match(/aged\s*(\d{1,2})\s*(?:to|-)\s*(\d{1,2})/);
+  if (ageRangeMatch || (lcond.includes('woman') && lcond.includes('aged'))) {
+    const minAge = ageRangeMatch ? parseInt(ageRangeMatch[1], 10) : 21;
+    const maxAge = ageRangeMatch ? parseInt(ageRangeMatch[2], 10) : 65;
+    const requiresWoman = lcond.includes('woman') || lcond.includes('women') || lcond.includes('female');
+    const requiresState = scheme.state;
+
+    if (requiresState && profile.state && profile.state.toLowerCase() !== requiresState.toLowerCase()) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'NOT_SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: `State: ${profile.state}`,
+        reason: `This scheme is only for residents of ${requiresState}.`,
+        sourceCitation: defaultCitation,
+      };
+    }
+
+    if (requiresWoman && profile.gender && !profile.gender.toLowerCase().includes('fem') && !profile.gender.toLowerCase().includes('wom')) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'NOT_SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: `Gender: ${profile.gender}`,
+        reason: 'This scheme is exclusively for women applicants under official government rules.',
+        sourceCitation: defaultCitation,
+      };
+    }
+
+    if (profile.age === undefined || (requiresWoman && !profile.gender)) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'UNKNOWN',
+        isMandatory: true,
+        citizenInputSummary: 'Age or gender details not provided',
+        reason: `Scheme requires applicant age between ${minAge} and ${maxAge} years${requiresWoman ? ' (women applicants)' : ''}.`,
+        sourceCitation: defaultCitation,
+      };
+    }
+
+    if (profile.age >= minAge && profile.age <= maxAge) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: `Age: ${profile.age}${profile.gender ? ', Gender: ' + profile.gender : ''}`,
+        reason: `Age ${profile.age} is within the official range of ${minAge} to ${maxAge} years.`,
+        sourceCitation: defaultCitation,
+      };
+    } else {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'NOT_SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: `Age: ${profile.age}`,
+        reason: `Age ${profile.age} is outside the official range of ${minAge} to ${maxAge} years.`,
+        sourceCitation: defaultCitation,
+      };
+    }
+  }
+
+  // 0B. OR-PATHWAY: SECC 2011 / NFSA Ration Card / Senior Citizen 70+ (Ayushman Bharat PM-JAY)
+  if (lcond.includes('secc') || lcond.includes('ration card') && !lcond.includes('income') || lcond.includes('senior citizens aged 70')) {
+    if (
+      profile.isSeccDeprived === true ||
+      profile.hasRationCard === true ||
+      (profile.age !== undefined && profile.age >= 70)
+    ) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: profile.age && profile.age >= 70 ? `Senior Citizen (${profile.age} yrs)` : 'SECC / Eligible Ration Card',
+        reason: 'Meets one of the qualifying PM-JAY OR pathways (SECC 2011, NFSA ration card, or age 70+).',
+        sourceCitation: defaultCitation,
+      };
+    }
+    if (profile.isSeccDeprived === false && profile.hasRationCard === false && (profile.age === undefined || profile.age < 70)) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'NOT_SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: 'Not in SECC/NFSA list and under age 70',
+        reason: 'Does not meet SECC 2011, active NFSA ration card, or senior citizen 70+ pathways.',
+        sourceCitation: defaultCitation,
+      };
+    }
+    return {
+      conditionIndex,
+      conditionText,
+      outcome: 'UNKNOWN',
+      isMandatory: true,
+      citizenInputSummary: 'SECC/Ration/Age 70+ status not provided',
+      reason: 'Qualifies if listed under SECC 2011, holding an eligible ration card, OR aged 70+.',
+      sourceCitation: defaultCitation,
+    };
+  }
+
+  // 0C. BANK / NPCI DBT SEEDING CRITERION
+  if (lcond.includes('bank account') || lcond.includes('npci') || lcond.includes('dbt enabled')) {
+    if (profile.hasAadhaarSeededBank === true || profile.declaredDocuments?.some((d) => d.toLowerCase().includes('bank'))) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: 'Aadhaar-linked DBT bank account ready',
+        reason: 'Aadhaar-seeded active bank account is available for DBT transfer.',
+        sourceCitation: defaultCitation,
+      };
+    }
+    if (profile.hasAadhaarSeededBank === false) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'NOT_SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: 'No Aadhaar-seeded bank account',
+        reason: 'Official DBT schemes require an active bank account linked with Aadhaar via NPCI.',
+        sourceCitation: defaultCitation,
+      };
+    }
+    return {
+      conditionIndex,
+      conditionText,
+      outcome: 'UNKNOWN',
+      isMandatory: true,
+      citizenInputSummary: 'Bank Aadhaar-seeding status not provided',
+      reason: 'Confirm that your bank account is active and seeded with Aadhaar (NPCI mapper).',
+      sourceCitation: defaultCitation,
+    };
+  }
 
   // 1. STATE / DOMICILE CRITERION
   if (
@@ -441,11 +605,30 @@ export function evaluateCondition(
     }
   }
 
-  // 2. INCOME CEILING CRITERION
-  const incomeRegex = /(?:income|family income|annual income|income ceiling)[^.]*?(?:rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:lakh|lac)/i;
+  // 2. INCOME CEILING CRITERION (supports OR ration card pathway & category-based MahaDBT thresholds)
+  const incomeRegex = /(?:income|family income|annual income|income ceiling|income thresholds?)[^.]*?(?:rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:lakh|lac)/i;
   const incMatch = lcond.match(incomeRegex);
   if (incMatch) {
-    const ceilingLakhs = parseFloat(incMatch[1]);
+    let ceilingLakhs = parseFloat(incMatch[1]);
+    // Support SC/ST Rs 2.5L vs EBC/OBC Rs 8L when casteCategory is provided
+    if (lcond.includes('2.5') && lcond.includes('8')) {
+      const cat = (profile.casteCategory || '').toLowerCase();
+      ceilingLakhs = cat === 'sc' || cat === 'st' ? 2.5 : 8.0;
+    }
+
+    // OR pathway: Orange or Yellow ration card satisfies Ladki Bahin income rule
+    if ((lcond.includes('orange or yellow ration card') || lcond.includes('yellow/orange')) && profile.hasRationCard === true) {
+      return {
+        conditionIndex,
+        conditionText,
+        outcome: 'SATISFIED',
+        isMandatory: true,
+        citizenInputSummary: 'Holds Yellow / Orange Ration Card',
+        reason: `Satisfies income requirement via the official Orange/Yellow Ration Card OR income under Rs ${ceilingLakhs} Lakh rule.`,
+        sourceCitation: defaultCitation,
+      };
+    }
+
     if (profile.annualIncomeLakhs === undefined) {
       return {
         conditionIndex,
@@ -830,7 +1013,8 @@ export function evaluateCondition(
 
 export async function evaluatePersonalizedEligibility(
   scheme: GovernmentScheme,
-  rawProfile: any
+  rawProfile: any,
+  language: 'en' | 'hi' | 'mr' = 'en'
 ): Promise<DetailedEligibilityAssessment> {
   // 1. Sanitize & enforce zero sensitive data
   const sanitization = sanitizeAndValidateProfile(rawProfile);
@@ -841,11 +1025,45 @@ export async function evaluatePersonalizedEligibility(
 
   // 2. Evaluate all conditions independently
   const conditions = scheme.eligibilityConditions || [];
+
+  // Safeguard: If official eligibility criteria could not be retrieved, never guess!
+  if (conditions.length === 0) {
+    const missingMsg =
+      language === 'mr'
+        ? 'या योजनेचे अधिकृत पात्रता निकष अद्याप उपलब्ध स्रोतांमधून तपासले गेलेले नाहीत. कृपया अधिकृत सरकारी पोर्टलवरून पात्रतेची खात्री करा.'
+        : language === 'hi'
+        ? 'इस योजना के आधिकारिक पात्रता मानदंड अभी उपलब्ध सरकारी स्रोतों से प्राप्त नहीं हो सके हैं। कृपया आधिकारिक पोर्टल पर जांच करें।'
+        : 'Official eligibility criteria for this scheme could not yet be reliably retrieved from verified government sources. Please check the official government portal.';
+    return {
+      schemeId: scheme.id,
+      schemeName: scheme.schemeName,
+      overallStatus: 'INSUFFICIENT_INFORMATION',
+      summaryTitle:
+        language === 'mr'
+          ? 'पात्रता निकष उपलब्ध नाहीत'
+          : language === 'hi'
+          ? 'पात्रता मानदंड उपलब्ध नहीं हैं'
+          : 'Official Eligibility Criteria Unavailable',
+      summaryExplanation: missingMsg,
+      mandatoryDisclaimer:
+        'GovVerify AI provides informational guidance only. Official approval and final entitlement rest solely with the administering government authority.',
+      conditionBreakdown: [],
+      documentReadiness: {
+        totalRequired: 0,
+        availableCount: 0,
+        missingCount: 0,
+        validityCheckCount: 0,
+        checklist: [],
+      },
+      evaluatedAt: new Date().toISOString(),
+    };
+  }
+
   const conditionBreakdown: ConditionEvaluation[] = conditions.map((cond, idx) =>
-    evaluateCondition(cond, idx, profile, scheme)
+    evaluateCondition(cond, idx, profile, scheme, language)
   );
 
-  // 3. Determine Overall Finding
+  // 3. Determine Overall Finding (Unknown is NEVER treated as failed!)
   let overallStatus: OverallEligibilityStatus = 'POTENTIALLY_ELIGIBLE';
   let summaryTitle = '';
   let summaryExplanation = '';
@@ -859,23 +1077,49 @@ export async function evaluatePersonalizedEligibility(
 
   if (hasNotSatisfied) {
     overallStatus = 'CRITERIA_UNMET';
-    summaryTitle = 'Criteria Unmet Based on Provided Details';
     const failedConditions = conditionBreakdown.filter(
       (c) => c.isMandatory && c.outcome === 'NOT_SATISFIED'
     );
-    summaryExplanation = `Your profile does not satisfy ${failedConditions.length} mandatory statutory condition(s) for this scheme. Review the condition breakdown below for specific official reasons.`;
+    if (language === 'mr') {
+      summaryTitle = 'दिलेल्या माहितीनुसार काही अटी पूर्ण होत नाहीत';
+      summaryExplanation = `आपण दिलेल्या माहितीनुसार या योजनेच्या ${failedConditions.length} आवश्यक अटी पूर्ण होत नाहीत. खाली दिलेल्या प्रत्येक अटीचे कारण आणि अधिकृत स्रोत तपासा.`;
+    } else if (language === 'hi') {
+      summaryTitle = 'दी गई जानकारी के अनुसार कुछ शर्तें पूरी नहीं होतीं';
+      summaryExplanation = `आपकी दी गई जानकारी इस योजना की ${failedConditions.length} आवश्यक शर्त(ओं) को पूरा नहीं करती है। कृपया नीचे कारण और आधिकारिक स्रोत देखें।`;
+    } else {
+      summaryTitle = 'Criteria Unmet Based on Provided Details';
+      summaryExplanation = `Your profile does not satisfy ${failedConditions.length} mandatory condition(s) for this scheme. Review each condition and its official source below.`;
+    }
   } else if (hasUnknown) {
     overallStatus = 'INSUFFICIENT_INFORMATION';
-    summaryTitle = 'Information Incomplete to Confirm Eligibility';
     const unknownConditions = conditionBreakdown.filter(
       (c) => c.isMandatory && c.outcome === 'UNKNOWN'
     );
-    summaryExplanation = `Your profile is missing data for ${unknownConditions.length} official requirement(s). Provide the necessary details or consult the administering ministry portal before applying.`;
+    if (language === 'mr') {
+      summaryTitle = 'पात्रता तपासण्यासाठी अधिक माहिती आवश्यक आहे';
+      summaryExplanation = `${unknownConditions.length} अटींची माहिती अद्याप अपूर्ण आहे. कृपया उर्वरित माहिती द्या किंवा अधिकृत सरकारी पोर्टल तपासा.`;
+    } else if (language === 'hi') {
+      summaryTitle = 'पात्रता जांचने के लिए और जानकारी आवश्यक है';
+      summaryExplanation = `${unknownConditions.length} शर्त(ओं) की जानकारी अभी उपलब्ध नहीं है। कृपया बाकी जानकारी दें या आधिकारिक पोर्टल देखें।`;
+    } else {
+      summaryTitle = 'Information Incomplete to Confirm Eligibility';
+      summaryExplanation = `Details are still needed for ${unknownConditions.length} official requirement(s). Provide the missing details or check the official government portal.`;
+    }
   } else {
     overallStatus = 'POTENTIALLY_ELIGIBLE';
-    summaryTitle = 'Potentially Eligible Based on Preliminary Rules';
-    summaryExplanation =
-      'You meet all preliminary statutory criteria evaluated for this scheme. Final sanction remains subject to verification of original documents by the administering department.';
+    if (language === 'mr') {
+      summaryTitle = 'प्राथमिक निकषांनुसार संभाव्यतः पात्र';
+      summaryExplanation =
+        'आपण तपासलेल्या प्राथमिक अटी पूर्ण करत आहात. अंतिम मंजुरी मूळ कागदपत्रांच्या सरकारी पडताळणीनंतरच संबंधित विभाग देईल.';
+    } else if (language === 'hi') {
+      summaryTitle = 'प्राथमिक मानदंडों के अनुसार संभावित रूप से पात्र';
+      summaryExplanation =
+        'आप जांची गई प्राथमिक शर्तें पूरी करते हैं। अंतिम स्वीकृति मूल दस्तावेजों की सरकारी जांच के बाद संबंधित विभाग द्वारा ही दी जाती है।';
+    } else {
+      summaryTitle = 'Potentially Eligible Based on Preliminary Rules';
+      summaryExplanation =
+        'You appear to meet the checked eligibility rules based on your answers. Final approval is always decided by the government authority after checking your original documents.';
+    }
   }
 
   // 4. Document Readiness Evaluation

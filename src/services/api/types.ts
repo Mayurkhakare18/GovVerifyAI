@@ -182,10 +182,18 @@ export interface VoiceDocumentItem {
   title: string;
   department: string;
   url: string;
+  originalUrl?: string;
+  finalUrl?: string;
   domain: string;
   date?: string;
+  freshnessNote?: string;
   passage?: string;
   classification?: string;
+  sourceLabel?: 'Official Government Portal' | 'Government Notification' | 'Scheme Guidelines' | 'PIB Fact Check' | 'Government Press Release' | 'Supporting Reference';
+  linkStatus?: 'VERIFIED_WORKING' | 'REDIRECTED_WORKING' | 'BOT_PROTECTED' | 'SOFT_ERROR' | 'UNAVAILABLE' | 'REJECTED_UNSAFE' | 'UNCHECKED';
+  httpStatus?: number;
+  isPdf?: boolean;
+  linkWarning?: string;
   relevance: string;
   tier?: number;
 }
@@ -205,14 +213,16 @@ export interface VoiceRoadmapStep {
   description: string;
   isVerifiedSpecific: boolean;
   portalUrl?: string;
+  sourceTitle?: string;
 }
 
 export interface VoiceRoadmap {
   title: string;
   isSchemeSpecific: boolean;
   steps: VoiceRoadmapStep[];
-  checklist?: Array<{ documentName: string; authority: string; reason?: string }>;
+  checklist?: Array<{ documentName: string; authority: string; reason?: string; portalUrl?: string }>;
   officialPortalUrl?: string;
+  officialPortalStatus?: string;
 }
 
 export interface VoiceVerificationFinding {
@@ -229,6 +239,19 @@ export interface VoiceAssistantResponse {
   spokenResponse?: string;
   language: 'en' | 'hi' | 'mr';
   sessionState: VoiceAssistantSessionState;
+  resolvedScheme?: {
+    canonicalId: string;
+    schemeName: string;
+    commonName: string;
+    state?: string;
+    jurisdiction: 'CENTRAL' | 'STATE';
+    searchScope: string;
+  };
+  retrievedAt?: string;
+  isCached?: boolean;
+  retrievalWarning?: string;
+  insufficientEvidence?: boolean;
+  unavailableSources?: Array<{ title: string; url: string; linkStatus: string; warning?: string }>;
   schemes?: any[];
   progressiveEligibility?: {
     currentStep: number;

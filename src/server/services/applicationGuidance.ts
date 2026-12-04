@@ -18,6 +18,7 @@ import {
 } from './actionGuidance';
 import { generateContentWithFallback, getGeminiConfigStatus } from './gemini';
 import { classifyIndianAuthorityDomain } from './sourceDiscovery';
+import { VERIFIED_SOVEREIGN_SCHEMES, GovernmentScheme } from './schemeDiscovery';
 
 // ==============================================================================
 // 1. DATA CONTRACTS & TYPES
@@ -204,6 +205,7 @@ const SCHEME_ALIAS_MAP: Record<string, string> = {
   pmsuryaghar: 'pm-surya-ghar',
   'pm-rooftop-solar': 'pm-surya-ghar',
   'sch-ab-pmjay': 'ab-pmjay',
+  'sch-ayushman-pmjay': 'ab-pmjay',
   'ayushman-bharat': 'ab-pmjay',
   pmjay: 'ab-pmjay',
   'sch-atal-pension': 'atal-pension-yojana',
@@ -212,12 +214,23 @@ const SCHEME_ALIAS_MAP: Record<string, string> = {
   pmuy: 'pm-ujjwala',
   ujjwala: 'pm-ujjwala',
   'sch-nsp': 'national-scholarship-portal',
+  'sch-nsp-csss': 'national-scholarship-portal',
+  'sch-nsp-scholarship': 'national-scholarship-portal',
   nsp: 'national-scholarship-portal',
   'national-scholarship': 'national-scholarship-portal',
   'sch-pm-awas': 'pm-awas-yojana',
+  'sch-pm-awas-gramin': 'pm-awas-yojana',
   pmay: 'pm-awas-yojana',
   'pmay-g': 'pm-awas-yojana',
   'pmay-u': 'pm-awas-yojana',
+  'sch-mahadbt-scholarship': 'mahadbt-scholarship',
+  'sch-mahadbt': 'mahadbt-scholarship',
+  mahadbt: 'mahadbt-scholarship',
+  'mahadbt-scholarships': 'mahadbt-scholarship',
+  'sch-maha-shahu-maharaj': 'maha-shahu-maharaj',
+  'mahadbt-shahu-maharaj-scholarship': 'maha-shahu-maharaj',
+  'sch-maha-saur-pump': 'maha-solar-pump',
+  'maharashtra-saur-krushi-pump': 'maha-solar-pump',
 };
 
 // Additional verified schemes catalog (Maharashtra state + Central MSME)
@@ -247,12 +260,12 @@ const EXTENDED_SCHEMES_CATALOG: KnownServiceRecord[] = [
       'Aadhaar-linked active bank account.',
       'Not a taxpayer or permanent government employee family.',
     ],
-    officialInformationUrl: 'https://ladkibahin.maharashtra.gov.in',
-    officialPortalUrl: 'https://ladkibahin.maharashtra.gov.in',
-    applicationUrl: 'https://ladkibahin.maharashtra.gov.in',
+    officialInformationUrl: 'https://ladakibahin.maharashtra.gov.in/',
+    officialPortalUrl: 'https://ladakibahin.maharashtra.gov.in/',
+    applicationUrl: 'https://ladakibahin.maharashtra.gov.in/',
     portalTitle: 'Mukhyamantri Majhi Ladki Bahin Portal',
     applicationSteps: [
-      'Visit official portal ladkibahin.maharashtra.gov.in or authorized Nari Shakti Doot mobile application.',
+      'Visit official portal https://ladakibahin.maharashtra.gov.in/ or authorized Nari Shakti Doot mobile application.',
       'Register mobile number and complete OTP verification.',
       'Enter personal, Aadhaar, and family income details.',
       'Upload Maharashtra Domicile / 15-year Ration card and Bank passbook scan.',
@@ -324,8 +337,8 @@ const EXTENDED_SCHEMES_CATALOG: KnownServiceRecord[] = [
         issuingAuthorityOrType: 'Women and Child Development Department, Maharashtra',
         whereToObtain: {
           issuingAuthority: 'Women and Child Development Department, Maharashtra',
-          officialPortalOrOffice: 'ladkibahin.maharashtra.gov.in',
-          sourceUrl: 'https://ladkibahin.maharashtra.gov.in',
+          officialPortalOrOffice: 'ladakibahin.maharashtra.gov.in',
+          sourceUrl: 'https://ladakibahin.maharashtra.gov.in/',
           procedureSummary: 'Download from portal or obtain free copy from Anganwadi Kendra.',
         },
       },
@@ -518,19 +531,19 @@ const EXTENDED_SCHEMES_CATALOG: KnownServiceRecord[] = [
       'Annual family income not exceeding ₹8,00,000.',
       'Admitted through Centralized Admission Process (CAP) rounds.',
     ],
-    officialInformationUrl: 'https://mahadbt.maharashtra.gov.in',
-    officialPortalUrl: 'https://mahadbt.maharashtra.gov.in',
-    applicationUrl: 'https://mahadbt.maharashtra.gov.in/SchemeData/SchemeData?str=E9DDFA9703C3AE3A0C8DE0034606797D',
+    officialInformationUrl: 'https://mahadbt2.maharashtra.gov.in/en/college-student',
+    officialPortalUrl: 'https://mahadbt.maharashtra.gov.in/',
+    applicationUrl: 'https://mahadbt.maharashtra.gov.in/',
     portalTitle: 'MahaDBT Portal',
     applicationSteps: [
-      'Register on MahaDBT portal (mahadbt.maharashtra.gov.in) with Aadhaar authentication.',
-      'Create profile and fill personal, address, and family income details.',
+      'Register on official MahaDBT portal (https://mahadbt.maharashtra.gov.in/) with Aadhaar authentication.',
+      'Create profile and fill personal, address, domicile, caste, and family income details.',
       'Under Directorate of Higher Education, select Rajarshi Chhatrapati Shahu Maharaj scheme.',
       'Upload current-year Tahsildar income certificate, Maharashtra domicile, fee receipts, and marksheets.',
-      'Submit application and submit physical printout copy to college administration for verification.',
+      'Submit application and provide printout copy to your college scholarship section if required.',
     ],
     offlineSteps: [
-      'Submit physical signed application printout with original document photocopies to college nodal scholarship desk.',
+      'Submit signed application printout with original document photocopies to college nodal scholarship desk.',
     ],
     requiredDocuments: [
       {
@@ -568,15 +581,15 @@ const EXTENDED_SCHEMES_CATALOG: KnownServiceRecord[] = [
         whereToObtain: {
           issuingAuthority: 'Enrolled College / University',
           officialPortalOrOffice: 'College Administrative / Scholarship Section',
-          sourceUrl: 'https://mahadbt.maharashtra.gov.in',
+          sourceUrl: 'https://mahadbt2.maharashtra.gov.in/en/college-student',
           procedureSummary: 'Collect stamped fee receipt and bonafide from college administrative accounts desk.',
         },
       },
     ],
-    applicationDeadline: 'Annually notified on MahaDBT portal (typically July to December for odd session).',
+    applicationDeadline: null,
     applicationFees: 'No application fee on MahaDBT portal.',
     benefitFrequency: 'Per Academic Year',
-    trackingUrl: 'https://mahadbt.maharashtra.gov.in',
+    trackingUrl: 'https://mahadbt.maharashtra.gov.in/',
     trackingSteps: [
       'Login to MahaDBT student portal and navigate to "My Applied Schemes".',
       'Check scrutinizer status: College Clerk Approved -> Principal Approved -> DHE Joint Director Approved -> Disbursement Initiated.',
@@ -596,7 +609,204 @@ const EXTENDED_SCHEMES_CATALOG: KnownServiceRecord[] = [
     eligibilityCriteria: [],
     followUpAnswers: {},
   },
+  {
+    id: 'mahadbt-scholarship',
+    keywords: ['mahadbt', 'maha dbt', 'mahadbt scholarship', 'post matric maharashtra', 'महाडीबीटी'],
+    schemeOrServiceName: 'Maharashtra Direct Benefit Transfer (MahaDBT) Post-Matric Scholarship Schemes',
+    alternativeNamesOrAbbreviations: ['MahaDBT', 'MahaDBT Portal', 'Post-Matric Scholarship Maharashtra'],
+    departmentOrMinistry: 'Government of Maharashtra (Higher & Technical Education, Social Justice, Tribal, OBC Welfare Departments)',
+    jurisdiction: 'STATE',
+    stateOrUtName: 'Maharashtra',
+    shortDescription:
+      'Official Maharashtra State Direct Benefit Transfer portal hosting post-matric scholarships, tuition fee reimbursement, and maintenance allowances.',
+    benefitsDescription:
+      '50% to 100% tuition and exam fee reimbursement and maintenance allowance depending on student category and scheme rules.',
+    whoMayQualify: [
+      'Domicile resident of Maharashtra enrolled in a recognized post-SSC / post-HSC course.',
+      'Annual family income within the scheme limit (up to ₹8 Lakh for EBC/OBC/SEBC; up to ₹2.5 Lakh for SC/ST schemes).',
+      'Bank account seeded with Aadhaar (NPCI DBT mapped).',
+    ],
+    officialInformationUrl: 'https://mahadbt2.maharashtra.gov.in/en/college-student',
+    officialPortalUrl: 'https://mahadbt.maharashtra.gov.in/',
+    applicationUrl: 'https://mahadbt.maharashtra.gov.in/',
+    portalTitle: 'MahaDBT Official Portal',
+    applicationSteps: [
+      'Open official portal https://mahadbt.maharashtra.gov.in/ and select Post-Matric Scholarship.',
+      'Register using your Aadhaar number and complete OTP/biometric e-KYC.',
+      'Complete your 100% profile: Personal, Income, Domicile, Caste, and Current Qualification details.',
+      'Navigate to "All Schemes", select your eligible Maharashtra Government scholarship, and upload required documents.',
+      'Submit the application, save your Application ID, and track verification progress under "My Applied Schemes".',
+    ],
+    offlineSteps: [
+      'Visit your college scholarship clerk with your MahaDBT printout and original certificates if requested for institute verification.',
+    ],
+    requiredDocuments: [
+      {
+        id: 'doc-domicile-mahadbt',
+        name: 'Maharashtra Domicile Certificate',
+        description: 'Official proof of residency in Maharashtra.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Revenue Department / Tahsildar, Government of Maharashtra',
+        whereToObtain: {
+          issuingAuthority: 'Revenue Department, Government of Maharashtra',
+          officialPortalOrOffice: 'Aaple Sarkar (https://aaplesarkar.mahaonline.gov.in)',
+          sourceUrl: 'https://aaplesarkar.mahaonline.gov.in',
+          procedureSummary: 'Apply online via Aaple Sarkar portal or local Maha e-Seva Kendra.',
+        },
+      },
+      {
+        id: 'doc-income-mahadbt',
+        name: 'Current FY Income Certificate',
+        description: 'Competent authority income certificate showing family annual income.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Tahsildar / Revenue Authority',
+        whereToObtain: {
+          issuingAuthority: 'Tahsildar / Revenue Department',
+          officialPortalOrOffice: 'Aaple Sarkar (https://aaplesarkar.mahaonline.gov.in)',
+          sourceUrl: 'https://aaplesarkar.mahaonline.gov.in',
+          procedureSummary: 'Apply via Aaple Sarkar or local Tehsil CSC center.',
+        },
+      },
+      {
+        id: 'doc-caste-mahadbt',
+        name: 'Caste & Caste Validity Certificate (If Applicable)',
+        description: 'Required for SC, ST, OBC, VJNT, SBC, SEBC category scholarship schemes.',
+        isMandatory: false,
+        issuingAuthorityOrType: 'Sub-Divisional Officer / Caste Scrutiny Committee',
+        whereToObtain: {
+          issuingAuthority: 'Social Justice / Tribal Welfare Scrutiny Committee',
+          officialPortalOrOffice: 'Aaple Sarkar / BARTI CCVIS',
+          sourceUrl: 'https://barti.maharashtra.gov.in',
+          procedureSummary: 'Obtain Caste Certificate from SDO and Validity Certificate from Scrutiny Committee.',
+        },
+      },
+      {
+        id: 'doc-college-mahadbt',
+        name: 'College Admission / CAP Allotment Letter, Fee Receipt & Marksheet',
+        description: 'Proof of current course enrollment and previous academic results.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'Enrolled College / CET Cell / Examination Board',
+        whereToObtain: {
+          issuingAuthority: 'Enrolled College / Institution',
+          officialPortalOrOffice: 'College Administrative Desk / mahadbt2.maharashtra.gov.in',
+          sourceUrl: 'https://mahadbt2.maharashtra.gov.in/en/college-student',
+          procedureSummary: 'Collect official fee receipt, bonafide, and CAP allotment copy from your college.',
+        },
+      },
+      {
+        id: 'doc-bank-mahadbt',
+        name: 'Aadhaar Card & Aadhaar-Seeded Bank Account (NPCI)',
+        description: 'Active bank account linked to Aadhaar for Direct Benefit Transfer.',
+        isMandatory: true,
+        issuingAuthorityOrType: 'UIDAI & Scheduled Bank',
+        whereToObtain: {
+          issuingAuthority: 'Home Bank Branch / UIDAI',
+          officialPortalOrOffice: 'https://myaadhaar.uidai.gov.in',
+          sourceUrl: 'https://myaadhaar.uidai.gov.in',
+          procedureSummary: 'Verify NPCI Aadhaar-bank seeding with your bank branch.',
+        },
+      },
+    ],
+    applicationDeadline: null,
+    applicationFees: 'No application fee charged by the Government on MahaDBT.',
+    benefitFrequency: 'Per Academic Year',
+    trackingUrl: 'https://mahadbt.maharashtra.gov.in/',
+    trackingSteps: [
+      'Login at https://mahadbt.maharashtra.gov.in/ and open "My Applied Schemes".',
+      'Check verification status under Approved, Under Scrutiny, Sent Back for Correction, or Fund Disbursed.',
+    ],
+    approvalStages: [
+      { stageNumber: 1, stageName: 'Institute / College Verification', responsibleEntity: 'College Nodal Officer / Principal', description: 'Verification of enrollment, attendance, and uploaded documents' },
+      { stageNumber: 2, stageName: 'Department Scrutiny', responsibleEntity: 'Concerned State Directorate (DHE/DTE/SJSA/Tribal)', description: 'Statutory scrutiny of income and category criteria' },
+      { stageNumber: 3, stageName: 'DBT Voucher & Disbursement', responsibleEntity: 'MahaDBT / State Treasury / PFMS', description: 'Direct bank transfer to Aadhaar-seeded student bank account' },
+    ],
+    grievanceOrContact: {
+      helplinePhone: '022-49150800',
+      grievancePortalName: 'MahaDBT Helpdesk / Aaple Sarkar Grievance',
+      grievancePortalUrl: 'https://mahadbt2.maharashtra.gov.in/en/college-student',
+    },
+    eligibilityCriteria: [],
+    followUpAnswers: {},
+  },
 ];
+
+function adaptGovernmentSchemeToServiceRecord(s: GovernmentScheme): KnownServiceRecord {
+  const jurisdictionMap: Record<string, 'CENTRAL' | 'STATE'> = {
+    CENTRAL: 'CENTRAL',
+    STATE: 'STATE',
+  };
+  return {
+    id: s.id,
+    keywords: [
+      s.id,
+      s.slug,
+      s.schemeName.toLowerCase(),
+      ...(s.shortName ? [s.shortName.toLowerCase()] : []),
+    ],
+    schemeOrServiceName: s.schemeName,
+    alternativeNamesOrAbbreviations: s.shortName ? [s.shortName] : [],
+    departmentOrMinistry: s.administeringMinistry,
+    jurisdiction: jurisdictionMap[s.jurisdiction] || 'CENTRAL',
+    stateOrUtName: s.state,
+    shortDescription: s.description,
+    benefitsDescription: s.benefits,
+    whoMayQualify: s.eligibilityConditions || [],
+    officialInformationUrl: s.officialUrl,
+    officialPortalUrl: s.applicationProcedure?.officialPortalUrl || s.officialUrl,
+    applicationUrl: s.applicationProcedure?.officialPortalUrl || s.officialUrl,
+    portalTitle: `${s.shortName || s.schemeName} Official Portal`,
+    applicationSteps: s.applicationProcedure?.steps || [],
+    offlineSteps: s.applicationProcedure?.mode === 'OFFLINE' ? s.applicationProcedure.steps : undefined,
+    requiredDocuments: (s.requiredDocuments || []).map((docName, idx) => ({
+      id: `${s.id}-doc-${idx + 1}`,
+      name: docName,
+      description: `Official ${docName} verified against ${s.shortName || s.schemeName} guidelines.`,
+      issuingAuthorityOrType: 'Competent Issuing Authority / State e-District / CSC',
+      isMandatory: true,
+      whereToObtain: {
+        issuingAuthority: 'Competent Issuing Authority / State e-District / CSC',
+        officialPortalOrOffice: s.officialUrl,
+        sourceUrl: s.officialUrl,
+        procedureSummary: `Obtain or update ${docName} from the authorized issuing office before applying.`,
+      },
+    })),
+    applicationDeadline: null,
+    applicationFees: 'No official processing fee for direct online submission.',
+    trackingUrl: s.applicationProcedure?.officialPortalUrl || s.officialUrl,
+    trackingSteps: [
+      `Open the official portal (${s.applicationProcedure?.officialPortalUrl || s.officialUrl}).`,
+      'Sign in using your registered citizen credentials or application reference number.',
+      'Check the application status / DBT disbursement section for verification remarks.',
+    ],
+    approvalStages: [
+      {
+        stageNumber: 1,
+        stageName: 'Application Submission & Receipt',
+        responsibleEntity: s.administeringMinistry,
+        description: 'Citizen submits form and supporting documents on official portal.',
+      },
+      {
+        stageNumber: 2,
+        stageName: 'Departmental Scrutiny & Verification',
+        responsibleEntity: s.department || s.administeringMinistry,
+        description: 'Nodal officers verify eligibility criteria and certificates.',
+      },
+      {
+        stageNumber: 3,
+        stageName: 'Sanction & Benefit Release',
+        responsibleEntity: s.administeringMinistry,
+        description: 'Sanction approval and DBT / benefit delivery to eligible beneficiary.',
+      },
+    ],
+    grievanceOrContact: {
+      helplinePhone: 'National Citizen Helpline: 1800-11-4000',
+      grievancePortalName: 'Official Portal & CPGRAMS',
+      grievancePortalUrl: 'https://pgportal.gov.in',
+    },
+    eligibilityCriteria: [],
+    followUpAnswers: {},
+  };
+}
 
 export function findSupportedScheme(schemeIdOrQuery: string): KnownServiceRecord | null {
   if (!schemeIdOrQuery || typeof schemeIdOrQuery !== 'string') return null;
@@ -620,23 +830,44 @@ export function findSupportedScheme(schemeIdOrQuery: string): KnownServiceRecord
   );
   if (knownMatch) return knownMatch;
 
-  // 3. Fallback partial title match
-  return (
-    KNOWN_SOVEREIGN_SCHEMES.find((s) =>
-      s.schemeOrServiceName.toLowerCase().includes(normalized)
-    ) || null
+  // 3. Fallback partial title match in KNOWN_SOVEREIGN_SCHEMES
+  const partialKnown = KNOWN_SOVEREIGN_SCHEMES.find((s) =>
+    s.schemeOrServiceName.toLowerCase().includes(normalized)
   );
+  if (partialKnown) return partialKnown;
+
+  // 4. Fallback to full verified scheme discovery catalog (prevents 404 on valid catalog schemes)
+  const catalogMatch = VERIFIED_SOVEREIGN_SCHEMES.find(
+    (s) =>
+      s.id.toLowerCase() === canonicalId ||
+      s.slug.toLowerCase() === canonicalId ||
+      s.id.toLowerCase() === normalized ||
+      s.slug.toLowerCase() === normalized ||
+      s.schemeName.toLowerCase().includes(normalized) ||
+      (s.shortName && s.shortName.toLowerCase() === normalized)
+  );
+  if (catalogMatch) {
+    return adaptGovernmentSchemeToServiceRecord(catalogMatch);
+  }
+
+  return null;
 }
 
 // ==============================================================================
 // 3. APPLICATION ROADMAP GENERATION SERVICE (STEP 2)
 // ==============================================================================
 
-const MANDATORY_STATUTORY_DISCLAIMER =
-  'GovVerify AI is an independent informational platform, not a government department or statutory authority. We provide verified procedural guidance from published official gazettes. We do not process government applications, collect portal credentials, or guarantee scheme entitlement.';
+const MANDATORY_STATUTORY_DISCLAIMER_BY_LANG = {
+  en: 'GovVerify AI is an independent informational platform, not a government department or statutory authority. We provide verified procedural guidance from published official gazettes. We do not process government applications, collect portal credentials, or guarantee scheme entitlement.',
+  hi: 'GovVerify AI एक स्वतंत्र सूचना मंच है, कोई सरकारी विभाग नहीं। हम केवल आधिकारिक राजपत्रों व सरकारी पोर्टल से सत्यापित आवेदन मार्गदर्शन प्रदान करते हैं। हम आवेदन जमा नहीं करते, पासवर्ड नहीं मांगते और लाभ की गारंटी नहीं देते।',
+  mr: 'GovVerify AI हे एक स्वतंत्र माहिती व्यासपीठ आहे, कोणतेही सरकारी कार्यालय नाही. आम्ही केवळ अधिकृत शासन निर्णय व पोर्टलवरून सत्यापित प्रक्रिया मार्गदर्शन देतो. आम्ही अर्ज भरत नाही किंवा पासवर्ड मागत नाही.',
+};
+
+const MANDATORY_STATUTORY_DISCLAIMER = MANDATORY_STATUTORY_DISCLAIMER_BY_LANG.en;
 
 export async function getApplicationRoadmap(
-  schemeId: string
+  schemeId: string,
+  language: 'en' | 'hi' | 'mr' = 'en'
 ): Promise<ApplicationRoadmapData | null> {
   const scheme = findSupportedScheme(schemeId);
 
@@ -721,7 +952,12 @@ export async function getApplicationRoadmap(
   }));
 
   // Citations
-  const domain = new URL(scheme.officialPortalUrl).hostname;
+  let domain = 'gov.in';
+  try {
+    domain = new URL(scheme.officialPortalUrl).hostname;
+  } catch {
+    domain = 'gov.in';
+  }
   const sourceCitations: SourceCitation[] = [
     {
       title: `${scheme.schemeOrServiceName} Official Portal & Guidelines`,
@@ -731,6 +967,64 @@ export async function getApplicationRoadmap(
     },
   ];
 
+  const isHi = language === 'hi';
+  const isMr = language === 'mr';
+
+  const startDateLocalized = (scheme as any).applicationStartDate || (
+    scheme.id.includes('scholarship')
+      ? (isMr ? 'सध्याच्या शैक्षणिक वर्षाच्या तारखांसाठी अधिकृत पोर्टल तपासा' : isHi ? 'वर्तमान शैक्षणिक वर्ष की तिथियों के लिए आधिकारिक पोर्टल देखें' : 'Check official portal for current academic year opening date')
+      : (isMr ? 'नियमित / खुली नोंदणी' : isHi ? 'निरंतर / खुला पंजीकरण' : 'Continuous / Open Enrollment')
+  );
+
+  const endDateLocalized = scheme.applicationDeadline || (
+    isMr
+      ? 'अंतिम तारखेसाठी अधिकृत पोर्टल तपासा (कायमस्वरूपी निश्चित तारीख नाही)'
+      : isHi
+      ? 'अंतिम तिथि के लिए आधिकारिक पोर्टल देखें (स्थिर तिथि घोषित नहीं)'
+      : 'Check official portal for current closing deadline (not fixed in static reference)'
+  );
+
+  const windowNoteLocalized = scheme.id.includes('mahadbt') || scheme.id.includes('shahu')
+    ? (isMr
+        ? `MahaDBT प्रत्येक शैक्षणिक वर्षाच्या अर्ज व नूतनीकरणाच्या तारखा mahadbt.maharashtra.gov.in वर थेट जाहीर करते.${scheme.applicationDeadline ? ` (${scheme.applicationDeadline})` : ''}`
+        : isHi
+        ? `MahaDBT प्रत्येक शैक्षणिक वर्ष के लिए आवेदन और नवीनीकरण तिथियां सीधे mahadbt.maharashtra.gov.in पर घोषित करता है।${scheme.applicationDeadline ? ` (${scheme.applicationDeadline})` : ''}`
+        : `MahaDBT announces application and renewal dates per academic year directly on mahadbt.maharashtra.gov.in.${scheme.applicationDeadline ? ` ${scheme.applicationDeadline}` : ''}`)
+    : scheme.id.includes('national-scholarship')
+    ? (isMr
+        ? `NSP दरवर्षी शैक्षणिक वर्षानुसार scholarships.gov.in वर अर्जाच्या तारखा जाहीर करते.${scheme.applicationDeadline ? ` (${scheme.applicationDeadline})` : ''}`
+        : isHi
+        ? `NSP प्रतिवर्ष शैक्षणिक वर्ष के अनुसार scholarships.gov.in पर आवेदन की तिथियां घोषित करता है।${scheme.applicationDeadline ? ` (${scheme.applicationDeadline})` : ''}`
+        : `NSP announces annual academic year opening and closing windows on scholarships.gov.in.${scheme.applicationDeadline ? ` (${scheme.applicationDeadline})` : ''}`)
+    : scheme.applicationDeadline
+    ? `${isMr ? 'अधिकृत अंतिम तारीख' : isHi ? 'आधिकारिक अंतिम तिथि' : 'Official deadline stated as'}: ${scheme.applicationDeadline}`
+    : (isMr
+        ? 'अर्जाच्या तारखा संबंधित योजनेच्या अधिकृत पोर्टलवरील सूचनांनुसार असतात.'
+        : isHi
+        ? 'आवेदन की तिथियां योजना पोर्टल पर प्रकाशित आधिकारिक अधिसूचनाओं द्वारा निर्धारित होती हैं।'
+        : 'Application dates are governed by official notifications published on the scheme portal.');
+
+  const prepInstructionsLocalized = isMr
+    ? [
+        'तुमच्या आधार कार्ड आणि सर्व प्रमाणपत्रांवर तुमचे नाव आणि जन्मतारीख तंतोतंत सारखी असल्याची खात्री करा.',
+        'DBT लाभासाठी तुमचे बँक खाते NPCI / आधार सीडिंगशी जोडलेले असल्याची बँकेतून खात्री करा.',
+        'ऑनलाइन अर्ज सुरू करण्यापूर्वी सध्याच्या आर्थिक वर्षाचे उत्पन्नाचे प्रमाणपत्र अद्ययावत करा.',
+        'सर्व कागदपत्रांच्या स्पष्ट PDF प्रती (2MB पेक्षा कमी) तयार ठेवा.',
+      ]
+    : isHi
+    ? [
+        'सुनिश्चित करें कि आपके आधार कार्ड और सभी प्रमाणपत्रों में आपका नाम और जन्मतिथि बिल्कुल समान हों।',
+        'डीबीटी (DBT) लाभ के लिए अपने बैंक खाते की आधार और NPCI मैपर सीडिंग की पुष्टि करें।',
+        'ऑनलाइन आवेदन शुरू करने से पहले वर्तमान वित्तीय वर्ष का आय प्रमाणपत्र नवीनीकृत कर लें।',
+        'फॉर्म भरने से पहले सभी दस्तावेज़ों की स्पष्ट PDF प्रतियां (2MB से कम) तैयार रखें।',
+      ]
+    : [
+        'Ensure your name and date of birth match exactly across your Aadhaar card and supporting certificates.',
+        'For direct benefit transfer (DBT) schemes, confirm with your bank branch that your account is linked to the NPCI mapper.',
+        'Renew financial-year certificates (such as Income Certificates) before starting your online submission.',
+        'Keep digitized copies in PDF format under 2MB ready on your device before filling the online form.',
+      ];
+
   return {
     schemeId: scheme.id,
     schemeName: scheme.schemeOrServiceName,
@@ -739,26 +1033,17 @@ export async function getApplicationRoadmap(
     officialApplicationPortal,
     isApplicationPortalVerified: portalValidation.isValid,
     applicationStartAndEndDates: {
-      startDate: (scheme as any).applicationStartDate || (scheme.id.includes('scholarship') ? 'Annual Academic Cycle (July/August)' : 'Continuous / Open Enrollment'),
-      endDate: scheme.applicationDeadline || (scheme.id.includes('scholarship') ? 'Typically October/November of academic year' : 'No closing deadline specified in official notification'),
-      isVerified: true,
-      note: scheme.id.includes('scholarship')
-        ? `NSP annual academic year cycle: ${scheme.applicationDeadline || 'open for current academic year on scholarships.gov.in'}`
-        : scheme.applicationDeadline
-        ? `Official deadline stated as: ${scheme.applicationDeadline}`
-        : 'Scheme operates on continuous rolling enrollment subject to budget availability.',
+      startDate: startDateLocalized,
+      endDate: endDateLocalized,
+      isVerified: Boolean(scheme.applicationDeadline),
+      note: windowNoteLocalized,
     },
     stepByStepInstructions: {
       online: scheme.applicationSteps || [],
       offline: scheme.offlineSteps || [],
     },
     requiredDocuments,
-    documentPreparationInstructions: [
-      'Ensure your name and date of birth match exactly across your Aadhaar card and supporting certificates.',
-      'For direct benefit transfer (DBT) schemes, confirm with your bank branch that your account is linked to the NPCI mapper.',
-      'Renew financial-year certificates (such as Income Certificates) before starting your online submission.',
-      'Keep digitized copies in PDF format under 2MB ready on your device before filling the online form.',
-    ],
+    documentPreparationInstructions: prepInstructionsLocalized,
     submissionAuthority: scheme.departmentOrMinistry,
     verificationAndApprovalProcess: approvalProcess,
     officialContactAndGrievance: scheme.grievanceOrContact || {
@@ -767,7 +1052,7 @@ export async function getApplicationRoadmap(
       grievancePortalUrl: 'https://pgportal.gov.in',
     },
     sourceCitations,
-    statutoryDisclaimer: MANDATORY_STATUTORY_DISCLAIMER,
+    statutoryDisclaimer: MANDATORY_STATUTORY_DISCLAIMER_BY_LANG[language] || MANDATORY_STATUTORY_DISCLAIMER,
   };
 }
 
@@ -777,14 +1062,15 @@ export async function getApplicationRoadmap(
 
 export async function getDocumentPreparationChecklist(
   schemeId: string,
-  citizenDeclaredReadyIds: string[] = []
+  citizenDeclaredReadyIds: string[] = [],
+  language: 'en' | 'hi' | 'mr' = 'en'
 ): Promise<DocumentChecklistResult> {
   const scheme = findSupportedScheme(schemeId);
   if (!scheme) {
     throw new Error(`Scheme "${schemeId}" not found in verified registry.`);
   }
 
-  const roadmap = await getApplicationRoadmap(scheme.id);
+  const roadmap = await getApplicationRoadmap(scheme.id, language);
   if (!roadmap) {
     throw new Error(`Roadmap for scheme "${schemeId}" could not be generated.`);
   }
@@ -933,7 +1219,8 @@ export async function getApplicationProcessNavigator(
 
 export async function getApplicationStatusGuidance(
   schemeId: string,
-  currentStatus: GuidanceApplicationStatus = 'NOT_STARTED'
+  currentStatus: GuidanceApplicationStatus = 'NOT_STARTED',
+  language: 'en' | 'hi' | 'mr' = 'en'
 ): Promise<StatusGuidanceResult> {
   const scheme = findSupportedScheme(schemeId);
   if (!scheme) {

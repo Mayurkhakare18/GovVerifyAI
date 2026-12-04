@@ -49,7 +49,7 @@ export const ApplicationAssistanceModal: React.FC<ApplicationAssistanceModalProp
   isOpen,
   onClose,
 }) => {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'roadmap' | 'documents' | 'status' | 'assistant'>(
     initialTab
   );
@@ -71,9 +71,9 @@ export const ApplicationAssistanceModal: React.FC<ApplicationAssistanceModalProp
     setError(null);
 
     Promise.all([
-      schemeApi.getApplicationRoadmap(schemeId),
-      schemeApi.getDocumentChecklist(schemeId, readyDocIds),
-      schemeApi.getStatusGuidance(schemeId, 'NOT_STARTED'),
+      schemeApi.getApplicationRoadmap(schemeId, language),
+      schemeApi.getDocumentChecklist(schemeId, readyDocIds, language),
+      schemeApi.getStatusGuidance(schemeId, 'NOT_STARTED', language),
     ])
       .then(([rm, cl, sg]) => {
         if (!isMounted) return;
@@ -91,7 +91,7 @@ export const ApplicationAssistanceModal: React.FC<ApplicationAssistanceModalProp
     return () => {
       isMounted = false;
     };
-  }, [isOpen, schemeId]);
+  }, [isOpen, schemeId, language]);
 
   // Handle document toggle
   const handleToggleDocumentReady = async (docId: string, isReady: boolean) => {
@@ -102,7 +102,7 @@ export const ApplicationAssistanceModal: React.FC<ApplicationAssistanceModalProp
     setReadyDocIds(updatedIds);
 
     try {
-      const updatedChecklist = await schemeApi.getDocumentChecklist(schemeId, updatedIds);
+      const updatedChecklist = await schemeApi.getDocumentChecklist(schemeId, updatedIds, language);
       setChecklist(updatedChecklist);
     } catch {
       // Optimistic state preserved
@@ -112,7 +112,7 @@ export const ApplicationAssistanceModal: React.FC<ApplicationAssistanceModalProp
   // Handle status change
   const handleStatusChange = async (newStatus: string) => {
     try {
-      const updated = await schemeApi.getStatusGuidance(schemeId, newStatus);
+      const updated = await schemeApi.getStatusGuidance(schemeId, newStatus, language);
       setStatusGuidance(updated);
     } catch {
       // Retain existing

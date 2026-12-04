@@ -9,7 +9,16 @@ dotenv.config();
 import { GoogleGenAI } from '@google/genai';
 
 /**
- * Validates Gemini API configuration status.
+ * Redacts potential API credentials from error strings before logging.
+ */
+function redactGeminiSecrets(msg: string): string {
+  return (msg || '')
+    .replace(/AIza[0-9A-Za-z_-]{10,}/g, 'AIza[REDACTED]')
+    .replace(/tvly-[0-9A-Za-z_-]{6,}/g, 'tvly-[REDACTED]');
+}
+
+/**
+ * Validates Gemini API configuration status without exposing secrets.
  */
 export function getGeminiConfigStatus(): {
   isConfigured: boolean;
@@ -33,7 +42,6 @@ let geminiClientInstance: GoogleGenAI | null = null;
 
 /**
  * Returns a configured GoogleGenAI SDK client instance.
- * Conforms strictly to @google/genai guidelines with 'aistudio-build' telemetry.
  */
 export function getGeminiClient(): GoogleGenAI {
   const status = getGeminiConfigStatus();
@@ -43,7 +51,7 @@ export function getGeminiClient(): GoogleGenAI {
 
   if (!geminiClientInstance) {
     geminiClientInstance = new GoogleGenAI({
-      apiKey: process.env.GEMINI_API_KEY!,
+      apiKey: process.env.GEMINI_API_KEY!.trim(),
       httpOptions: {
         headers: {
           'User-Agent': 'aistudio-build',
@@ -55,49 +63,62 @@ export function getGeminiClient(): GoogleGenAI {
   return geminiClientInstance;
 }
 
-export const GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+export const GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 export const GEMINI_FALLBACK_MODELS = [
   GEMINI_FLASH_MODEL,
-  'gemini-3.5-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-3.8-flash',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 
 /**
- * Resilient content generation with automatic model fallback on HTTP 429 / RESOURCE_EXHAUSTED.
+ * Resilient content generation with strict per-attempt timeout and automatic model fallback.
+ * Prevents single slow/stalled model requests from exceeding Vercel serverless execution limits.
  */
-export async function generateContentWithFallback(
-  params: {
-    model?: string;
-    contents: any;
-    config?: any;
-  }
-) {
+export async function generateContentWithFallback(params: {
+  model?: string;
+  contents: any;
+  config?: any;
+  timeoutMs?: number;
+}) {
   const gemini = getGeminiClient();
+  const perAttemptTimeoutMs = params.timeoutMs || 10000;
   const modelsToTry = [
     params.model || GEMINI_FLASH_MODEL,
-    'gemini-3.5-flash-lite',
-    'gemini-3.5-flash',
-    'gemini-3.8-flash',
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
   ].filter((m, i, arr) => arr.indexOf(m) === i);
 
   let lastError: any = null;
 
   for (const model of modelsToTry) {
     try {
-      return await gemini.models.generateContent({
-        ...params,
-        model,
-      });
+      const timeoutPromise = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error(`Gemini model ${model} timed out after ${perAttemptTimeoutMs}ms`)), perAttemptTimeoutMs)
+      );
+
+      const { timeoutMs: _t, ...sdkParams } = params;
+      return await Promise.race([
+        gemini.models.generateContent({
+          ...sdkParams,
+          model,
+        }),
+        timeoutPromise,
+      ]);
     } catch (err: any) {
       lastError = err;
-      const errMsg = String(err.message || err);
+      const errMsg = redactGeminiSecrets(String(err?.message || err));
       const isRetriable =
-        err.status === 429 ||
-        err.status === 503 ||
+        err?.status === 429 ||
+        err?.status === 503 ||
+        err?.status === 404 ||
         errMsg.includes('429') ||
         errMsg.includes('503') ||
+        errMsg.includes('404') ||
+        errMsg.includes('not found') ||
+        errMsg.includes('timed out') ||
         errMsg.includes('RESOURCE_EXHAUSTED') ||
         errMsg.includes('UNAVAILABLE') ||
         errMsg.includes('high demand') ||
@@ -106,16 +127,14 @@ export async function generateContentWithFallback(
 
       if (isRetriable) {
         console.warn(
-          `[GovVerify AI] Gemini model ${model} unavailable or quota exhausted (${err.status || 'error'}). Attempting fallback model...`
+          `[GovVerify AI] Gemini model ${model} unavailable/slow (${err?.status || 'notice'}). Trying next model...`
         );
-        // Short pause before attempting next model to avoid rapid-fire quota hammering
-        await new Promise((resolve) => setTimeout(resolve, 350));
+        await new Promise((resolve) => setTimeout(resolve, 150));
         continue;
       }
-      throw err;
+      throw new Error(errMsg);
     }
   }
 
-  throw lastError;
+  throw new Error(redactGeminiSecrets(String(lastError?.message || lastError || 'Gemini generation failed')));
 }
-

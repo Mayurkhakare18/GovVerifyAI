@@ -130,6 +130,37 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                 >
                   <p className="whitespace-pre-wrap">{msg.content}</p>
 
+                  {/* Visible Insufficient Evidence / Retrieval Warning Banner */}
+                  {!isUser && (assistantResponse?.insufficientEvidence || assistantResponse?.retrievalWarning) && (
+                    <div className="mt-2.5 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] flex items-start gap-2">
+                      <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                      <span>
+                        {assistantResponse?.retrievalWarning ||
+                          (language === 'mr'
+                            ? 'या प्रश्नासाठी पुरेसे अधिकृत सरकारी पुरावे उपलब्ध होऊ शकले नाहीत.'
+                            : language === 'hi'
+                            ? 'इस प्रश्न के लिए पर्याप्त आधिकारिक सरकारी प्रमाण उपलब्ध नहीं हो सका।'
+                            : 'Insufficient verified government evidence was found to fully confirm this request.')}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Explicit Retrieval Timestamp */}
+                  {!isUser && assistantResponse?.retrievedAt && (
+                    <div className="mt-2 text-[10px] text-slate-500 flex items-center gap-1">
+                      <Calendar className="w-3 h-3 text-slate-400" />
+                      <span>
+                        {language === 'mr'
+                          ? 'माहिती संकलित:'
+                          : language === 'hi'
+                          ? 'जानकारी प्राप्त:'
+                          : 'Information retrieved on:'}{' '}
+                        {new Date(assistantResponse.retrievedAt).toLocaleString()}
+                        {assistantResponse.isCached ? ' (Cached reference)' : ''}
+                      </span>
+                    </div>
+                  )}
+
                   {/* Audio Player for Assistant Messages */}
                   {!isUser && msg.assistantResponse?.spokenText && (
                     <div className="pt-2 mt-2 border-t border-brand-border/40">
@@ -335,12 +366,44 @@ export const VoiceConversationPanel: React.FC<VoiceConversationPanelProps> = ({
                               <h5 className="text-xs font-bold text-brand-navy leading-snug">
                                 {doc.title}
                               </h5>
-                              {doc.classification && (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-100 text-blue-800 shrink-0">
-                                  {doc.classification}
-                                </span>
-                              )}
+                              <div className="flex items-center gap-1 shrink-0">
+                                {(doc.sourceLabel || doc.classification) && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-blue-100 text-blue-800">
+                                    {doc.sourceLabel || doc.classification}
+                                  </span>
+                                )}
+                                {doc.isPdf && (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-purple-100 text-purple-800">
+                                    PDF
+                                  </span>
+                                )}
+                                {doc.linkStatus === 'VERIFIED_WORKING' || doc.linkStatus === 'REDIRECTED_WORKING' ? (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-emerald-100 text-emerald-800">
+                                    Verified Live
+                                  </span>
+                                ) : doc.linkStatus === 'UNAVAILABLE' || doc.linkStatus === 'SOFT_ERROR' ? (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-rose-100 text-rose-800">
+                                    Unavailable
+                                  </span>
+                                ) : doc.linkStatus === 'BOT_PROTECTED' ? (
+                                  <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-100 text-amber-800">
+                                    Browser Check
+                                  </span>
+                                ) : null}
+                              </div>
                             </div>
+
+                            {doc.linkWarning && (
+                              <div className="text-[10px] text-amber-800 bg-amber-50 px-2 py-1 rounded border border-amber-200">
+                                {doc.linkWarning}
+                              </div>
+                            )}
+
+                            {doc.freshnessNote && (
+                              <div className="text-[10px] text-slate-600 italic">
+                                {doc.freshnessNote}
+                              </div>
+                            )}
 
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-brand-slate">
                               <span className="flex items-center gap-1">

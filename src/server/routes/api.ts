@@ -2190,7 +2190,7 @@ apiRouter.post(
   rateLimiter(30, 60 * 1000),
   optionalAuth,
   async (req: Request, res: Response) => {
-    const { schemeId, citizenProfile } = req.body;
+    const { schemeId, citizenProfile, language } = req.body;
 
     if (!schemeId || typeof schemeId !== 'string' || schemeId.trim().length === 0) {
       return res.status(400).json({
@@ -2223,7 +2223,8 @@ apiRouter.post(
         });
       }
 
-      const assessment = await evaluatePersonalizedEligibility(scheme, citizenProfile);
+      const lang = language === 'hi' || language === 'mr' ? language : 'en';
+      const assessment = await evaluatePersonalizedEligibility(scheme, citizenProfile, lang);
 
       return res.status(200).json({
         success: true,
@@ -2272,7 +2273,9 @@ apiRouter.get(
     }
 
     try {
-      const roadmap = await getApplicationRoadmap(id);
+      const langParam = req.query.language || req.query.lang;
+      const language = langParam === 'hi' || langParam === 'mr' ? langParam : 'en';
+      const roadmap = await getApplicationRoadmap(id, language);
       if (!roadmap) {
         return res.status(404).json({
           error: 'SCHEME_NOT_FOUND',
@@ -2320,7 +2323,9 @@ apiRouter.get(
         }
       }
 
-      const checklist = await getDocumentPreparationChecklist(id, readyIds);
+      const langParam = req.query.language || req.query.lang;
+      const language = langParam === 'hi' || langParam === 'mr' ? langParam : 'en';
+      const checklist = await getDocumentPreparationChecklist(id, readyIds, language);
       if (!checklist) {
         return res.status(404).json({
           error: 'SCHEME_NOT_FOUND',
@@ -2421,7 +2426,9 @@ apiRouter.get(
     }
 
     try {
-      const guidance = await getApplicationStatusGuidance(id, status);
+      const langParam = req.query.language || req.query.lang;
+      const language = langParam === 'hi' || langParam === 'mr' ? langParam : 'en';
+      const guidance = await getApplicationStatusGuidance(id, status, language);
       if (!guidance) {
         return res.status(404).json({
           error: 'SCHEME_NOT_FOUND',
