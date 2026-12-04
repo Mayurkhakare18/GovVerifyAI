@@ -173,9 +173,13 @@ export function generateTargetedSchemeQueries(
 
   if (schemeIdentity.officialDomains && schemeIdentity.officialDomains.length > 0 && !schemeIdentity.canonicalId?.startsWith('sch-dyn-')) {
     queries.push(`${name}${state} site:${schemeIdentity.officialDomains[0]}`);
-  } else if (/[\u0900-\u097F]/.test(trimmed) && name && name !== trimmed) {
-    // Also search original script query alongside English/Romanized query
-    queries.push(`${name} yojana`);
+  } else {
+    const wVariant = name.replace(/([a-z])v([aeiou])/gi, '$1w$2');
+    if (wVariant.toLowerCase() !== name.toLowerCase()) {
+      queries.push(`${wVariant}${state} government scheme eligibility`);
+    } else if (/[\u0900-\u097F]/.test(trimmed) && name && name !== trimmed) {
+      queries.push(`${name} yojana`);
+    }
   }
 
   return Array.from(new Set(queries)).slice(0, 2);

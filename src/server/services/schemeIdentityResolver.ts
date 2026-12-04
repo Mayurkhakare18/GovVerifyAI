@@ -999,7 +999,8 @@ Return ONLY valid JSON.`;
   const romanFallback = /[\u0900-\u097F]/.test(query)
     ? transliterateDevanagariToRoman(specificTokens.join(' ') || query)
     : specificTokens.join(' ') || query;
-  const romanTokens = romanFallback
+  const romanVariantW = romanFallback.replace(/([a-z])v([aeiou])/gi, '$1w$2');
+  const romanTokens = `${romanFallback} ${romanVariantW}`
     .toLowerCase()
     .split(/\s+/)
     .filter((t) => t.length >= 3);
@@ -1007,7 +1008,7 @@ Return ONLY valid JSON.`;
   return {
     canonicalId: romanTokens.length > 0 ? `sch-dyn-${romanTokens.slice(0, 5).join('-').replace(/[^a-z0-9-]/g, '')}` : 'sch-unknown',
     schemeName: /[\u0900-\u097F]/.test(query) && romanFallback ? `${query} (${romanFallback})` : query,
-    commonName: romanFallback || specificTokens.join(' ') || query,
+    commonName: romanVariantW !== romanFallback ? `${romanFallback}` : (romanFallback || specificTokens.join(' ') || query),
     aliases: Array.from(new Set([...specificTokens, ...romanTokens])),
     jurisdiction: lquery.includes('maharashtra') || lquery.includes('महाराष्ट्र') || /ग्रामीण|निवारा|शेतकरी|शिष्यवृत्ती|वसतिगृह/.test(query) ? 'STATE' : 'CENTRAL',
     state: lquery.includes('maharashtra') || lquery.includes('महाराष्ट्र') ? 'Maharashtra' : undefined,
@@ -1112,7 +1113,9 @@ export function validatePostRetrievalIdentity(
 
   // Calculate relevance score
   let score = 0;
-  const targetTerms = Array.from(
+  const sharedPrefixWords = new Set(['rajiv', 'gandhi', 'indira', 'mahatma', 'jyotiba', 'phule', 'pradhan', 'mantri', 'gramin', 'grameen', 'urban', 'national', 'rashtriya', 'mukhyamantri', 'shahu', 'maharaj', 'babasaheb', 'ambedkar']);
+  const isDynScheme = Boolean(identity.canonicalId?.startsWith('sch-dyn-'));
+  const rawTerms = Array.from(
     new Set(
       [
         identity.schemeName || '',
@@ -1123,6 +1126,9 @@ export function validatePostRetrievalIdentity(
         .filter((t) => t.length >= 3 && t !== 'scheme' && t !== 'yojana' && t !== 'portal')
     )
   );
+  const targetTerms = isDynScheme
+    ? rawTerms.filter((t) => t.includes(' ') || !sharedPrefixWords.has(t))
+    : rawTerms;
 
   let matchedAnyTerm = false;
   for (const term of targetTerms) {
@@ -1139,18 +1145,24 @@ export function validatePostRetrievalIdentity(
   }
 
   // Token-level matching for dynamically extracted schemes (sch-dyn-*) so official pages
-  // matching key words (e.g. "panjabrao", "deshmukh", "swadhar") are never discarded
-  if (!matchedAnyTerm && identity.canonicalId?.startsWith('sch-dyn-')) {
+  // matching core distinguishing terms (e.g. "niwara", "swadhar", "munda", "kranti") are accepted,
+  // while rejecting unrelated schemes sharing only leader prefixes (e.g. "Rajiv Gandhi Vidyutikaran").
+  if (!matchedAnyTerm && isDynScheme) {
     const stopTokens = new Set(['scheme', 'yojana', 'yojna', 'scholarship', 'maharashtra', 'government', 'central', 'state', 'india', 'portal', 'bhatta', 'grant', 'allowance']);
     const significantWords = Array.from(
       new Set(
-        targetTerms
+        rawTerms
           .flatMap((t) => t.split(/\s+/))
           .filter((w) => w.length >= 4 && !stopTokens.has(w))
       )
     );
+    const coreDistinguishingWords = significantWords.filter((w) => !sharedPrefixWords.has(w));
     const wordMatches = significantWords.filter((w) => combined.includes(w));
-    if (wordMatches.length >= 1) {
+    const matchedCoreWord =
+      coreDistinguishingWords.length === 0 ||
+      coreDistinguishingWords.some((w) => combined.includes(w));
+
+    if (wordMatches.length >= 1 && matchedCoreWord) {
       score += Math.min(45, wordMatches.length * 20);
       matchedAnyTerm = true;
     }

@@ -13,6 +13,7 @@ import { execSync } from 'node:child_process';
 import {
   identifyRequestedScheme,
   transliterateDevanagariToRoman,
+  validatePostRetrievalIdentity,
 } from '../src/server/services/schemeIdentityResolver';
 import {
   discoverSchemes,
@@ -378,6 +379,26 @@ async function main() {
       rajivId
     );
     assert.ok(excerpt && excerpt.includes('Rajiv Gandhi Gramin'), 'Must extract cross-script grounded excerpt cleanly');
+
+    const vidyutikaranCheck = validatePostRetrievalIdentity(
+      {
+        title: 'SEBI IPO Prospectus',
+        url: 'https://www.sebi.gov.in/sebi_data/attachdocs/1294035325492.pdf',
+        extractedText: 'Rajiv Gandhi Grameen Vidyutikaran Yojana Rural Electrification Programme',
+      },
+      rajivId
+    );
+    assert.strictEqual(vidyutikaranCheck.isRelevant, false, 'Must reject unrelated Rajiv Gandhi Vidyutikaran scheme');
+
+    const niwaraCheck = validatePostRetrievalIdentity(
+      {
+        title: 'Economic Survey of Maharashtra',
+        url: 'https://mahades.maharashtra.gov.in/files/publication/esm_2010-11_eng.pdf',
+        extractedText: 'Rajiv Gandhi Gramin Niwara Yojana (RGGNY) and Indira Awas Yojana focus on slum dwellers and rural poor housing.',
+      },
+      rajivId
+    );
+    assert.strictEqual(niwaraCheck.isRelevant, true, 'Must accept Niwara spelling variant for Nivara scheme');
   });
 
   console.log('\n================================================================');

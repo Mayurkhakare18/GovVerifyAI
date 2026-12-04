@@ -68,7 +68,6 @@ export const GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash'
 export const GEMINI_FALLBACK_MODELS = [
   GEMINI_FLASH_MODEL,
   'gemini-3.8-flash',
-  'gemini-3.5-flash',
   'gemini-2.5-flash',
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 
@@ -87,7 +86,6 @@ export async function generateContentWithFallback(params: {
   const modelsToTry = [
     params.model || GEMINI_FLASH_MODEL,
     'gemini-3.8-flash',
-    'gemini-3.5-flash',
     'gemini-2.5-flash',
   ].filter((m, i, arr) => arr.indexOf(m) === i);
 
@@ -100,9 +98,16 @@ export async function generateContentWithFallback(params: {
       );
 
       const { timeoutMs: _t, ...sdkParams } = params;
+      // Disable internal thinking tokens by default so Flash models respond in ~1s without timing out
+      const mergedConfig = {
+        ...(sdkParams.config || {}),
+        thinkingConfig: sdkParams.config?.thinkingConfig || { thinkingBudget: 0 },
+      };
+
       return await Promise.race([
         gemini.models.generateContent({
           ...sdkParams,
+          config: mergedConfig,
           model,
         }),
         timeoutPromise,
@@ -110,6 +115,16 @@ export async function generateContentWithFallback(params: {
     } catch (err: any) {
       lastError = err;
       const errMsg = redactGeminiSecrets(String(err?.message || err));
+      // If this model rejects thinkingBudget, retry immediately without thinkingConfig
+      if (errMsg.toLowerCase().includes('thinking')) {
+        try {
+          const { timeoutMs: _t, ...sdkParams } = params;
+          return await gemini.models.generateContent({
+            ...sdkParams,
+            model,
+          });
+        } catch {}
+      }
       const isRetriable =
         err?.status === 429 ||
         err?.status === 503 ||

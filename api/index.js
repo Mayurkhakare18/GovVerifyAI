@@ -121,7 +121,6 @@ var GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 var GEMINI_FALLBACK_MODELS = [
   GEMINI_FLASH_MODEL,
   "gemini-3.8-flash",
-  "gemini-3.5-flash",
   "gemini-2.5-flash"
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 async function generateContentWithFallback(params) {
@@ -130,7 +129,6 @@ async function generateContentWithFallback(params) {
   const modelsToTry = [
     params.model || GEMINI_FLASH_MODEL,
     "gemini-3.8-flash",
-    "gemini-3.5-flash",
     "gemini-2.5-flash"
   ].filter((m, i, arr) => arr.indexOf(m) === i);
   let lastError = null;
@@ -140,9 +138,14 @@ async function generateContentWithFallback(params) {
         (_, reject) => setTimeout(() => reject(new Error(`Gemini model ${model} timed out after ${perAttemptTimeoutMs}ms`)), perAttemptTimeoutMs)
       );
       const { timeoutMs: _t, ...sdkParams } = params;
+      const mergedConfig = {
+        ...sdkParams.config || {},
+        thinkingConfig: sdkParams.config?.thinkingConfig || { thinkingBudget: 0 }
+      };
       return await Promise.race([
         gemini.models.generateContent({
           ...sdkParams,
+          config: mergedConfig,
           model
         }),
         timeoutPromise
@@ -150,6 +153,16 @@ async function generateContentWithFallback(params) {
     } catch (err) {
       lastError = err;
       const errMsg = redactGeminiSecrets(String(err?.message || err));
+      if (errMsg.toLowerCase().includes("thinking")) {
+        try {
+          const { timeoutMs: _t, ...sdkParams } = params;
+          return await gemini.models.generateContent({
+            ...sdkParams,
+            model
+          });
+        } catch {
+        }
+      }
       const isRetriable = err?.status === 429 || err?.status === 503 || err?.status === 404 || errMsg.includes("429") || errMsg.includes("503") || errMsg.includes("404") || errMsg.includes("not found") || errMsg.includes("timed out") || errMsg.includes("RESOURCE_EXHAUSTED") || errMsg.includes("UNAVAILABLE") || errMsg.includes("high demand") || errMsg.includes("quota") || errMsg.includes("overloaded");
       if (isRetriable) {
         console.warn(
@@ -1597,11 +1610,12 @@ Return ONLY valid JSON.`;
     }
   }
   const romanFallback = /[\u0900-\u097F]/.test(query) ? transliterateDevanagariToRoman(specificTokens.join(" ") || query) : specificTokens.join(" ") || query;
-  const romanTokens = romanFallback.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
+  const romanVariantW = romanFallback.replace(/([a-z])v([aeiou])/gi, "$1w$2");
+  const romanTokens = `${romanFallback} ${romanVariantW}`.toLowerCase().split(/\s+/).filter((t) => t.length >= 3);
   return {
     canonicalId: romanTokens.length > 0 ? `sch-dyn-${romanTokens.slice(0, 5).join("-").replace(/[^a-z0-9-]/g, "")}` : "sch-unknown",
     schemeName: /[\u0900-\u097F]/.test(query) && romanFallback ? `${query} (${romanFallback})` : query,
-    commonName: romanFallback || specificTokens.join(" ") || query,
+    commonName: romanVariantW !== romanFallback ? `${romanFallback}` : romanFallback || specificTokens.join(" ") || query,
     aliases: Array.from(/* @__PURE__ */ new Set([...specificTokens, ...romanTokens])),
     jurisdiction: lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930") || /ग्रामीण|निवारा|शेतकरी|शिष्यवृत्ती|वसतिगृह/.test(query) ? "STATE" : "CENTRAL",
     state: lquery.includes("maharashtra") || lquery.includes("\u092E\u0939\u093E\u0930\u093E\u0937\u094D\u091F\u094D\u0930") ? "Maharashtra" : void 0,
@@ -1676,7 +1690,9 @@ function validatePostRetrievalIdentity(source, identity) {
     }
   }
   let score = 0;
-  const targetTerms = Array.from(
+  const sharedPrefixWords = /* @__PURE__ */ new Set(["rajiv", "gandhi", "indira", "mahatma", "jyotiba", "phule", "pradhan", "mantri", "gramin", "grameen", "urban", "national", "rashtriya", "mukhyamantri", "shahu", "maharaj", "babasaheb", "ambedkar"]);
+  const isDynScheme = Boolean(identity.canonicalId?.startsWith("sch-dyn-"));
+  const rawTerms = Array.from(
     new Set(
       [
         identity.schemeName || "",
@@ -1685,6 +1701,7 @@ function validatePostRetrievalIdentity(source, identity) {
       ].map((t) => t.toLowerCase().trim()).filter((t) => t.length >= 3 && t !== "scheme" && t !== "yojana" && t !== "portal")
     )
   );
+  const targetTerms = isDynScheme ? rawTerms.filter((t) => t.includes(" ") || !sharedPrefixWords.has(t)) : rawTerms;
   let matchedAnyTerm = false;
   for (const term of targetTerms) {
     if (titleLower.includes(term)) {
@@ -1698,15 +1715,17 @@ function validatePostRetrievalIdentity(source, identity) {
       matchedAnyTerm = true;
     }
   }
-  if (!matchedAnyTerm && identity.canonicalId?.startsWith("sch-dyn-")) {
+  if (!matchedAnyTerm && isDynScheme) {
     const stopTokens = /* @__PURE__ */ new Set(["scheme", "yojana", "yojna", "scholarship", "maharashtra", "government", "central", "state", "india", "portal", "bhatta", "grant", "allowance"]);
     const significantWords = Array.from(
       new Set(
-        targetTerms.flatMap((t) => t.split(/\s+/)).filter((w) => w.length >= 4 && !stopTokens.has(w))
+        rawTerms.flatMap((t) => t.split(/\s+/)).filter((w) => w.length >= 4 && !stopTokens.has(w))
       )
     );
+    const coreDistinguishingWords = significantWords.filter((w) => !sharedPrefixWords.has(w));
     const wordMatches = significantWords.filter((w) => combined.includes(w));
-    if (wordMatches.length >= 1) {
+    const matchedCoreWord = coreDistinguishingWords.length === 0 || coreDistinguishingWords.some((w) => combined.includes(w));
+    if (wordMatches.length >= 1 && matchedCoreWord) {
       score += Math.min(45, wordMatches.length * 20);
       matchedAnyTerm = true;
     }
@@ -3363,8 +3382,13 @@ function generateTargetedSchemeQueries(claimText, schemeIdentity) {
   }
   if (schemeIdentity.officialDomains && schemeIdentity.officialDomains.length > 0 && !schemeIdentity.canonicalId?.startsWith("sch-dyn-")) {
     queries.push(`${name}${state} site:${schemeIdentity.officialDomains[0]}`);
-  } else if (/[\u0900-\u097F]/.test(trimmed) && name && name !== trimmed) {
-    queries.push(`${name} yojana`);
+  } else {
+    const wVariant = name.replace(/([a-z])v([aeiou])/gi, "$1w$2");
+    if (wVariant.toLowerCase() !== name.toLowerCase()) {
+      queries.push(`${wVariant}${state} government scheme eligibility`);
+    } else if (/[\u0900-\u097F]/.test(trimmed) && name && name !== trimmed) {
+      queries.push(`${name} yojana`);
+    }
   }
   return Array.from(new Set(queries)).slice(0, 2);
 }
