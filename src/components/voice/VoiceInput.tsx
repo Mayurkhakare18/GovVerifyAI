@@ -343,20 +343,14 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
       console.log(`[VoiceInput] Live speech text (avgConf=${avgConfidence.toFixed(2)}):`, currentRecognizedText);
     }
 
-    // Dual-engine accuracy boost:
-    // If real audio was recorded and EITHER:
-    //  1. Web Speech yielded nothing, OR
-    //  2. Active language is Hindi/Marathi (multimodal audio handles regional scheme names + Devanagari script accurately), OR
-    //  3. Web Speech recognition confidence was < 0.85,
-    // refine the newly spoken audio segment via Gemini STT while preserving existing live text if STT fails/empty.
+    // Dual-engine accuracy boost across English, Hindi, and Marathi:
+    // Browser Web Speech provides instant live words while speaking, and when real audio
+    // (>= 3000 bytes) is captured, Gemini Multimodal STT refines Indian accents, scheme names
+    // (e.g., MahaDBT, Ladki Bahin, Panjabrao Deshmukh), and numbers while keeping live speech
+    // smoothly if AI refinement returns empty or fails.
     const recordedAudioBytes = audioChunksRef.current.reduce((sum, c) => sum + c.size, 0);
     const activeLang = selectedLanguageRef.current || 'en';
-    const shouldRefineWithAudioAi =
-      recordedAudioBytes >= 3000 &&
-      (newlySpokenSegment.length === 0 ||
-        activeLang === 'hi' ||
-        activeLang === 'mr' ||
-        avgConfidence < 0.85);
+    const shouldRefineWithAudioAi = recordedAudioBytes >= 3000;
 
     if (shouldRefineWithAudioAi) {
       if (newlySpokenSegment.length === 0) {
@@ -469,6 +463,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
+          channelCount: 1,
         },
       });
       mediaStreamRef.current = stream;
@@ -767,7 +762,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
     }
 
     const trimmed = editableTranscript.trim();
-    if (!trimmed || disabled || isLoading) return;
+    if (!trimmed || disabled || isLoading || isTranscribing) return;
 
     // Enforce PII guardrail before dispatching
     const pii = checkSensitiveIdentifierViolation(trimmed, selectedLanguage);
@@ -837,7 +832,7 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({
   };
 
   const isRecording = lifecycleState === 'LISTENING' || lifecycleState === 'REQUESTING_PERMISSION';
-  const isSendDisabled = disabled || isLoading || !editableTranscript.trim();
+  const isSendDisabled = disabled || isLoading || isTranscribing || !editableTranscript.trim();
 
   return (
     <div className={`space-y-2.5 ${className}`}>

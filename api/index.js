@@ -13862,7 +13862,7 @@ ${assessment.summaryExplanation}
 function postProcessSttTranscript(rawTranscript, language) {
   let out = (rawTranscript || "").replace(/\s+/g, " ").trim();
   if (!out) return "";
-  out = out.replace(/\bmaha\s*d\.?b\.?t\.?\b/gi, "MahaDBT").replace(/\bmaha\s*dvd\b/gi, "MahaDBT").replace(/\bp\.?\s*m\.?\s*kissan\b|\bpm\s*kisan\b/gi, "PM-KISAN").replace(/\bp\.?\s*m\.?\s*j\.?\s*a\.?\s*y\.?\b/gi, "PM-JAY").replace(/\bayushman\s*bharat\b/gi, "Ayushman Bharat").replace(/\bladki\s*behen\b/gi, "Ladki Bahin");
+  out = out.replace(/\b(?:maha\s*d\.?b\.?t\.?|maha\s*dvd|maha\s*tvt|my\s*dbt)\b/gi, "MahaDBT").replace(/\bp\.?\s*m\.?\s*kissan\b|\bpm\s*kisan\b/gi, "PM-KISAN").replace(/\bp\.?\s*m\.?\s*j\.?\s*a\.?\s*y\.?\b/gi, "PM-JAY").replace(/\bayushman\s*bharat\b/gi, "Ayushman Bharat").replace(/\b(?:ladki\s*behen|lucky\s*bahin|lady\s*bahin|lucky\s*behind)\b/gi, "Ladki Bahin").replace(/\b(?:punjab\s*row|punjab\s*rao)(?:\s*deshmukh)?\b/gi, "Panjabrao Deshmukh").replace(/\bshahu\s*maharaja\b/gi, "Shahu Maharaj").replace(/\bswadhaar\b/gi, "Swadhar");
   if (language === "mr") {
     out = out.replace(/योजणा/g, "\u092F\u094B\u091C\u0928\u093E").replace(/शिष्यवृत्ती\s+पात्रता/g, "\u0936\u093F\u0937\u094D\u092F\u0935\u0943\u0924\u094D\u0924\u0940 \u092A\u093E\u0924\u094D\u0930\u0924\u093E").replace(/महा\s*डीबीटी/g, "\u092E\u0939\u093E\u0921\u0940\u092C\u0940\u091F\u0940");
   } else if (language === "hi") {
@@ -13879,7 +13879,7 @@ async function transcribeCitizenAudio(params) {
   if (!geminiStatus.isConfigured) {
     return { transcript: "", language, confidence: 0 };
   }
-  const langSpec = language === "hi" ? "Hindi (\u0939\u093F\u0928\u094D\u0926\u0940 in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC cleanly when spoken in English)" : language === "mr" ? "Marathi (\u092E\u0930\u093E\u0920\u0940 in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC, CAP cleanly when spoken in English)" : "Indian English (en-IN); write Indian government scheme names accurately (e.g., MahaDBT, PM-KISAN, Ladki Bahin Yojana, Panjabrao Deshmukh, Ayushman Bharat)";
+  const langSpec = language === "hi" ? "Hindi (\u0939\u093F\u0928\u094D\u0926\u0940 in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC cleanly when spoken in English)" : language === "mr" ? "Marathi (\u092E\u0930\u093E\u0920\u0940 in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC, CAP cleanly when spoken in English)" : "Indian English (en-IN); write Indian names, class numbers (e.g. 10th, 12th), and Indian government scheme titles cleanly and accurately (e.g., MahaDBT, PM-KISAN, Ladki Bahin Yojana, Panjabrao Deshmukh, Swadhar, Birsa Munda, Rajiv Gandhi Gramin Nivara Yojana, Ayushman Bharat, Free Laptop Scheme)";
   const prompt = `You are a highly accurate speech-to-text transcriber for Indian citizens asking about government welfare schemes and scholarships.
 Listen carefully to the audio and transcribe the exact spoken words in ${langSpec}.
 

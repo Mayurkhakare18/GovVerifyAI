@@ -2460,12 +2460,14 @@ export function postProcessSttTranscript(
 
   // Normalize common English/mixed-script acoustic confusions for Indian scheme names
   out = out
-    .replace(/\bmaha\s*d\.?b\.?t\.?\b/gi, 'MahaDBT')
-    .replace(/\bmaha\s*dvd\b/gi, 'MahaDBT')
+    .replace(/\b(?:maha\s*d\.?b\.?t\.?|maha\s*dvd|maha\s*tvt|my\s*dbt)\b/gi, 'MahaDBT')
     .replace(/\bp\.?\s*m\.?\s*kissan\b|\bpm\s*kisan\b/gi, 'PM-KISAN')
     .replace(/\bp\.?\s*m\.?\s*j\.?\s*a\.?\s*y\.?\b/gi, 'PM-JAY')
     .replace(/\bayushman\s*bharat\b/gi, 'Ayushman Bharat')
-    .replace(/\bladki\s*behen\b/gi, 'Ladki Bahin');
+    .replace(/\b(?:ladki\s*behen|lucky\s*bahin|lady\s*bahin|lucky\s*behind)\b/gi, 'Ladki Bahin')
+    .replace(/\b(?:punjab\s*row|punjab\s*rao)(?:\s*deshmukh)?\b/gi, 'Panjabrao Deshmukh')
+    .replace(/\bshahu\s*maharaja\b/gi, 'Shahu Maharaj')
+    .replace(/\bswadhaar\b/gi, 'Swadhar');
 
   if (language === 'mr') {
     out = out
@@ -2506,7 +2508,7 @@ export async function transcribeCitizenAudio(params: {
       ? 'Hindi (हिन्दी in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC cleanly when spoken in English)'
       : language === 'mr'
       ? 'Marathi (मराठी in clean Devanagari script; preserve English acronyms like MahaDBT, PM-KISAN, NSP, OBC, SC, ST, EBC, CAP cleanly when spoken in English)'
-      : 'Indian English (en-IN); write Indian government scheme names accurately (e.g., MahaDBT, PM-KISAN, Ladki Bahin Yojana, Panjabrao Deshmukh, Ayushman Bharat)';
+      : 'Indian English (en-IN); write Indian names, class numbers (e.g. 10th, 12th), and Indian government scheme titles cleanly and accurately (e.g., MahaDBT, PM-KISAN, Ladki Bahin Yojana, Panjabrao Deshmukh, Swadhar, Birsa Munda, Rajiv Gandhi Gramin Nivara Yojana, Ayushman Bharat, Free Laptop Scheme)';
 
   const prompt = `You are a highly accurate speech-to-text transcriber for Indian citizens asking about government welfare schemes and scholarships.
 Listen carefully to the audio and transcribe the exact spoken words in ${langSpec}.

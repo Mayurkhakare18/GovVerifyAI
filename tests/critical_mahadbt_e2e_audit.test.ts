@@ -403,6 +403,7 @@ async function main() {
 
     // Regression: Trilingual STT post-processing normalization (EN / HI / MR)
     assert.strictEqual(postProcessSttTranscript('tell me about maha dvd eligibility', 'en'), 'tell me about MahaDBT eligibility');
+    assert.strictEqual(postProcessSttTranscript('lucky behind and punjab row eligibility', 'en'), 'Ladki Bahin and Panjabrao Deshmukh eligibility');
     assert.strictEqual(postProcessSttTranscript('pm kissan किस्त कब आएगी', 'hi'), 'PM-KISAN किस्त कब आएगी');
     assert.strictEqual(postProcessSttTranscript('महाडीबीटी योजणा पात्रता', 'mr'), 'महाडीबीटी योजना पात्रता');
   });
