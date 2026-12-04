@@ -117,19 +117,21 @@ function getGeminiClient() {
   }
   return geminiClientInstance;
 }
-var GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+var GEMINI_FLASH_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 var GEMINI_FALLBACK_MODELS = [
   GEMINI_FLASH_MODEL,
+  "gemini-3.5-flash-lite",
   "gemini-3.8-flash",
-  "gemini-2.5-flash"
+  "gemini-3.5-flash"
 ].filter((m, i, arr) => arr.indexOf(m) === i);
 async function generateContentWithFallback(params) {
   const gemini = getGeminiClient();
   const perAttemptTimeoutMs = params.timeoutMs || 8500;
   const modelsToTry = [
     params.model || GEMINI_FLASH_MODEL,
+    "gemini-3.5-flash-lite",
     "gemini-3.8-flash",
-    "gemini-2.5-flash"
+    "gemini-3.5-flash"
   ].filter((m, i, arr) => arr.indexOf(m) === i);
   let lastError = null;
   for (const model of modelsToTry) {
@@ -138,14 +140,9 @@ async function generateContentWithFallback(params) {
         (_, reject) => setTimeout(() => reject(new Error(`Gemini model ${model} timed out after ${perAttemptTimeoutMs}ms`)), perAttemptTimeoutMs)
       );
       const { timeoutMs: _t, ...sdkParams } = params;
-      const mergedConfig = {
-        ...sdkParams.config || {},
-        thinkingConfig: sdkParams.config?.thinkingConfig || { thinkingBudget: 0 }
-      };
       return await Promise.race([
         gemini.models.generateContent({
           ...sdkParams,
-          config: mergedConfig,
           model
         }),
         timeoutPromise
@@ -153,16 +150,6 @@ async function generateContentWithFallback(params) {
     } catch (err) {
       lastError = err;
       const errMsg = redactGeminiSecrets(String(err?.message || err));
-      if (errMsg.toLowerCase().includes("thinking")) {
-        try {
-          const { timeoutMs: _t, ...sdkParams } = params;
-          return await gemini.models.generateContent({
-            ...sdkParams,
-            model
-          });
-        } catch {
-        }
-      }
       const isRetriable = err?.status === 429 || err?.status === 503 || err?.status === 404 || errMsg.includes("429") || errMsg.includes("503") || errMsg.includes("404") || errMsg.includes("not found") || errMsg.includes("timed out") || errMsg.includes("RESOURCE_EXHAUSTED") || errMsg.includes("UNAVAILABLE") || errMsg.includes("high demand") || errMsg.includes("quota") || errMsg.includes("overloaded");
       if (isRetriable) {
         console.warn(
@@ -1690,7 +1677,36 @@ function validatePostRetrievalIdentity(source, identity) {
     }
   }
   let score = 0;
-  const sharedPrefixWords = /* @__PURE__ */ new Set(["rajiv", "gandhi", "indira", "mahatma", "jyotiba", "phule", "pradhan", "mantri", "gramin", "grameen", "urban", "national", "rashtriya", "mukhyamantri", "shahu", "maharaj", "babasaheb", "ambedkar"]);
+  const sharedPrefixWords = /* @__PURE__ */ new Set([
+    "rajiv",
+    "gandhi",
+    "indira",
+    "mahatma",
+    "jyotiba",
+    "phule",
+    "pradhan",
+    "mantri",
+    "gramin",
+    "grameen",
+    "urban",
+    "national",
+    "rashtriya",
+    "mukhyamantri",
+    "shahu",
+    "maharaj",
+    "babasaheb",
+    "ambedkar",
+    "\u0930\u093E\u091C\u0940\u0935",
+    "\u0917\u093E\u0902\u0927\u0940",
+    "\u0917\u094D\u0930\u093E\u092E\u0940\u0923",
+    "\u092E\u0939\u093E\u0924\u094D\u092E\u093E",
+    "\u091C\u094D\u092F\u094B\u0924\u093F\u092C\u093E",
+    "\u092B\u0941\u0932\u0947",
+    "\u092A\u094D\u0930\u0927\u093E\u0928\u092E\u0902\u0924\u094D\u0930\u0940",
+    "\u092E\u0941\u0916\u094D\u092F\u092E\u0902\u0924\u094D\u0930\u0940",
+    "\u0907\u0902\u0926\u093F\u0930\u093E",
+    "\u0930\u093E\u0937\u094D\u091F\u094D\u0930\u0940\u092F"
+  ]);
   const isDynScheme = Boolean(identity.canonicalId?.startsWith("sch-dyn-"));
   const rawTerms = Array.from(
     new Set(
@@ -11879,7 +11895,7 @@ RESPONSE:`;
         maxOutputTokens: 800
       }
     });
-    const answerText = response?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || `Please visit the official government portal at ${portalUrl} for complete instructions.`;
+    const answerText = response?.text?.trim() || response?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || `Please visit the official government portal at ${portalUrl} for complete instructions.`;
     const hasUnverified = answerText.includes("Not verified");
     if (hasUnverified) {
       unverifiedAttributes.push("UNCONFIRMED_DATA_NOTICED");

@@ -1113,7 +1113,11 @@ export function validatePostRetrievalIdentity(
 
   // Calculate relevance score
   let score = 0;
-  const sharedPrefixWords = new Set(['rajiv', 'gandhi', 'indira', 'mahatma', 'jyotiba', 'phule', 'pradhan', 'mantri', 'gramin', 'grameen', 'urban', 'national', 'rashtriya', 'mukhyamantri', 'shahu', 'maharaj', 'babasaheb', 'ambedkar']);
+  const sharedPrefixWords = new Set([
+    'rajiv', 'gandhi', 'indira', 'mahatma', 'jyotiba', 'phule', 'pradhan', 'mantri', 'gramin', 'grameen',
+    'urban', 'national', 'rashtriya', 'mukhyamantri', 'shahu', 'maharaj', 'babasaheb', 'ambedkar',
+    'राजीव', 'गांधी', 'ग्रामीण', 'महात्मा', 'ज्योतिबा', 'फुले', 'प्रधानमंत्री', 'मुख्यमंत्री', 'इंदिरा', 'राष्ट्रीय',
+  ]);
   const isDynScheme = Boolean(identity.canonicalId?.startsWith('sch-dyn-'));
   const rawTerms = Array.from(
     new Set(

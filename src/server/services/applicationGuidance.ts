@@ -1553,6 +1553,7 @@ RESPONSE:`;
     });
 
     const answerText =
+      response?.text?.trim() ||
       response?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
       `Please visit the official government portal at ${portalUrl} for complete instructions.`;
 
