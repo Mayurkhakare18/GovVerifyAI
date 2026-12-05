@@ -8,6 +8,7 @@ import { Link, useRouter } from '../../contexts/RouterContext';
 import { VoiceAssistant } from '../voice/VoiceAssistant';
 
 import { AuthModal } from '../auth/AuthModal';
+import { NotificationBell } from '../notifications/NotificationBell';
 
 interface NavbarProps {
   onNavigate?: (sectionId: string) => void;
@@ -166,6 +167,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
               {/* Authenticated citizen profile button vs Sign In / Get Started */}
               {isAuthenticated && user ? (
                 <div className="flex items-center gap-2 shrink-0">
+                  <NotificationBell />
                   <Link
                     href="/app"
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-brand-blue hover:bg-brand-blue-hover rounded-lg shadow-xs transition-colors whitespace-nowrap"

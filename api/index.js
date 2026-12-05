@@ -10712,6 +10712,645 @@ function evaluateCitizenEligibility(scheme, citizenDetails) {
 
 // src/server/services/schemeMonitor.ts
 import { Type as Type6 } from "@google/genai";
+
+// src/server/services/notificationService.ts
+import { createHash, randomUUID } from "crypto";
+var runtimeNotificationEvents = [];
+var runtimeNotificationsById = /* @__PURE__ */ new Map();
+var runtimePreferencesByUser = /* @__PURE__ */ new Map();
+var runtimeSavedSubsByUser = /* @__PURE__ */ new Map();
+function registerRuntimeSavedSchemeSubscription(userId, schemeKey) {
+  let set = runtimeSavedSubsByUser.get(userId);
+  if (!set) {
+    set = /* @__PURE__ */ new Set();
+    runtimeSavedSubsByUser.set(userId, set);
+  }
+  set.add(schemeKey);
+}
+function unregisterRuntimeSavedSchemeSubscription(userId, schemeKey) {
+  const set = runtimeSavedSubsByUser.get(userId);
+  if (set) {
+    set.delete(schemeKey);
+  }
+}
+function isSubstantiveTextChange(previousText, nextText) {
+  const norm = (val) => (val || "").toLowerCase().replace(/[\s.,;:!?()[\]{}"'`-]+/g, " ").trim();
+  const a = norm(previousText);
+  const b = norm(nextText);
+  return a !== b && (b.length > 0 || a.length > 0);
+}
+function sanitizeNotificationActionUrl(rawUrl, fallbackSchemeKey) {
+  if (rawUrl && rawUrl.startsWith("/schemes/")) {
+    return rawUrl;
+  }
+  if (rawUrl && rawUrl.startsWith("/notifications")) {
+    return rawUrl;
+  }
+  if (fallbackSchemeKey) {
+    return `/schemes/${encodeURIComponent(fallbackSchemeKey)}`;
+  }
+  return "/schemes";
+}
+function buildNotificationChangeFingerprint(params) {
+  const canonical = [
+    (params.schemeKey || "general").trim().toLowerCase(),
+    params.eventType,
+    params.normalizedSummary.trim().toLowerCase().replace(/\s+/g, " "),
+    (params.sourceUrl || "").trim().toLowerCase()
+  ].join("|");
+  return createHash("sha256").update(canonical).digest("hex");
+}
+function defaultPreferencesForUser(userId) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  return {
+    userId,
+    enabled: true,
+    newSchemeAlerts: true,
+    schemeUpdateAlerts: true,
+    eligibilityAlerts: true,
+    benefitAlerts: true,
+    deadlineAlerts: true,
+    documentAlerts: true,
+    preferredStates: [],
+    preferredCategories: [],
+    createdAt: now,
+    updatedAt: now
+  };
+}
+function isAlertTypeEnabled(prefs, eventType) {
+  if (!prefs.enabled) return false;
+  switch (eventType) {
+    case "NEW_SCHEME":
+      return prefs.newSchemeAlerts;
+    case "SCHEME_UPDATE":
+      return prefs.schemeUpdateAlerts;
+    case "ELIGIBILITY_CHANGE":
+      return prefs.eligibilityAlerts;
+    case "BENEFIT_CHANGE":
+      return prefs.benefitAlerts;
+    case "DEADLINE_UPDATE":
+      return prefs.deadlineAlerts;
+    case "DOCUMENT_CHANGE":
+      return prefs.documentAlerts;
+    case "GOVERNMENT_NOTIFICATION":
+      return prefs.schemeUpdateAlerts || prefs.newSchemeAlerts;
+    default:
+      return false;
+  }
+}
+function doesCitizenQualifyForEvent(params) {
+  const { event, prefs, savedKeys } = params;
+  if (!isAlertTypeEnabled(prefs, event.eventType)) {
+    return false;
+  }
+  if (event.schemeKey && savedKeys.has(event.schemeKey)) {
+    return true;
+  }
+  if (event.schemeId && savedKeys.has(event.schemeId)) {
+    return true;
+  }
+  const hasStatePref = prefs.preferredStates.length > 0;
+  const hasCatPref = prefs.preferredCategories.length > 0;
+  if (hasStatePref || hasCatPref) {
+    const stateMatch = hasStatePref && Boolean(event.targetState) && prefs.preferredStates.some((st) => {
+      const ls = st.trim().toLowerCase();
+      const ts = (event.targetState || "").trim().toLowerCase();
+      return ls === ts || ls === "all" || ls === "all india" && ts === "all india";
+    });
+    const catMatch = hasCatPref && Boolean(event.targetCategory) && prefs.preferredCategories.some((cat) => {
+      const lc = cat.trim().toLowerCase();
+      const tc = (event.targetCategory || "").trim().toLowerCase();
+      return tc.includes(lc) || lc.includes(tc);
+    });
+    if (stateMatch || catMatch) {
+      return true;
+    }
+    return false;
+  }
+  return event.eventType === "NEW_SCHEME" || event.eventType === "GOVERNMENT_NOTIFICATION";
+}
+async function getUserNotificationPreferences(userId) {
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data, error } = await supabase.from("notification_preferences").select("*").eq("user_id", userId).maybeSingle();
+      if (!error && data) {
+        const mapped = {
+          userId: data.user_id,
+          enabled: Boolean(data.enabled),
+          newSchemeAlerts: Boolean(data.new_scheme_alerts),
+          schemeUpdateAlerts: Boolean(data.scheme_update_alerts),
+          eligibilityAlerts: Boolean(data.eligibility_alerts),
+          benefitAlerts: Boolean(data.benefit_alerts),
+          deadlineAlerts: Boolean(data.deadline_alerts),
+          documentAlerts: Boolean(data.document_alerts),
+          preferredStates: Array.isArray(data.preferred_states) ? data.preferred_states : [],
+          preferredCategories: Array.isArray(data.preferred_categories) ? data.preferred_categories : [],
+          createdAt: data.created_at,
+          updatedAt: data.updated_at
+        };
+        runtimePreferencesByUser.set(userId, mapped);
+        return mapped;
+      }
+    } catch {
+    }
+  }
+  const cached = runtimePreferencesByUser.get(userId);
+  if (cached) return cached;
+  const defaults = defaultPreferencesForUser(userId);
+  runtimePreferencesByUser.set(userId, defaults);
+  return defaults;
+}
+async function updateUserNotificationPreferences(userId, patch) {
+  const current = await getUserNotificationPreferences(userId);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const cleanStates = Array.isArray(patch.preferredStates) ? Array.from(new Set(patch.preferredStates.map((s) => String(s).trim()).filter((s) => s.length > 0 && s.length <= 60))).slice(0, 20) : current.preferredStates;
+  const cleanCategories = Array.isArray(patch.preferredCategories) ? Array.from(new Set(patch.preferredCategories.map((c) => String(c).trim()).filter((c) => c.length > 0 && c.length <= 80))).slice(0, 15) : current.preferredCategories;
+  const updated = {
+    userId,
+    enabled: typeof patch.enabled === "boolean" ? patch.enabled : current.enabled,
+    newSchemeAlerts: typeof patch.newSchemeAlerts === "boolean" ? patch.newSchemeAlerts : current.newSchemeAlerts,
+    schemeUpdateAlerts: typeof patch.schemeUpdateAlerts === "boolean" ? patch.schemeUpdateAlerts : current.schemeUpdateAlerts,
+    eligibilityAlerts: typeof patch.eligibilityAlerts === "boolean" ? patch.eligibilityAlerts : current.eligibilityAlerts,
+    benefitAlerts: typeof patch.benefitAlerts === "boolean" ? patch.benefitAlerts : current.benefitAlerts,
+    deadlineAlerts: typeof patch.deadlineAlerts === "boolean" ? patch.deadlineAlerts : current.deadlineAlerts,
+    documentAlerts: typeof patch.documentAlerts === "boolean" ? patch.documentAlerts : current.documentAlerts,
+    preferredStates: cleanStates,
+    preferredCategories: cleanCategories,
+    createdAt: current.createdAt,
+    updatedAt: now
+  };
+  runtimePreferencesByUser.set(userId, updated);
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      await supabase.from("notification_preferences").upsert(
+        {
+          user_id: userId,
+          enabled: updated.enabled,
+          new_scheme_alerts: updated.newSchemeAlerts,
+          scheme_update_alerts: updated.schemeUpdateAlerts,
+          eligibility_alerts: updated.eligibilityAlerts,
+          benefit_alerts: updated.benefitAlerts,
+          deadline_alerts: updated.deadlineAlerts,
+          document_alerts: updated.documentAlerts,
+          preferred_states: updated.preferredStates,
+          preferred_categories: updated.preferredCategories,
+          updated_at: now
+        },
+        { onConflict: "user_id" }
+      );
+    } catch (err) {
+      console.warn("[Notifications] Failed persisting notification preferences:", err?.message || err);
+    }
+  }
+  return updated;
+}
+async function createAndProcessSchemeNotificationEvent(input) {
+  if (input.verificationStatus !== "VERIFIED" && input.verificationStatus !== "OUTDATED") {
+    return { status: "SKIPPED_UNVERIFIED", createdNotifications: 0 };
+  }
+  if (!input.sourceUrl) {
+    return { status: "SKIPPED_INVALID_SOURCE", createdNotifications: 0 };
+  }
+  const ssrf = validateUrlForSsrf(input.sourceUrl);
+  const reg = validateAndClassifyUrl(input.sourceUrl);
+  if (!ssrf.isValid || !reg.isOfficial) {
+    return { status: "SKIPPED_INVALID_SOURCE", createdNotifications: 0 };
+  }
+  if (input.eventType === "DEADLINE_UPDATE" && !input.deadlineConfirmedBySource) {
+    return { status: "SKIPPED_UNCONFIRMED_DEADLINE", createdNotifications: 0 };
+  }
+  const fingerprint = buildNotificationChangeFingerprint({
+    schemeKey: input.schemeKey,
+    eventType: input.eventType,
+    normalizedSummary: input.normalizedDiffSummary || input.message,
+    sourceUrl: input.sourceUrl
+  });
+  const existingRuntime = runtimeNotificationEvents.find((e) => e.changeFingerprint === fingerprint);
+  if (existingRuntime) {
+    return { status: "DEDUPLICATED", event: existingRuntime, createdNotifications: 0 };
+  }
+  const supabaseConfigured = getSupabaseConfigStatus().isConfigured;
+  if (supabaseConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data: existingDb } = await supabase.from("notification_events").select("id, processed_at").eq("change_fingerprint", fingerprint).maybeSingle();
+      if (existingDb) {
+        return { status: "DEDUPLICATED", createdNotifications: 0 };
+      }
+    } catch {
+    }
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const actionUrl = sanitizeNotificationActionUrl(`/schemes/${input.schemeKey || ""}`, input.schemeKey);
+  let eventRecord = {
+    id: randomUUID(),
+    schemeKey: input.schemeKey,
+    schemeName: input.schemeName,
+    eventType: input.eventType,
+    changeFingerprint: fingerprint,
+    previousVersionId: input.previousVersionId,
+    newVersionId: input.newVersionId,
+    sourceId: input.sourceId,
+    sourceUrl: input.sourceUrl,
+    sourceTitle: input.sourceTitle,
+    title: input.title.trim().slice(0, 180),
+    message: input.message.trim().slice(0, 420),
+    actionUrl,
+    targetState: input.targetState || "All India",
+    targetCategory: input.targetCategory,
+    verificationStatus: input.verificationStatus,
+    createdAt: now
+  };
+  if (supabaseConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data: inserted, error } = await supabase.from("notification_events").insert({
+        scheme_key: eventRecord.schemeKey || null,
+        scheme_name: eventRecord.schemeName || null,
+        event_type: eventRecord.eventType,
+        change_fingerprint: eventRecord.changeFingerprint,
+        source_url: eventRecord.sourceUrl || null,
+        source_title: eventRecord.sourceTitle || null,
+        title: eventRecord.title,
+        message: eventRecord.message,
+        action_url: eventRecord.actionUrl,
+        target_state: eventRecord.targetState || null,
+        target_category: eventRecord.targetCategory || null,
+        verification_status: eventRecord.verificationStatus
+      }).select("id, created_at").single();
+      if (error && (error.code === "23505" || error.message?.includes("duplicate"))) {
+        return { status: "DEDUPLICATED", createdNotifications: 0 };
+      }
+      if (!error && inserted?.id) {
+        eventRecord = { ...eventRecord, id: inserted.id, createdAt: inserted.created_at || now };
+      }
+    } catch (err) {
+      console.warn("[Notifications] Failed inserting event in Supabase:", err?.message || err);
+    }
+  }
+  runtimeNotificationEvents.unshift(eventRecord);
+  const delivered = await dispatchNotificationsForVerifiedEvent(eventRecord, input.targetUserIds);
+  return {
+    status: "PROCESSED",
+    event: eventRecord,
+    createdNotifications: delivered
+  };
+}
+async function gatherCandidateUsersAndSubscriptions(explicitUserIds) {
+  const userSet = new Set(explicitUserIds || []);
+  const prefsByUser = /* @__PURE__ */ new Map();
+  const savedByUser = /* @__PURE__ */ new Map();
+  for (const [uid, prefs] of runtimePreferencesByUser.entries()) {
+    userSet.add(uid);
+    prefsByUser.set(uid, prefs);
+  }
+  for (const [uid, set] of runtimeSavedSubsByUser.entries()) {
+    userSet.add(uid);
+    savedByUser.set(uid, new Set(set));
+  }
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const [prefRes, savedRes, profileRes] = await Promise.all([
+        supabase.from("notification_preferences").select("*"),
+        supabase.from("saved_schemes").select("user_id, scheme_slug, scheme_id"),
+        supabase.from("profiles").select("id")
+      ]);
+      if (!profileRes.error && Array.isArray(profileRes.data)) {
+        for (const p of profileRes.data) {
+          if (p.id) userSet.add(p.id);
+        }
+      }
+      if (!prefRes.error && Array.isArray(prefRes.data)) {
+        for (const d of prefRes.data) {
+          userSet.add(d.user_id);
+          prefsByUser.set(d.user_id, {
+            userId: d.user_id,
+            enabled: Boolean(d.enabled),
+            newSchemeAlerts: Boolean(d.new_scheme_alerts),
+            schemeUpdateAlerts: Boolean(d.scheme_update_alerts),
+            eligibilityAlerts: Boolean(d.eligibility_alerts),
+            benefitAlerts: Boolean(d.benefit_alerts),
+            deadlineAlerts: Boolean(d.deadline_alerts),
+            documentAlerts: Boolean(d.document_alerts),
+            preferredStates: Array.isArray(d.preferred_states) ? d.preferred_states : [],
+            preferredCategories: Array.isArray(d.preferred_categories) ? d.preferred_categories : [],
+            createdAt: d.created_at,
+            updatedAt: d.updated_at
+          });
+        }
+      }
+      if (!savedRes.error && Array.isArray(savedRes.data)) {
+        for (const row of savedRes.data) {
+          if (!row.user_id) continue;
+          userSet.add(row.user_id);
+          let set = savedByUser.get(row.user_id);
+          if (!set) {
+            set = /* @__PURE__ */ new Set();
+            savedByUser.set(row.user_id, set);
+          }
+          if (row.scheme_slug) set.add(row.scheme_slug);
+          if (row.scheme_id) set.add(row.scheme_id);
+        }
+      }
+    } catch (err) {
+      console.warn("[Notifications] Error gathering citizen subscriptions:", err?.message || err);
+    }
+  }
+  return { userIds: Array.from(userSet), prefsByUser, savedByUser };
+}
+async function dispatchNotificationsForVerifiedEvent(event, explicitUserIds) {
+  if (event.verificationStatus !== "VERIFIED" && event.verificationStatus !== "OUTDATED") {
+    return 0;
+  }
+  const { userIds, prefsByUser, savedByUser } = await gatherCandidateUsersAndSubscriptions(explicitUserIds);
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  const rowsToInsert = [];
+  for (const uid of userIds) {
+    const prefs = prefsByUser.get(uid) || defaultPreferencesForUser(uid);
+    const savedKeys = savedByUser.get(uid) || /* @__PURE__ */ new Set();
+    if (!doesCitizenQualifyForEvent({ event, prefs, savedKeys })) {
+      continue;
+    }
+    let alreadyExists = false;
+    for (const existing of runtimeNotificationsById.values()) {
+      if (existing.userId === uid && existing.eventFingerprint === event.changeFingerprint) {
+        alreadyExists = true;
+        break;
+      }
+    }
+    if (alreadyExists) continue;
+    const notif = {
+      id: randomUUID(),
+      userId: uid,
+      schemeKey: event.schemeKey,
+      schemeName: event.schemeName,
+      eventId: event.id,
+      eventFingerprint: event.changeFingerprint,
+      title: event.title,
+      message: event.message,
+      notificationType: event.eventType,
+      sourceId: event.sourceId,
+      sourceUrl: event.sourceUrl,
+      sourceTitle: event.sourceTitle,
+      verificationStatus: event.verificationStatus === "OUTDATED" ? "OUTDATED" : "VERIFIED",
+      actionUrl: event.actionUrl,
+      isRead: false,
+      createdAt: now
+    };
+    runtimeNotificationsById.set(notif.id, notif);
+    rowsToInsert.push(notif);
+  }
+  if (rowsToInsert.length > 0 && getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      await supabase.from("notifications").upsert(
+        rowsToInsert.map((n) => ({
+          id: n.id,
+          user_id: n.userId,
+          scheme_key: n.schemeKey || null,
+          scheme_name: n.schemeName || null,
+          event_id: n.eventId,
+          event_fingerprint: n.eventFingerprint,
+          title: n.title,
+          message: n.message,
+          notification_type: n.notificationType,
+          source_url: n.sourceUrl || null,
+          source_title: n.sourceTitle || null,
+          verification_status: n.verificationStatus,
+          action_url: n.actionUrl,
+          is_read: false
+        })),
+        { onConflict: "user_id,event_fingerprint", ignoreDuplicates: true }
+      );
+    } catch (err) {
+      console.warn("[Notifications] Supabase batch insert warning:", err?.message || err);
+    }
+  }
+  event.processedAt = now;
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      await supabase.from("notification_events").update({ processed_at: now }).eq("id", event.id);
+    } catch {
+    }
+  }
+  return rowsToInsert.length;
+}
+async function processPendingNotificationEvents() {
+  let eventsScanned = 0;
+  let notificationsDelivered = 0;
+  for (const ev of runtimeNotificationEvents) {
+    if (!ev.processedAt && (ev.verificationStatus === "VERIFIED" || ev.verificationStatus === "OUTDATED")) {
+      eventsScanned += 1;
+      notificationsDelivered += await dispatchNotificationsForVerifiedEvent(ev);
+    }
+  }
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data: pendingEvents } = await supabase.from("notification_events").select("*").is("processed_at", null).in("verification_status", ["VERIFIED", "OUTDATED"]).limit(20);
+      if (Array.isArray(pendingEvents)) {
+        for (const r of pendingEvents) {
+          eventsScanned += 1;
+          const mapped = {
+            id: r.id,
+            schemeId: r.scheme_id || void 0,
+            schemeKey: r.scheme_key || void 0,
+            schemeName: r.scheme_name || void 0,
+            eventType: r.event_type,
+            changeFingerprint: r.change_fingerprint,
+            sourceUrl: r.source_url || void 0,
+            sourceTitle: r.source_title || void 0,
+            title: r.title,
+            message: r.message,
+            actionUrl: r.action_url,
+            targetState: r.target_state || void 0,
+            targetCategory: r.target_category || void 0,
+            verificationStatus: r.verification_status,
+            createdAt: r.created_at
+          };
+          notificationsDelivered += await dispatchNotificationsForVerifiedEvent(mapped);
+        }
+      }
+    } catch (err) {
+      console.warn("[Notifications] Pending event processing error:", err?.message || err);
+    }
+  }
+  return { eventsScanned, notificationsDelivered };
+}
+function mapDbNotification(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    schemeId: row.scheme_id || void 0,
+    schemeKey: row.scheme_key || void 0,
+    schemeName: row.scheme_name || void 0,
+    eventId: row.event_id,
+    eventFingerprint: row.event_fingerprint,
+    title: row.title,
+    message: row.message,
+    notificationType: row.notification_type,
+    sourceId: row.source_id || void 0,
+    sourceUrl: row.source_url || void 0,
+    sourceTitle: row.source_title || void 0,
+    verificationStatus: row.verification_status || "VERIFIED",
+    actionUrl: row.action_url || "/schemes",
+    isRead: Boolean(row.is_read),
+    createdAt: row.created_at,
+    readAt: row.read_at || void 0
+  };
+}
+async function listUserNotifications(userId, filters = {}) {
+  const limit = Math.max(1, Math.min(50, filters.limit || 12));
+  const page = Math.max(1, filters.page || 1);
+  let allForUser = [];
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data, error } = await supabase.from("notifications").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(200);
+      if (!error && Array.isArray(data)) {
+        allForUser = data.map(mapDbNotification);
+      }
+    } catch (err) {
+      console.warn("[Notifications] Failed fetching DB notifications:", err?.message || err);
+    }
+  }
+  const seenIds = new Set(allForUser.map((n) => n.id));
+  for (const n of runtimeNotificationsById.values()) {
+    if (n.userId === userId && !seenIds.has(n.id)) {
+      allForUser.push(n);
+    }
+  }
+  allForUser.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const unreadCount = allForUser.filter((n) => !n.isRead).length;
+  const filtered = allForUser.filter((n) => {
+    if (filters.filter === "unread" && n.isRead) return false;
+    if (filters.filter === "read" && !n.isRead) return false;
+    if (filters.filter === "new_schemes" && n.notificationType !== "NEW_SCHEME") return false;
+    if (filters.filter === "scheme_updates" && n.notificationType === "NEW_SCHEME") return false;
+    if (filters.category && filters.category !== "ALL" && n.notificationType !== filters.category) return false;
+    return true;
+  });
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * limit;
+  const paged = filtered.slice(start, start + limit);
+  return {
+    notifications: paged,
+    total,
+    unreadCount,
+    page: safePage,
+    totalPages,
+    limit
+  };
+}
+async function getUserUnreadNotificationCount(userId) {
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { count, error } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_read", false);
+      if (!error && typeof count === "number") {
+        return count;
+      }
+    } catch {
+    }
+  }
+  let unread = 0;
+  for (const n of runtimeNotificationsById.values()) {
+    if (n.userId === userId && !n.isRead) unread += 1;
+  }
+  return unread;
+}
+async function markNotificationAsRead(userId, notificationId) {
+  const runtimeMatch = runtimeNotificationsById.get(notificationId);
+  if (runtimeMatch && runtimeMatch.userId !== userId) {
+    return { status: "FORBIDDEN" };
+  }
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  if (runtimeMatch) {
+    runtimeMatch.isRead = true;
+    runtimeMatch.readAt = now;
+  }
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data: existing } = await supabase.from("notifications").select("id, user_id").eq("id", notificationId).maybeSingle();
+      if (existing) {
+        if (existing.user_id !== userId) {
+          return { status: "FORBIDDEN" };
+        }
+        const { data: updated } = await supabase.from("notifications").update({ is_read: true, read_at: now }).eq("id", notificationId).eq("user_id", userId).select("*").single();
+        if (updated) {
+          const mapped = mapDbNotification(updated);
+          runtimeNotificationsById.set(mapped.id, mapped);
+          return { status: "UPDATED", notification: mapped };
+        }
+      }
+    } catch (err) {
+      console.warn("[Notifications] Mark read DB notice:", err?.message || err);
+    }
+  }
+  if (runtimeMatch) {
+    return { status: "UPDATED", notification: runtimeMatch };
+  }
+  return { status: "NOT_FOUND" };
+}
+async function markAllNotificationsAsRead(userId) {
+  const now = (/* @__PURE__ */ new Date()).toISOString();
+  let updatedCount = 0;
+  for (const n of runtimeNotificationsById.values()) {
+    if (n.userId === userId && !n.isRead) {
+      n.isRead = true;
+      n.readAt = now;
+      updatedCount += 1;
+    }
+  }
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data } = await supabase.from("notifications").update({ is_read: true, read_at: now }).eq("user_id", userId).eq("is_read", false).select("id");
+      if (Array.isArray(data) && data.length > updatedCount) {
+        updatedCount = data.length;
+      }
+    } catch (err) {
+      console.warn("[Notifications] Mark all read DB notice:", err?.message || err);
+    }
+  }
+  return { updatedCount };
+}
+async function deleteUserNotification(userId, notificationId) {
+  const runtimeMatch = runtimeNotificationsById.get(notificationId);
+  if (runtimeMatch && runtimeMatch.userId !== userId) {
+    return { status: "FORBIDDEN" };
+  }
+  let deletedLocally = false;
+  if (runtimeMatch) {
+    runtimeNotificationsById.delete(notificationId);
+    deletedLocally = true;
+  }
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data: existing } = await supabase.from("notifications").select("id, user_id").eq("id", notificationId).maybeSingle();
+      if (existing) {
+        if (existing.user_id !== userId) {
+          return { status: "FORBIDDEN" };
+        }
+        await supabase.from("notifications").delete().eq("id", notificationId).eq("user_id", userId);
+        return { status: "DELETED" };
+      }
+    } catch (err) {
+      console.warn("[Notifications] Delete notification DB notice:", err?.message || err);
+    }
+  }
+  return deletedLocally ? { status: "DELETED" } : { status: "NOT_FOUND" };
+}
+
+// src/server/services/schemeMonitor.ts
 var MONITORED_OFFICIAL_SOURCES = [
   {
     id: "src-myscheme-latest",
@@ -11390,6 +12029,78 @@ async function adminReviewOrUpdateScheme(params) {
     },
     actorUserId: params.actorUserId
   });
+  const isNewVerifiedScheme = params.action === "APPROVE" && existing.verificationStatus === "DISCOVERED";
+  const isVerifiedUpdate = params.action === "APPROVE" && existing.verificationStatus === "UNDER_REVIEW" || params.action === "EDIT" && updated.verificationStatus === "VERIFIED" || params.action === "MARK_OUTDATED" && existing.verificationStatus === "VERIFIED";
+  if (isNewVerifiedScheme) {
+    await createAndProcessSchemeNotificationEvent({
+      schemeKey: updated.id,
+      schemeName: updated.schemeName,
+      eventType: "NEW_SCHEME",
+      title: `New Verified Scheme: ${updated.schemeName}`,
+      message: `${updated.schemeName} (${updated.administeringMinistry}) has been verified and added to the official directory. ${updated.benefits}`.slice(0, 380),
+      normalizedDiffSummary: `new:${updated.id}:${updated.benefits}`,
+      sourceUrl: updated.officialUrl,
+      sourceTitle: updated.sourceCitations[0]?.title || updated.schemeName,
+      targetState: updated.state || "All India",
+      targetCategory: updated.portalCategorySlug || updated.category,
+      verificationStatus: updated.verificationStatus || "VERIFIED"
+    });
+  } else if (isVerifiedUpdate) {
+    const benefitsChanged = isSubstantiveTextChange(existing.benefits, updated.benefits);
+    const deadlineChanged = isSubstantiveTextChange(
+      existing.applicationDeadline,
+      updated.applicationDeadline
+    );
+    const eligibilityChanged = isSubstantiveTextChange(
+      existing.eligibilityConditions.join(" | "),
+      updated.eligibilityConditions.join(" | ")
+    );
+    const docsChanged = isSubstantiveTextChange(
+      existing.requiredDocuments.join(" | "),
+      updated.requiredDocuments.join(" | ")
+    );
+    const statusChanged = existing.status !== updated.status;
+    if (benefitsChanged || deadlineChanged || eligibilityChanged || docsChanged || statusChanged || params.action === "MARK_OUTDATED") {
+      let eventType = "SCHEME_UPDATE";
+      let title = `Verified Scheme Update: ${updated.schemeName}`;
+      let detailMsg = updated.benefits;
+      if (deadlineChanged) {
+        eventType = "DEADLINE_UPDATE";
+        title = `Deadline Update: ${updated.schemeName}`;
+        detailMsg = `Verified application deadline updated to ${updated.applicationDeadline}.`;
+      } else if (benefitsChanged) {
+        eventType = "BENEFIT_CHANGE";
+        title = `Benefit Update: ${updated.schemeName}`;
+        detailMsg = `Updated benefits: ${updated.benefits}`;
+      } else if (eligibilityChanged) {
+        eventType = "ELIGIBILITY_CHANGE";
+        title = `Eligibility Update: ${updated.schemeName}`;
+        detailMsg = "Official eligibility criteria for this scheme have been updated.";
+      } else if (docsChanged) {
+        eventType = "DOCUMENT_CHANGE";
+        title = `Document Requirement Update: ${updated.schemeName}`;
+        detailMsg = "Required citizen application documents for this scheme have been updated.";
+      } else if (params.action === "MARK_OUTDATED" || statusChanged) {
+        eventType = "GOVERNMENT_NOTIFICATION";
+        title = `Official Status Notice: ${updated.schemeName}`;
+        detailMsg = params.action === "MARK_OUTDATED" ? `${updated.schemeName} has been marked outdated/closed based on official records.` : `${updated.schemeName} operational status updated to ${updated.status}.`;
+      }
+      await createAndProcessSchemeNotificationEvent({
+        schemeKey: updated.id,
+        schemeName: updated.schemeName,
+        eventType,
+        title,
+        message: detailMsg.slice(0, 380),
+        normalizedDiffSummary: `${eventType}:${updated.id}:${updated.benefits}:${updated.applicationDeadline || ""}:${updated.status}`,
+        sourceUrl: updated.officialUrl,
+        sourceTitle: updated.sourceCitations[0]?.title || updated.schemeName,
+        targetState: updated.state || "All India",
+        targetCategory: updated.portalCategorySlug || updated.category,
+        verificationStatus: updated.verificationStatus || "VERIFIED",
+        deadlineConfirmedBySource: deadlineChanged
+      });
+    }
+  }
   return { scheme: updated, versionRecorded: true };
 }
 async function listSavedSchemesForUser(userId) {
@@ -11397,10 +12108,14 @@ async function listSavedSchemesForUser(userId) {
   if (getSupabaseConfigStatus().isConfigured) {
     try {
       const supabase = getServerSupabase();
-      const { data, error } = await supabase.from("saved_schemes").select("scheme_id").eq("user_id", userId).order("saved_at", { ascending: false });
+      const { data, error } = await supabase.from("saved_schemes").select("scheme_slug, scheme_id").eq("user_id", userId).order("created_at", { ascending: false });
       if (!error && Array.isArray(data)) {
         for (const row of data) {
-          if (row.scheme_id) savedSet.add(row.scheme_id);
+          const key = row.scheme_slug || row.scheme_id;
+          if (key) {
+            savedSet.add(key);
+            registerRuntimeSavedSchemeSubscription(userId, key);
+          }
         }
       }
     } catch (err) {
@@ -11409,7 +12124,7 @@ async function listSavedSchemesForUser(userId) {
   }
   const all = await getAllEnrichedSchemes();
   const savedIds = Array.from(savedSet);
-  const schemes = all.filter((s) => savedSet.has(s.id));
+  const schemes = all.filter((s) => savedSet.has(s.id) || savedSet.has(s.slug));
   return { savedIds, schemes };
 }
 async function saveSchemeForUser(userId, schemeId) {
@@ -11419,16 +12134,16 @@ async function saveSchemeForUser(userId, schemeId) {
     runtimeSavedSchemesByUser.set(userId, set);
   }
   set.add(schemeId);
+  registerRuntimeSavedSchemeSubscription(userId, schemeId);
   if (getSupabaseConfigStatus().isConfigured) {
     try {
       const supabase = getServerSupabase();
       await supabase.from("saved_schemes").upsert(
         {
           user_id: userId,
-          scheme_id: schemeId,
-          saved_at: (/* @__PURE__ */ new Date()).toISOString()
+          scheme_slug: schemeId
         },
-        { onConflict: "user_id,scheme_id" }
+        { onConflict: "user_id,scheme_slug" }
       );
     } catch (err) {
       console.warn("[SavedSchemes] Failed saving scheme:", err?.message || err);
@@ -11441,10 +12156,11 @@ async function unsaveSchemeForUser(userId, schemeId) {
   if (set) {
     set.delete(schemeId);
   }
+  unregisterRuntimeSavedSchemeSubscription(userId, schemeId);
   if (getSupabaseConfigStatus().isConfigured) {
     try {
       const supabase = getServerSupabase();
-      await supabase.from("saved_schemes").delete().eq("user_id", userId).eq("scheme_id", schemeId);
+      await supabase.from("saved_schemes").delete().eq("user_id", userId).eq("scheme_slug", schemeId);
     } catch (err) {
       console.warn("[SavedSchemes] Failed unsaving scheme:", err?.message || err);
     }
@@ -17572,7 +18288,12 @@ async function handleCronSchemesMonitor(req, res) {
       frequency,
       triggeredBy: "VERCEL_CRON"
     });
-    return res.status(200).json({ success: true, job });
+    const notificationsResult = await processPendingNotificationEvents();
+    return res.status(200).json({
+      success: true,
+      job,
+      notificationsResult
+    });
   } catch (err) {
     return res.status(500).json({
       error: "CRON_MONITOR_FAILED",
@@ -17667,6 +18388,201 @@ apiRouter.get("/v1/admin/schemes/monitor/jobs", requireAdmin, async (_req, res) 
     });
   }
 });
+apiRouter.get(
+  "/v1/notifications",
+  requireAuth,
+  rateLimiter(60, 60 * 1e3),
+  async (req, res) => {
+    const user = req.user;
+    const rawFilter = String(req.query.filter || "all");
+    const filter = ["all", "unread", "read", "new_schemes", "scheme_updates"].includes(rawFilter) ? rawFilter : "all";
+    const category = req.query.category || "ALL";
+    const page = req.query.page ? parseInt(String(req.query.page), 10) : 1;
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+    try {
+      const result = await listUserNotifications(user.id, {
+        filter,
+        category,
+        page: Number.isNaN(page) ? 1 : page,
+        limit: Number.isNaN(limit) ? 12 : limit
+      });
+      return res.status(200).json({
+        success: true,
+        ...result
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "NOTIFICATIONS_FETCH_FAILED",
+        message: err.message || "Failed retrieving citizen notifications."
+      });
+    }
+  }
+);
+apiRouter.get(
+  "/v1/notifications/unread-count",
+  requireAuth,
+  rateLimiter(120, 60 * 1e3),
+  async (req, res) => {
+    const user = req.user;
+    try {
+      const unreadCount = await getUserUnreadNotificationCount(user.id);
+      return res.status(200).json({
+        success: true,
+        unreadCount
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "UNREAD_COUNT_FAILED",
+        message: err.message || "Failed checking unread notifications."
+      });
+    }
+  }
+);
+apiRouter.patch(
+  "/v1/notifications/read-all",
+  requireAuth,
+  rateLimiter(30, 60 * 1e3),
+  async (req, res) => {
+    const user = req.user;
+    try {
+      const result = await markAllNotificationsAsRead(user.id);
+      return res.status(200).json({
+        success: true,
+        ...result
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "MARK_ALL_READ_FAILED",
+        message: err.message || "Failed marking notifications as read."
+      });
+    }
+  }
+);
+apiRouter.patch(
+  "/v1/notifications/:id/read",
+  requireAuth,
+  rateLimiter(60, 60 * 1e3),
+  async (req, res) => {
+    const user = req.user;
+    const { id } = req.params;
+    if (!id || id.trim().length === 0) {
+      return res.status(400).json({
+        error: "INVALID_NOTIFICATION_ID",
+        message: "Notification ID is required."
+      });
+    }
+    try {
+      const result = await markNotificationAsRead(user.id, id);
+      if (result.status === "FORBIDDEN") {
+        return res.status(403).json({
+          error: "FORBIDDEN",
+          message: "You are not authorized to modify this notification."
+        });
+      }
+      if (result.status === "NOT_FOUND") {
+        return res.status(404).json({
+          error: "NOTIFICATION_NOT_FOUND",
+          message: "Notification not found."
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        notification: result.notification
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "MARK_READ_FAILED",
+        message: err.message || "Failed updating notification read status."
+      });
+    }
+  }
+);
+apiRouter.delete(
+  "/v1/notifications/:id",
+  requireAuth,
+  rateLimiter(60, 60 * 1e3),
+  async (req, res) => {
+    const user = req.user;
+    const { id } = req.params;
+    if (!id || id.trim().length === 0) {
+      return res.status(400).json({
+        error: "INVALID_NOTIFICATION_ID",
+        message: "Notification ID is required."
+      });
+    }
+    try {
+      const result = await deleteUserNotification(user.id, id);
+      if (result.status === "FORBIDDEN") {
+        return res.status(403).json({
+          error: "FORBIDDEN",
+          message: "You are not authorized to delete this notification."
+        });
+      }
+      if (result.status === "NOT_FOUND") {
+        return res.status(404).json({
+          error: "NOTIFICATION_NOT_FOUND",
+          message: "Notification not found."
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        deletedId: id
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "DELETE_NOTIFICATION_FAILED",
+        message: err.message || "Failed deleting notification."
+      });
+    }
+  }
+);
+apiRouter.get(
+  "/v1/notification-preferences",
+  requireAuth,
+  rateLimiter(60, 60 * 1e3),
+  async (req, res) => {
+    const user = req.user;
+    try {
+      const preferences = await getUserNotificationPreferences(user.id);
+      return res.status(200).json({
+        success: true,
+        preferences
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "PREFERENCES_FETCH_FAILED",
+        message: err.message || "Failed retrieving notification preferences."
+      });
+    }
+  }
+);
+apiRouter.put(
+  "/v1/notification-preferences",
+  requireAuth,
+  rateLimiter(30, 60 * 1e3),
+  async (req, res) => {
+    const user = req.user;
+    const body = req.body;
+    if (!body || typeof body !== "object") {
+      return res.status(400).json({
+        error: "INVALID_PREFERENCES_PAYLOAD",
+        message: "Preferences payload object is required."
+      });
+    }
+    try {
+      const preferences = await updateUserNotificationPreferences(user.id, body);
+      return res.status(200).json({
+        success: true,
+        preferences
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "PREFERENCES_UPDATE_FAILED",
+        message: err.message || "Failed updating notification preferences."
+      });
+    }
+  }
+);
 
 // src/server/apiEntry.ts
 var app = express();
@@ -17843,6 +18759,15 @@ export {
  * GovVerify AI — Persistent Job Queue Management Service
  * Manages atomic job insertion, transaction-safe claims via FOR UPDATE SKIP LOCKED,
  * lease renewal, fencing token enforcement, and completion tracking.
+ */
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * GovVerify AI — Phase 11: Citizen Notification Center & Processing Service
+ * Generates verified, evidence-backed, deduplicated scheme alerts,
+ * evaluates citizen preferences & saved-scheme subscriptions, enforces
+ * strict per-user authorization, and supports retry/idempotent cron processing.
  */
 /**
  * @license

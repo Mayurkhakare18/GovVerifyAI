@@ -27,6 +27,13 @@ import {
   normalizePortalCategory,
   upsertRuntimeSchemeRecord,
 } from './schemeDiscovery';
+import {
+  NotificationCategoryType,
+  createAndProcessSchemeNotificationEvent,
+  isSubstantiveTextChange,
+  registerRuntimeSavedSchemeSubscription,
+  unregisterRuntimeSavedSchemeSubscription,
+} from './notificationService';
 
 export type MonitoringFrequency = 'HIGH_6H' | 'STANDARD_24H';
 
@@ -968,6 +975,98 @@ export async function adminReviewOrUpdateScheme(params: {
     actorUserId: params.actorUserId,
   });
 
+  // Trigger evidence-backed citizen notifications ONLY when verified / official-outdated
+  const isNewVerifiedScheme =
+    params.action === 'APPROVE' && existing.verificationStatus === 'DISCOVERED';
+  const isVerifiedUpdate =
+    (params.action === 'APPROVE' && existing.verificationStatus === 'UNDER_REVIEW') ||
+    (params.action === 'EDIT' && updated.verificationStatus === 'VERIFIED') ||
+    (params.action === 'MARK_OUTDATED' && existing.verificationStatus === 'VERIFIED');
+
+  if (isNewVerifiedScheme) {
+    await createAndProcessSchemeNotificationEvent({
+      schemeKey: updated.id,
+      schemeName: updated.schemeName,
+      eventType: 'NEW_SCHEME',
+      title: `New Verified Scheme: ${updated.schemeName}`,
+      message: `${updated.schemeName} (${updated.administeringMinistry}) has been verified and added to the official directory. ${updated.benefits}`.slice(0, 380),
+      normalizedDiffSummary: `new:${updated.id}:${updated.benefits}`,
+      sourceUrl: updated.officialUrl,
+      sourceTitle: updated.sourceCitations[0]?.title || updated.schemeName,
+      targetState: updated.state || 'All India',
+      targetCategory: updated.portalCategorySlug || updated.category,
+      verificationStatus: updated.verificationStatus || 'VERIFIED',
+    });
+  } else if (isVerifiedUpdate) {
+    const benefitsChanged = isSubstantiveTextChange(existing.benefits, updated.benefits);
+    const deadlineChanged = isSubstantiveTextChange(
+      existing.applicationDeadline,
+      updated.applicationDeadline
+    );
+    const eligibilityChanged = isSubstantiveTextChange(
+      existing.eligibilityConditions.join(' | '),
+      updated.eligibilityConditions.join(' | ')
+    );
+    const docsChanged = isSubstantiveTextChange(
+      existing.requiredDocuments.join(' | '),
+      updated.requiredDocuments.join(' | ')
+    );
+    const statusChanged = existing.status !== updated.status;
+
+    if (
+      benefitsChanged ||
+      deadlineChanged ||
+      eligibilityChanged ||
+      docsChanged ||
+      statusChanged ||
+      params.action === 'MARK_OUTDATED'
+    ) {
+      let eventType: NotificationCategoryType = 'SCHEME_UPDATE';
+      let title = `Verified Scheme Update: ${updated.schemeName}`;
+      let detailMsg = updated.benefits;
+
+      if (deadlineChanged) {
+        eventType = 'DEADLINE_UPDATE';
+        title = `Deadline Update: ${updated.schemeName}`;
+        detailMsg = `Verified application deadline updated to ${updated.applicationDeadline}.`;
+      } else if (benefitsChanged) {
+        eventType = 'BENEFIT_CHANGE';
+        title = `Benefit Update: ${updated.schemeName}`;
+        detailMsg = `Updated benefits: ${updated.benefits}`;
+      } else if (eligibilityChanged) {
+        eventType = 'ELIGIBILITY_CHANGE';
+        title = `Eligibility Update: ${updated.schemeName}`;
+        detailMsg = 'Official eligibility criteria for this scheme have been updated.';
+      } else if (docsChanged) {
+        eventType = 'DOCUMENT_CHANGE';
+        title = `Document Requirement Update: ${updated.schemeName}`;
+        detailMsg = 'Required citizen application documents for this scheme have been updated.';
+      } else if (params.action === 'MARK_OUTDATED' || statusChanged) {
+        eventType = 'GOVERNMENT_NOTIFICATION';
+        title = `Official Status Notice: ${updated.schemeName}`;
+        detailMsg =
+          params.action === 'MARK_OUTDATED'
+            ? `${updated.schemeName} has been marked outdated/closed based on official records.`
+            : `${updated.schemeName} operational status updated to ${updated.status}.`;
+      }
+
+      await createAndProcessSchemeNotificationEvent({
+        schemeKey: updated.id,
+        schemeName: updated.schemeName,
+        eventType,
+        title,
+        message: detailMsg.slice(0, 380),
+        normalizedDiffSummary: `${eventType}:${updated.id}:${updated.benefits}:${updated.applicationDeadline || ''}:${updated.status}`,
+        sourceUrl: updated.officialUrl,
+        sourceTitle: updated.sourceCitations[0]?.title || updated.schemeName,
+        targetState: updated.state || 'All India',
+        targetCategory: updated.portalCategorySlug || updated.category,
+        verificationStatus: updated.verificationStatus || 'VERIFIED',
+        deadlineConfirmedBySource: deadlineChanged,
+      });
+    }
+  }
+
   return { scheme: updated, versionRecorded: true };
 }
 
@@ -982,13 +1081,17 @@ export async function listSavedSchemesForUser(userId: string): Promise<{
       const supabase = getServerSupabase();
       const { data, error } = await supabase
         .from('saved_schemes')
-        .select('scheme_id')
+        .select('scheme_slug, scheme_id')
         .eq('user_id', userId)
-        .order('saved_at', { ascending: false });
+        .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
         for (const row of data) {
-          if (row.scheme_id) savedSet.add(row.scheme_id);
+          const key = row.scheme_slug || row.scheme_id;
+          if (key) {
+            savedSet.add(key);
+            registerRuntimeSavedSchemeSubscription(userId, key);
+          }
         }
       }
     } catch (err: any) {
@@ -998,7 +1101,7 @@ export async function listSavedSchemesForUser(userId: string): Promise<{
 
   const all = await getAllEnrichedSchemes();
   const savedIds = Array.from(savedSet);
-  const schemes = all.filter((s) => savedSet.has(s.id));
+  const schemes = all.filter((s) => savedSet.has(s.id) || savedSet.has(s.slug));
   return { savedIds, schemes };
 }
 
@@ -1009,6 +1112,7 @@ export async function saveSchemeForUser(userId: string, schemeId: string): Promi
     runtimeSavedSchemesByUser.set(userId, set);
   }
   set.add(schemeId);
+  registerRuntimeSavedSchemeSubscription(userId, schemeId);
 
   if (getSupabaseConfigStatus().isConfigured) {
     try {
@@ -1016,10 +1120,9 @@ export async function saveSchemeForUser(userId: string, schemeId: string): Promi
       await supabase.from('saved_schemes').upsert(
         {
           user_id: userId,
-          scheme_id: schemeId,
-          saved_at: new Date().toISOString(),
+          scheme_slug: schemeId,
         },
-        { onConflict: 'user_id,scheme_id' }
+        { onConflict: 'user_id,scheme_slug' }
       );
     } catch (err: any) {
       console.warn('[SavedSchemes] Failed saving scheme:', err?.message || err);
@@ -1034,6 +1137,7 @@ export async function unsaveSchemeForUser(userId: string, schemeId: string): Pro
   if (set) {
     set.delete(schemeId);
   }
+  unregisterRuntimeSavedSchemeSubscription(userId, schemeId);
 
   if (getSupabaseConfigStatus().isConfigured) {
     try {
@@ -1042,7 +1146,7 @@ export async function unsaveSchemeForUser(userId: string, schemeId: string): Pro
         .from('saved_schemes')
         .delete()
         .eq('user_id', userId)
-        .eq('scheme_id', schemeId);
+        .eq('scheme_slug', schemeId);
     } catch (err: any) {
       console.warn('[SavedSchemes] Failed unsaving scheme:', err?.message || err);
     }

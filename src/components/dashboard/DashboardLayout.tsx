@@ -30,6 +30,7 @@ import { useRouter, Link } from '../../contexts/RouterContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { BrandLogo } from '../common/BrandLogo';
 import { VoiceAssistant } from '../voice/VoiceAssistant';
+import { NotificationBell } from '../notifications/NotificationBell';
 
 interface DashboardLayoutProps {
   children: React.ReactNode;
@@ -218,6 +219,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 <span>{t('dashboard.publicSite')}</span>
                 <ExternalLink className="w-3.5 h-3.5 text-[#667085]" />
               </Link>
+
+              {/* Citizen Notifications Bell */}
+              <NotificationBell />
 
               {/* Citizen Account Dropdown */}
               <div className="relative" ref={accountMenuRef}>

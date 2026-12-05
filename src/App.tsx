@@ -68,6 +68,12 @@ const AdminSchemeGovernancePanel = React.lazy(() =>
   }))
 );
 
+const NotificationsCenterPage = React.lazy(() =>
+  import('./components/notifications/NotificationsCenterPage').then((m) => ({
+    default: m.NotificationsCenterPage,
+  }))
+);
+
 const DashboardLoadingSkeleton = () => (
   <div className="space-y-6 max-w-7xl mx-auto py-4">
     <div className="h-8 w-48 bg-slate-200 rounded-lg animate-pulse" />
@@ -94,6 +100,21 @@ function AppRouter() {
       navigate('/app', { replace: true });
     }
   }, [isAuthenticated, currentPath, navigate]);
+
+  // ============================================================================
+  // Citizen Notification Center Route (/notifications)
+  // ============================================================================
+  if (currentPath === '/notifications') {
+    return (
+      <ProtectedRoute>
+        <DashboardLayout>
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <NotificationsCenterPage />
+          </Suspense>
+        </DashboardLayout>
+      </ProtectedRoute>
+    );
+  }
 
   // ============================================================================
   // Government Schemes Discovery Portal Routes (/schemes, /schemes/:schemeId, /schemes/admin)

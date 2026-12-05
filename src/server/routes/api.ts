@@ -63,6 +63,16 @@ import {
   unsaveSchemeForUser,
 } from '../services/schemeMonitor';
 import {
+  deleteUserNotification,
+  getUserNotificationPreferences,
+  getUserUnreadNotificationCount,
+  listUserNotifications,
+  markAllNotificationsAsRead,
+  markNotificationAsRead,
+  processPendingNotificationEvents,
+  updateUserNotificationPreferences,
+} from '../services/notificationService';
+import {
   evaluatePersonalizedEligibility,
   sanitizeAndValidateProfile,
 } from '../services/eligibilityEngine';
@@ -2910,7 +2920,12 @@ async function handleCronSchemesMonitor(req: Request, res: Response) {
       frequency,
       triggeredBy: 'VERCEL_CRON',
     });
-    return res.status(200).json({ success: true, job });
+    const notificationsResult = await processPendingNotificationEvents();
+    return res.status(200).json({
+      success: true,
+      job,
+      notificationsResult,
+    });
   } catch (err: any) {
     return res.status(500).json({
       error: 'CRON_MONITOR_FAILED',
@@ -3032,6 +3047,250 @@ apiRouter.get('/v1/admin/schemes/monitor/jobs', requireAdmin, async (_req: Reque
     });
   }
 });
+
+// ==============================================================================
+// PHASE 11: CITIZEN NOTIFICATION CENTER & PREFERENCES API (AUTH REQUIRED)
+// Static routes registered BEFORE :id parameter routes
+// ==============================================================================
+
+/**
+ * GET /api/v1/notifications
+ * Paginated, filterable notifications for the authenticated citizen.
+ */
+apiRouter.get(
+  '/v1/notifications',
+  requireAuth,
+  rateLimiter(60, 60 * 1000),
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const rawFilter = String(req.query.filter || 'all');
+    const filter = ['all', 'unread', 'read', 'new_schemes', 'scheme_updates'].includes(rawFilter)
+      ? (rawFilter as any)
+      : 'all';
+    const category = (req.query.category as any) || 'ALL';
+    const page = req.query.page ? parseInt(String(req.query.page), 10) : 1;
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+
+    try {
+      const result = await listUserNotifications(user.id, {
+        filter,
+        category,
+        page: Number.isNaN(page) ? 1 : page,
+        limit: Number.isNaN(limit) ? 12 : limit,
+      });
+
+      return res.status(200).json({
+        success: true,
+        ...result,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'NOTIFICATIONS_FETCH_FAILED',
+        message: err.message || 'Failed retrieving citizen notifications.',
+      });
+    }
+  }
+);
+
+/**
+ * GET /api/v1/notifications/unread-count
+ * Fast badge counter for the navbar notification bell.
+ */
+apiRouter.get(
+  '/v1/notifications/unread-count',
+  requireAuth,
+  rateLimiter(120, 60 * 1000),
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    try {
+      const unreadCount = await getUserUnreadNotificationCount(user.id);
+      return res.status(200).json({
+        success: true,
+        unreadCount,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'UNREAD_COUNT_FAILED',
+        message: err.message || 'Failed checking unread notifications.',
+      });
+    }
+  }
+);
+
+/**
+ * PATCH /api/v1/notifications/read-all
+ * Marks all unread notifications belonging to the authenticated citizen as read.
+ */
+apiRouter.patch(
+  '/v1/notifications/read-all',
+  requireAuth,
+  rateLimiter(30, 60 * 1000),
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    try {
+      const result = await markAllNotificationsAsRead(user.id);
+      return res.status(200).json({
+        success: true,
+        ...result,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'MARK_ALL_READ_FAILED',
+        message: err.message || 'Failed marking notifications as read.',
+      });
+    }
+  }
+);
+
+/**
+ * PATCH /api/v1/notifications/:id/read
+ * Marks a single notification owned by the authenticated citizen as read.
+ */
+apiRouter.patch(
+  '/v1/notifications/:id/read',
+  requireAuth,
+  rateLimiter(60, 60 * 1000),
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const { id } = req.params;
+    if (!id || id.trim().length === 0) {
+      return res.status(400).json({
+        error: 'INVALID_NOTIFICATION_ID',
+        message: 'Notification ID is required.',
+      });
+    }
+
+    try {
+      const result = await markNotificationAsRead(user.id, id);
+      if (result.status === 'FORBIDDEN') {
+        return res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'You are not authorized to modify this notification.',
+        });
+      }
+      if (result.status === 'NOT_FOUND') {
+        return res.status(404).json({
+          error: 'NOTIFICATION_NOT_FOUND',
+          message: 'Notification not found.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        notification: result.notification,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'MARK_READ_FAILED',
+        message: err.message || 'Failed updating notification read status.',
+      });
+    }
+  }
+);
+
+/**
+ * DELETE /api/v1/notifications/:id
+ * Deletes a single notification owned by the authenticated citizen.
+ */
+apiRouter.delete(
+  '/v1/notifications/:id',
+  requireAuth,
+  rateLimiter(60, 60 * 1000),
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const { id } = req.params;
+    if (!id || id.trim().length === 0) {
+      return res.status(400).json({
+        error: 'INVALID_NOTIFICATION_ID',
+        message: 'Notification ID is required.',
+      });
+    }
+
+    try {
+      const result = await deleteUserNotification(user.id, id);
+      if (result.status === 'FORBIDDEN') {
+        return res.status(403).json({
+          error: 'FORBIDDEN',
+          message: 'You are not authorized to delete this notification.',
+        });
+      }
+      if (result.status === 'NOT_FOUND') {
+        return res.status(404).json({
+          error: 'NOTIFICATION_NOT_FOUND',
+          message: 'Notification not found.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        deletedId: id,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'DELETE_NOTIFICATION_FAILED',
+        message: err.message || 'Failed deleting notification.',
+      });
+    }
+  }
+);
+
+/**
+ * GET /api/v1/notification-preferences
+ * Returns notification preferences for the authenticated citizen.
+ */
+apiRouter.get(
+  '/v1/notification-preferences',
+  requireAuth,
+  rateLimiter(60, 60 * 1000),
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    try {
+      const preferences = await getUserNotificationPreferences(user.id);
+      return res.status(200).json({
+        success: true,
+        preferences,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'PREFERENCES_FETCH_FAILED',
+        message: err.message || 'Failed retrieving notification preferences.',
+      });
+    }
+  }
+);
+
+/**
+ * PUT /api/v1/notification-preferences
+ * Validates & saves notification preferences for the authenticated citizen.
+ */
+apiRouter.put(
+  '/v1/notification-preferences',
+  requireAuth,
+  rateLimiter(30, 60 * 1000),
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const body = req.body;
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({
+        error: 'INVALID_PREFERENCES_PAYLOAD',
+        message: 'Preferences payload object is required.',
+      });
+    }
+
+    try {
+      const preferences = await updateUserNotificationPreferences(user.id, body);
+      return res.status(200).json({
+        success: true,
+        preferences,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'PREFERENCES_UPDATE_FAILED',
+        message: err.message || 'Failed updating notification preferences.',
+      });
+    }
+  }
+);
 
 
 
