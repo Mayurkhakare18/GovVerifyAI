@@ -2,11 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/v1/cron/schemes-monitor?frequency=HIGH_6H",
-      "schedule": "0 */6 * * *"
-    },
-    {
-      "path": "/api/v1/cron/schemes-monitor?frequency=STANDARD_24H",
+      "path": "/api/v1/cron/schemes-monitor?frequency=ALL",
       "schedule": "0 2 * * *"
     }
   ],

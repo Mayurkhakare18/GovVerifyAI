@@ -124,10 +124,14 @@ async function main() {
       );
 
       const vercelJson = JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf-8'));
-      assert(Array.isArray(vercelJson.crons) && vercelJson.crons.length >= 2, 'vercel.json crons must be configured');
+      assert(Array.isArray(vercelJson.crons) && vercelJson.crons.length >= 1, 'vercel.json crons must be configured');
       assert(
         vercelJson.crons.some((c: any) => c.path.includes('/api/v1/cron/schemes-monitor')),
         'vercel.json must invoke /api/v1/cron/schemes-monitor'
+      );
+      assert(
+        vercelJson.crons.every((c: any) => !String(c.schedule).includes('*/')),
+        'vercel.json cron schedule must be daily-compatible for Vercel Hobby plan'
       );
     });
 
