@@ -17,10 +17,131 @@ export type SchemeStatus =
 
 export type SchemeJurisdiction = 'CENTRAL' | 'STATE' | 'JOINT';
 
+export type SchemeVerificationStatus =
+  | 'DISCOVERED'
+  | 'UNDER_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'OUTDATED';
+
+export type PortalCategorySlug =
+  | 'education-scholarships'
+  | 'agriculture-farmers'
+  | 'health-healthcare'
+  | 'women-empowerment'
+  | 'employment-skill-development'
+  | 'housing-rural-development'
+  | 'business-entrepreneurship'
+  | 'financial-assistance'
+  | 'social-welfare'
+  | 'pension-senior-citizens';
+
+export interface PortalCategoryDefinition {
+  slug: PortalCategorySlug;
+  name: string;
+  description: string;
+  iconName: string;
+  displayOrder: number;
+}
+
+export const PORTAL_CATEGORIES: PortalCategoryDefinition[] = [
+  {
+    slug: 'education-scholarships',
+    name: 'Education & Scholarships',
+    description: 'Pre-matric, post-matric, higher education scholarships, and hostel allowances.',
+    iconName: 'GraduationCap',
+    displayOrder: 1,
+  },
+  {
+    slug: 'agriculture-farmers',
+    name: 'Agriculture & Farmers',
+    description: 'Income support, solar irrigation pumps, crop subsidies, and farmer welfare.',
+    iconName: 'Sprout',
+    displayOrder: 2,
+  },
+  {
+    slug: 'health-healthcare',
+    name: 'Health & Healthcare',
+    description: 'Cashless hospital coverage, medical insurance, and critical illness protection.',
+    iconName: 'HeartPulse',
+    displayOrder: 3,
+  },
+  {
+    slug: 'women-empowerment',
+    name: 'Women Empowerment',
+    description: 'Direct benefit transfers, nutrition support, and women livelihood programs.',
+    iconName: 'Sparkles',
+    displayOrder: 4,
+  },
+  {
+    slug: 'employment-skill-development',
+    name: 'Employment & Skill Development',
+    description: 'Artisan toolkits, vocational training, apprenticeships, and livelihood support.',
+    iconName: 'Briefcase',
+    displayOrder: 5,
+  },
+  {
+    slug: 'housing-rural-development',
+    name: 'Housing & Rural Development',
+    description: 'Pucca rural housing assistance, rooftop solar installations, and basic amenities.',
+    iconName: 'Home',
+    displayOrder: 6,
+  },
+  {
+    slug: 'business-entrepreneurship',
+    name: 'Business & Entrepreneurship',
+    description: 'Collateral-free micro-enterprise loans, street vendor credit, and MSME support.',
+    iconName: 'Store',
+    displayOrder: 7,
+  },
+  {
+    slug: 'financial-assistance',
+    name: 'Financial Assistance',
+    description: 'Direct income transfers, targeted household relief, and cash support.',
+    iconName: 'Wallet',
+    displayOrder: 8,
+  },
+  {
+    slug: 'social-welfare',
+    name: 'Social Welfare',
+    description: 'Support for persons with disabilities, destitute citizens, and vulnerable households.',
+    iconName: 'HandHeart',
+    displayOrder: 9,
+  },
+  {
+    slug: 'pension-senior-citizens',
+    name: 'Pension & Senior Citizens',
+    description: 'Guaranteed retirement pensions and monthly assistance for senior citizens.',
+    iconName: 'Users',
+    displayOrder: 10,
+  },
+];
+
 export interface SourceCitation {
   title: string;
   url: string;
   domain: string;
+  issuingAuthority: string;
+}
+
+export interface SchemeSourceRecord {
+  id: string;
+  schemeId: string;
+  title: string;
+  url: string;
+  publishingDepartment: string;
+  sourceType: 'OFFICIAL_PORTAL' | 'GOVERNMENT_RESOLUTION' | 'PRESS_RELEASE' | 'GUIDELINE_PDF';
+  publicationDate?: string;
+  retrievedAt: string;
+  lastVerifiedAt?: string;
+  supportingExcerpt: string;
+  verificationStatus: SchemeVerificationStatus;
+}
+
+export interface SchemeOfficialLink {
+  label: string;
+  url: string;
+  kind: 'PORTAL' | 'APPLICATION' | 'GUIDELINES' | 'GR_NOTIFICATION';
   issuingAuthority: string;
 }
 
@@ -40,13 +161,27 @@ export interface GovernmentScheme {
   jurisdiction: SchemeJurisdiction;
   state?: string;
   category: string;
+  portalCategorySlug?: PortalCategorySlug;
+  portalCategoryName?: string;
+  beneficiaryType?: string;
+  verificationStatus?: SchemeVerificationStatus;
+  isFeatured?: boolean;
+  launchDate?: string;
+  applicationStartDate?: string;
+  applicationDeadline?: string;
+  lastCheckedAt?: string;
+  illustrationKey?: string;
   description: string;
   benefits: string;
   eligibilityConditions: string[];
+  mandatoryCriteria?: string[];
+  optionalCriteria?: string[];
   requiredDocuments: string[];
   applicationProcedure: ApplicationProcedure;
   officialUrl: string;
+  officialLinks?: SchemeOfficialLink[];
   sourceCitations: SourceCitation[];
+  sources?: SchemeSourceRecord[];
   status: SchemeStatus;
   lastVerifiedDate: string;
 }
@@ -794,7 +929,476 @@ export const VERIFIED_SOVEREIGN_SCHEMES: GovernmentScheme[] = [
     status: 'DISCONTINUED',
     lastVerifiedDate: '2024-03-01T00:00:00.000Z',
   },
+  {
+    id: 'sch-pm-vishwakarma',
+    schemeName: 'PM Vishwakarma Yojana',
+    shortName: 'PM Vishwakarma',
+    slug: 'pm-vishwakarma-yojana',
+    administeringMinistry: 'Ministry of Micro, Small and Medium Enterprises',
+    department: 'Office of Development Commissioner (MSME)',
+    jurisdiction: 'CENTRAL',
+    category: 'Employment & Skill Development',
+    beneficiaryType: 'Artisans & Craftspeople',
+    isFeatured: true,
+    launchDate: '2023-09-17T00:00:00.000Z',
+    description:
+      'Central sector scheme providing end-to-end recognition, skill upgradation, toolkit incentive, and collateral-free enterprise credit for traditional artisans and craftspeople across 18 trades.',
+    benefits:
+      'PM Vishwakarma certificate & ID card, Rs 500/day skill training stipend, up to Rs 15,000 e-voucher toolkit incentive, and collateral-free credit up to Rs 3 Lakh at 5% concessional interest.',
+    eligibilityConditions: [
+      'Artisan or craftsperson working with hands and tools in one of 18 notified traditional trades',
+      'Minimum age of 18 years on the date of registration',
+      'Self-employed in the unorganized sector; must not have availed similar credit-based Central/State self-employment loans in the past 5 years',
+      'Restricted to one member per family (husband, wife, and unmarried children)',
+    ],
+    requiredDocuments: [
+      'Aadhaar Card and active mobile number linked to Aadhaar',
+      'Ration Card or family details',
+      'Bank account details linked with Aadhaar for DBT',
+    ],
+    applicationProcedure: {
+      mode: 'HYBRID',
+      steps: [
+        'Visit nearest Common Service Centre (CSC) for biometric Aadhaar e-KYC and registration on pmvishwakarma.gov.in',
+        'Verification by Gram Panchayat / Urban Local Body, District Implementation Committee, and Screening Committee',
+        'Complete basic skill training and claim toolkit e-voucher and credit tranches',
+      ],
+      officialPortalUrl: 'https://pmvishwakarma.gov.in',
+    },
+    officialUrl: 'https://pmvishwakarma.gov.in',
+    sourceCitations: [
+      {
+        title: 'PM Vishwakarma Official Scheme Guidelines & Portal',
+        url: 'https://pmvishwakarma.gov.in',
+        domain: 'pmvishwakarma.gov.in',
+        issuingAuthority: 'Ministry of MSME, Government of India',
+      },
+      {
+        title: 'PIB Press Release: Launch of PM Vishwakarma Scheme',
+        url: 'https://pib.gov.in/PressReleasePage.aspx?PRID=1957636',
+        domain: 'pib.gov.in',
+        issuingAuthority: 'Press Information Bureau, Government of India',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2025-02-01T00:00:00.000Z',
+  },
+  {
+    id: 'sch-pm-surya-ghar',
+    schemeName: 'PM Surya Ghar: Muft Bijli Yojana',
+    shortName: 'PM Surya Ghar',
+    slug: 'pm-surya-ghar-muft-bijli',
+    administeringMinistry: 'Ministry of New and Renewable Energy',
+    department: 'Grid Connected Rooftop Solar Division',
+    jurisdiction: 'CENTRAL',
+    category: 'Housing & Rural Development',
+    beneficiaryType: 'Residential Households',
+    isFeatured: true,
+    launchDate: '2024-02-13T00:00:00.000Z',
+    description:
+      'National rooftop solar subsidy scheme offering up to 300 units of free electricity per month and direct bank subsidy for grid-connected residential solar installations.',
+    benefits:
+      'Central financial assistance of Rs 30,000 for 1 kW, Rs 60,000 for 2 kW, and Rs 78,000 for 3 kW or above rooftop solar systems.',
+    eligibilityConditions: [
+      'Applicant must be an Indian resident citizen owning a house with a roof suitable for solar panel installation',
+      'Household must have a valid domestic electricity connection',
+      'Household must not have previously availed any other central rooftop solar subsidy',
+    ],
+    requiredDocuments: [
+      'Latest residential electricity bill',
+      'Proof of identity and residence (Aadhaar Card)',
+      'Bank account details / cancelled cheque for DBT subsidy release',
+      'Roof ownership document / property tax receipt',
+    ],
+    applicationProcedure: {
+      mode: 'ONLINE',
+      steps: [
+        'Register on the National Portal pmsuryaghar.gov.in using state, electricity distribution company, and consumer number',
+        'Submit rooftop solar application and await technical feasibility approval from DISCOM',
+        'Install solar plant through a registered vendor, upload net-meter commissioning report, and receive DBT subsidy within 30 days',
+      ],
+      officialPortalUrl: 'https://pmsuryaghar.gov.in',
+    },
+    officialUrl: 'https://pmsuryaghar.gov.in',
+    sourceCitations: [
+      {
+        title: 'PM Surya Ghar Muft Bijli Yojana National Portal',
+        url: 'https://pmsuryaghar.gov.in',
+        domain: 'pmsuryaghar.gov.in',
+        issuingAuthority: 'Ministry of New and Renewable Energy, Government of India',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2025-02-01T00:00:00.000Z',
+  },
+  {
+    id: 'sch-maha-panjabrao-deshmukh',
+    schemeName: 'Dr. Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojna',
+    shortName: 'Panjabrao Deshmukh Hostel Allowance',
+    slug: 'panjabrao-deshmukh-vastigruh-nirvah-bhatta',
+    administeringMinistry: 'Higher and Technical Education Department, Government of Maharashtra',
+    department: 'Directorate of Higher Education / MahaDBT',
+    jurisdiction: 'STATE',
+    state: 'Maharashtra',
+    category: 'Education & Scholarships',
+    beneficiaryType: 'Students',
+    isFeatured: false,
+    description:
+      'Maharashtra MahaDBT hostel subsistence allowance for students from registered labour, small/marginal farmer, or EBC families studying in recognized degree/diploma institutions.',
+    benefits:
+      'Hostel maintenance allowance ranging from Rs 20,000 to Rs 30,000 per academic year (depending on metro vs non-metro institute location) for eligible students living away from hometown.',
+    eligibilityConditions: [
+      'Applicant must be a domicile of Maharashtra',
+      'Admitted to professional/technical courses through Centralized Admission Process (CAP)',
+      'Annual family income ceiling up to Rs 8 Lakhs (higher priority for wards of registered labourers / marginal landholders)',
+      'Student must be staying in an approved hostel or rented accommodation away from permanent residence',
+    ],
+    requiredDocuments: [
+      'Maharashtra Domicile Certificate',
+      'Family Income Certificate issued by Tehsildar',
+      'Registered Labour Certificate or Marginal Landholder (Alpbhudharak) certificate if applicable',
+      'CAP Allotment Letter, Hostel Certificate / Rent Agreement, and Marksheets',
+    ],
+    applicationProcedure: {
+      mode: 'ONLINE',
+      steps: [
+        'Log in to Maharashtra MahaDBT portal mahadbt.maharashtra.gov.in using Aadhaar-authenticated credentials',
+        'Select Directorate of Higher Education / Technical Education -> Dr. Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojna',
+        'Upload hostel/rent proof, income/labour/landholder documents, and submit before institutional scrutiny deadline',
+      ],
+      officialPortalUrl: 'https://mahadbt.maharashtra.gov.in/',
+    },
+    officialUrl: 'https://mahadbt.maharashtra.gov.in/',
+    sourceCitations: [
+      {
+        title: 'MahaDBT Portal - Dr. Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojna',
+        url: 'https://mahadbt.maharashtra.gov.in/',
+        domain: 'mahadbt.maharashtra.gov.in',
+        issuingAuthority: 'Government of Maharashtra (MahaIT / Higher & Technical Education)',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2025-02-01T00:00:00.000Z',
+  },
+  {
+    id: 'sch-atal-pension-yojana',
+    schemeName: 'Atal Pension Yojana',
+    shortName: 'APY',
+    slug: 'atal-pension-yojana',
+    administeringMinistry: 'Ministry of Finance',
+    department: 'Pension Fund Regulatory and Development Authority (PFRDA)',
+    jurisdiction: 'CENTRAL',
+    category: 'Pension & Senior Citizens',
+    beneficiaryType: 'Unorganized Sector Workers & Senior Citizens',
+    isFeatured: true,
+    description:
+      'Guaranteed minimum monthly pension scheme for Indian citizens aged 18 to 40 years, providing fixed monthly pension between Rs 1,000 and Rs 5,000 upon turning 60.',
+    benefits:
+      'Guaranteed monthly pension of Rs 1,000, Rs 2,000, Rs 3,000, Rs 4,000, or Rs 5,000 after age 60, with spouse continuation and corpus return to nominee.',
+    eligibilityConditions: [
+      'Indian citizen aged between 18 and 40 years at the time of enrolment',
+      'Must hold an active savings bank account or post office savings account',
+      'Must NOT be an income tax payer (effective October 1, 2022 onwards)',
+    ],
+    requiredDocuments: [
+      'Aadhaar Card',
+      'Active Savings Bank Account / Post Office Account details',
+      'Mobile number for SMS alerts and PRAN generation',
+    ],
+    applicationProcedure: {
+      mode: 'HYBRID',
+      steps: [
+        'Approach your bank branch or apply online via netbanking / eNPS APY portal (npscra.nsdl.co.in)',
+        'Choose desired guaranteed monthly pension tier (Rs 1,000 to Rs 5,000) and auto-debit frequency',
+        'Complete nominee details and receive Permanent Retirement Account Number (PRAN)',
+      ],
+      officialPortalUrl: 'https://www.npscra.nsdl.co.in/scheme-details.php',
+    },
+    officialUrl: 'https://www.pfrda.org.in',
+    sourceCitations: [
+      {
+        title: 'PFRDA Atal Pension Yojana Scheme Guidelines',
+        url: 'https://www.pfrda.org.in',
+        domain: 'pfrda.org.in',
+        issuingAuthority: 'Pension Fund Regulatory and Development Authority, Ministry of Finance',
+      },
+      {
+        title: 'MyScheme Official Record - Atal Pension Yojana',
+        url: 'https://www.myscheme.gov.in/schemes/apy',
+        domain: 'myscheme.gov.in',
+        issuingAuthority: 'Government of India',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2025-01-25T00:00:00.000Z',
+  },
+  {
+    id: 'sch-ignoaps-pension',
+    schemeName: 'Indira Gandhi National Old Age Pension Scheme',
+    shortName: 'IGNOAPS',
+    slug: 'ignoaps-old-age-pension',
+    administeringMinistry: 'Ministry of Rural Development',
+    department: 'National Social Assistance Programme (NSAP)',
+    jurisdiction: 'JOINT',
+    category: 'Pension & Senior Citizens',
+    beneficiaryType: 'Senior Citizens (BPL)',
+    isFeatured: false,
+    description:
+      'Monthly non-contributory central pension assistance (supplemented by state top-ups) for elderly citizens aged 60 years and above belonging to Below Poverty Line (BPL) households.',
+    benefits:
+      'Monthly pension assistance of Rs 200 (central share for age 60-79) and Rs 500 (age 80+), plus applicable state government supplementary pension.',
+    eligibilityConditions: [
+      'Citizen aged 60 years or above',
+      'Applicant must belong to a household living Below Poverty Line (BPL) as per central/state criteria',
+    ],
+    requiredDocuments: [
+      'Age proof (Aadhaar Card / Birth Certificate / School Certificate)',
+      'BPL Ration Card or official BPL family list inclusion proof',
+      'Aadhaar-linked bank account details',
+    ],
+    applicationProcedure: {
+      mode: 'HYBRID',
+      steps: [
+        'Apply through local Gram Panchayat / Block Office / Urban Local Body or state DBT/UMANG NSAP portal',
+        'Verify age and BPL status with Social Welfare Officer',
+        'Sanctioned monthly pension is credited via DBT',
+      ],
+      officialPortalUrl: 'https://nsap.nic.in',
+    },
+    officialUrl: 'https://nsap.nic.in',
+    sourceCitations: [
+      {
+        title: 'National Social Assistance Programme (NSAP) Official Portal',
+        url: 'https://nsap.nic.in',
+        domain: 'nsap.nic.in',
+        issuingAuthority: 'Ministry of Rural Development, Government of India',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2025-01-15T00:00:00.000Z',
+  },
+  {
+    id: 'sch-pm-jan-dhan',
+    schemeName: 'Pradhan Mantri Jan Dhan Yojana',
+    shortName: 'PMJDY',
+    slug: 'pm-jan-dhan-yojana',
+    administeringMinistry: 'Ministry of Finance',
+    department: 'Department of Financial Services',
+    jurisdiction: 'CENTRAL',
+    category: 'Financial Assistance',
+    beneficiaryType: 'All Eligible Citizens',
+    isFeatured: false,
+    launchDate: '2014-08-28T00:00:00.000Z',
+    description:
+      'National Mission for Financial Inclusion offering zero-balance Basic Savings Bank Deposit Accounts, RuPay debit cards, accident insurance cover, and direct benefit transfer access.',
+    benefits:
+      'Zero-balance savings bank account with no minimum balance requirement, RuPay Debit Card with Rs 2 Lakh accident insurance cover, and overdraft facility up to Rs 10,000 for eligible holders.',
+    eligibilityConditions: [
+      'Any Indian citizen aged 10 years and above without an existing bank account',
+      'Minors aged above 10 years may open an account with guardian KYC',
+    ],
+    requiredDocuments: [
+      'Aadhaar Card or Officially Valid Document (Voter ID / PAN / Driving Licence / NREGA Job Card)',
+      'Passport-size photographs and completed PMJDY Account Opening Form',
+    ],
+    applicationProcedure: {
+      mode: 'OFFLINE',
+      steps: [
+        'Visit any scheduled commercial bank branch or Bank Mitra (Business Correspondent) outlet',
+        'Submit PMJDY Account Opening Form along with Aadhaar / KYC verification',
+        'Receive account passbook and RuPay Debit Card activated for Direct Benefit Transfers',
+      ],
+      officialPortalUrl: 'https://pmjdy.gov.in',
+    },
+    officialUrl: 'https://pmjdy.gov.in',
+    sourceCitations: [
+      {
+        title: 'Pradhan Mantri Jan Dhan Yojana Official Portal',
+        url: 'https://pmjdy.gov.in',
+        domain: 'pmjdy.gov.in',
+        issuingAuthority: 'Department of Financial Services, Ministry of Finance',
+      },
+    ],
+    status: 'ACTIVE',
+    lastVerifiedDate: '2025-01-20T00:00:00.000Z',
+  },
 ];
+
+// ==============================================================================
+// 2B. PORTAL CATEGORY NORMALIZATION & SCHEME ENRICHMENT HELPERS
+// ==============================================================================
+export function normalizePortalCategory(rawCategory?: string, schemeName?: string): PortalCategoryDefinition {
+  const exactSlugOrName = (rawCategory || '').trim().toLowerCase();
+  const exactMatch = PORTAL_CATEGORIES.find(
+    (c) => c.slug === exactSlugOrName || c.name.toLowerCase() === exactSlugOrName
+  );
+  if (exactMatch) return exactMatch;
+
+  const haystack = `${rawCategory || ''} ${schemeName || ''}`.toLowerCase();
+
+  if (haystack.includes('pension') || haystack.includes('senior') || haystack.includes('old age') || haystack.includes('atal pension')) {
+    return PORTAL_CATEGORIES[9];
+  }
+  if (haystack.includes('scholarship') || haystack.includes('education') || haystack.includes('student') || haystack.includes('vastigruh')) {
+    return PORTAL_CATEGORIES[0];
+  }
+  if (haystack.includes('agriculture') || haystack.includes('farmer') || haystack.includes('kisan') || haystack.includes('kusum') || haystack.includes('saur')) {
+    return PORTAL_CATEGORIES[1];
+  }
+  if (haystack.includes('health') || haystack.includes('ayushman') || haystack.includes('swasthya') || haystack.includes('medical') || haystack.includes('jyotirao phule jan arogya')) {
+    return PORTAL_CATEGORIES[2];
+  }
+  if (haystack.includes('women') || haystack.includes('ladki bahin') || haystack.includes('mahila') || haystack.includes('empowerment')) {
+    return PORTAL_CATEGORIES[3];
+  }
+  if (haystack.includes('employment') || haystack.includes('skill') || haystack.includes('vishwakarma') || haystack.includes('artisan') || haystack.includes('apprentice')) {
+    return PORTAL_CATEGORIES[4];
+  }
+  if (haystack.includes('housing') || haystack.includes('awas') || haystack.includes('rural development') || haystack.includes('surya ghar') || haystack.includes('rooftop solar')) {
+    return PORTAL_CATEGORIES[5];
+  }
+  if (haystack.includes('business') || haystack.includes('entrepreneur') || haystack.includes('msme') || haystack.includes('mudra') || haystack.includes('svanidhi') || haystack.includes('vendor')) {
+    return PORTAL_CATEGORIES[6];
+  }
+  if (haystack.includes('financial assistance') || haystack.includes('jan dhan') || haystack.includes('dbt') || haystack.includes('cash transfer')) {
+    return PORTAL_CATEGORIES[7];
+  }
+  return PORTAL_CATEGORIES[8];
+}
+
+function inferBeneficiaryType(scheme: GovernmentScheme): string {
+  if (scheme.beneficiaryType) return scheme.beneficiaryType;
+  const text = `${scheme.schemeName} ${scheme.category} ${scheme.description}`.toLowerCase();
+  if (text.includes('women') || text.includes('mahila') || text.includes('ladki bahin')) return 'Women';
+  if (text.includes('farmer') || text.includes('kisan') || text.includes('agriculture') || text.includes('kusum')) return 'Farmers';
+  if (text.includes('student') || text.includes('scholarship') || text.includes('tuition') || text.includes('hostel')) return 'Students';
+  if (text.includes('pension') || text.includes('old age') || text.includes('senior')) return 'Senior Citizens';
+  if (text.includes('artisan') || text.includes('vishwakarma')) return 'Artisans & Workers';
+  if (text.includes('vendor') || text.includes('msme') || text.includes('mudra') || text.includes('enterprise')) return 'Entrepreneurs & Vendors';
+  if (text.includes('bpl') || text.includes('poor') || text.includes('destitute') || text.includes('widow') || text.includes('disability')) {
+    return 'Vulnerable Households';
+  }
+  return 'All Eligible Citizens';
+}
+
+function splitEligibilityCriteria(conditions: string[]): { mandatory: string[]; optional: string[] } {
+  const mandatory: string[] = [];
+  const optional: string[] = [];
+  for (const cond of conditions) {
+    const lc = cond.toLowerCase();
+    if (lc.includes('optional') || lc.includes('priority') || lc.includes('if applicable') || lc.includes('preference')) {
+      optional.push(cond);
+    } else {
+      mandatory.push(cond);
+    }
+  }
+  return { mandatory, optional };
+}
+
+export function enrichSchemeRecord(raw: GovernmentScheme): GovernmentScheme {
+  const portalCat = normalizePortalCategory(raw.portalCategoryName || raw.portalCategorySlug || raw.category, raw.schemeName);
+  const { mandatory, optional } = splitEligibilityCriteria(raw.eligibilityConditions || []);
+  const verificationStatus: SchemeVerificationStatus =
+    raw.verificationStatus || (raw.status === 'DISCONTINUED' ? 'OUTDATED' : 'VERIFIED');
+
+  const isFeaturedDefault = [
+    'sch-mahadbt-scholarship',
+    'sch-maha-ladki-bahin',
+    'sch-pm-kisan',
+    'sch-ayushman-pmjay',
+    'sch-pm-vishwakarma',
+    'sch-pm-surya-ghar',
+    'sch-pm-awas-gramin',
+    'sch-atal-pension-yojana',
+  ].includes(raw.id);
+
+  const officialLinks: SchemeOfficialLink[] = raw.officialLinks && raw.officialLinks.length > 0
+    ? raw.officialLinks
+    : [
+        {
+          label: `${raw.shortName || raw.schemeName} Official Portal`,
+          url: raw.applicationProcedure?.officialPortalUrl || raw.officialUrl,
+          kind: 'APPLICATION' as const,
+          issuingAuthority: raw.administeringMinistry,
+        },
+        ...(raw.sourceCitations || []).map((c) => ({
+          label: c.title,
+          url: c.url,
+          kind: (c.domain.includes('pib.gov.in') ? 'GR_NOTIFICATION' : 'GUIDELINES') as 'GR_NOTIFICATION' | 'GUIDELINES',
+          issuingAuthority: c.issuingAuthority,
+        })),
+      ].filter((link, idx, arr) => arr.findIndex((x) => x.url === link.url) === idx);
+
+  const sources: SchemeSourceRecord[] = raw.sources && raw.sources.length > 0
+    ? raw.sources
+    : (raw.sourceCitations || []).map((c, idx) => ({
+        id: `${raw.id}-src-${idx + 1}`,
+        schemeId: raw.id,
+        title: c.title,
+        url: c.url,
+        publishingDepartment: c.issuingAuthority,
+        sourceType: c.domain.includes('pib.gov.in')
+          ? 'PRESS_RELEASE'
+          : c.url.toLowerCase().endsWith('.pdf')
+          ? 'GUIDELINE_PDF'
+          : 'OFFICIAL_PORTAL',
+        publicationDate: raw.launchDate,
+        retrievedAt: raw.lastCheckedAt || raw.lastVerifiedDate,
+        lastVerifiedAt: verificationStatus === 'VERIFIED' ? raw.lastVerifiedDate : undefined,
+        supportingExcerpt: `${raw.schemeName}: ${raw.benefits}`,
+        verificationStatus,
+      }));
+
+  return {
+    ...raw,
+    portalCategorySlug: raw.portalCategorySlug || portalCat.slug,
+    portalCategoryName: raw.portalCategoryName || portalCat.name,
+    beneficiaryType: inferBeneficiaryType(raw),
+    verificationStatus,
+    isFeatured: raw.isFeatured !== undefined ? raw.isFeatured : isFeaturedDefault,
+    lastCheckedAt: raw.lastCheckedAt || raw.lastVerifiedDate,
+    illustrationKey: raw.illustrationKey || portalCat.slug,
+    mandatoryCriteria: raw.mandatoryCriteria || mandatory,
+    optionalCriteria: raw.optionalCriteria || optional,
+    officialLinks,
+    sources,
+  };
+}
+
+export function mapDbRowToScheme(s: any): GovernmentScheme {
+  return enrichSchemeRecord({
+    id: s.id,
+    schemeName: s.scheme_name,
+    shortName: s.short_name || undefined,
+    slug: s.slug,
+    administeringMinistry: s.administering_ministry,
+    department: s.department || undefined,
+    jurisdiction: s.jurisdiction,
+    state: s.state || undefined,
+    category: s.category,
+    beneficiaryType: s.beneficiary_type || undefined,
+    verificationStatus: (s.verification_status as SchemeVerificationStatus) || undefined,
+    isFeatured: typeof s.is_featured === 'boolean' ? s.is_featured : undefined,
+    launchDate: s.launch_date || undefined,
+    applicationStartDate: s.application_start_date || undefined,
+    applicationDeadline: s.application_deadline || undefined,
+    lastCheckedAt: s.last_checked_at || undefined,
+    illustrationKey: s.illustration_key || undefined,
+    description: s.description,
+    benefits: s.benefits,
+    eligibilityConditions: Array.isArray(s.eligibility_conditions) ? s.eligibility_conditions : [],
+    requiredDocuments: Array.isArray(s.required_documents) ? s.required_documents : [],
+    applicationProcedure: s.application_procedure || {
+      mode: 'ONLINE',
+      steps: [],
+      officialPortalUrl: s.official_url,
+    },
+    officialUrl: s.official_url,
+    sourceCitations: Array.isArray(s.source_citations) ? s.source_citations : [],
+    status: s.status,
+    lastVerifiedDate: s.last_verified_date,
+  });
+}
 
 // ==============================================================================
 // 3. MULTILINGUAL DICTIONARY & GEMINI NATURAL-LANGUAGE INTENT EXTRACTION
@@ -1145,26 +1749,9 @@ export async function discoverSchemes(params: SchemeSearchParams): Promise<Schem
 
       const { data: dbSchemes, error: dbError } = await query;
       if (!dbError && Array.isArray(dbSchemes) && dbSchemes.length > 0) {
-        allSchemes = dbSchemes.map((s: any) => ({
-          id: s.id,
-          schemeName: s.scheme_name,
-          shortName: s.short_name || undefined,
-          slug: s.slug,
-          administeringMinistry: s.administering_ministry,
-          department: s.department || undefined,
-          jurisdiction: s.jurisdiction,
-          state: s.state || undefined,
-          category: s.category,
-          description: s.description,
-          benefits: s.benefits,
-          eligibilityConditions: Array.isArray(s.eligibility_conditions) ? s.eligibility_conditions : [],
-          requiredDocuments: Array.isArray(s.required_documents) ? s.required_documents : [],
-          applicationProcedure: s.application_procedure || { mode: 'ONLINE', steps: [], officialPortalUrl: s.official_url },
-          officialUrl: s.official_url,
-          sourceCitations: Array.isArray(s.source_citations) ? s.source_citations : [],
-          status: s.status,
-          lastVerifiedDate: s.last_verified_date,
-        }));
+        allSchemes = dbSchemes
+          .filter((s: any) => s.verification_status !== 'REJECTED')
+          .map(mapDbRowToScheme);
       }
     } catch (err: any) {
       console.warn('[GovVerify AI] Database scheme query notice:', err.message);
@@ -1173,7 +1760,14 @@ export async function discoverSchemes(params: SchemeSearchParams): Promise<Schem
 
   // Step B: Fallback / Merge baseline catalogue if database is unconfigured or empty
   if (allSchemes.length === 0) {
-    allSchemes = [...VERIFIED_SOVEREIGN_SCHEMES];
+    allSchemes = VERIFIED_SOVEREIGN_SCHEMES.map(enrichSchemeRecord);
+  } else {
+    const existingIds = new Set(allSchemes.map((s) => s.id));
+    for (const base of VERIFIED_SOVEREIGN_SCHEMES) {
+      if (!existingIds.has(base.id)) {
+        allSchemes.push(enrichSchemeRecord(base));
+      }
+    }
   }
 
   // Step C: Apply in-memory filters and relevance scoring
@@ -1287,16 +1881,21 @@ export async function getSchemeByIdOrSlug(idOrSlug: string): Promise<GovernmentS
     'sch-pm-awas': 'sch-pm-awas-gramin',
     'sch-mahadbt': 'sch-mahadbt-scholarship',
     mahadbt: 'sch-mahadbt-scholarship',
+    'panjabrao-deshmukh': 'sch-maha-panjabrao-deshmukh',
+    'pm-vishwakarma': 'sch-pm-vishwakarma',
+    'pm-surya-ghar': 'sch-pm-surya-ghar',
+    'atal-pension': 'sch-atal-pension-yojana',
   };
   const norm = aliasMap[rawNorm] || rawNorm;
 
-  // 1. Check baseline catalogue
-  const baselineMatch = VERIFIED_SOVEREIGN_SCHEMES.find(
-    (s) => s.id.toLowerCase() === norm || s.slug.toLowerCase() === norm || s.id.toLowerCase() === rawNorm
-  );
-  if (baselineMatch) return baselineMatch;
+  // 0. Check runtime governance overrides first (captures live admin edits/approvals/rejections immediately)
+  for (const ov of runtimeSchemeOverrides.values()) {
+    if (ov.id.toLowerCase() === norm || ov.slug.toLowerCase() === norm || ov.id.toLowerCase() === rawNorm) {
+      return ov.verificationStatus === 'REJECTED' ? null : ov;
+    }
+  }
 
-  // 2. Check Database
+  // 1. Check Database first if configured (so admin edits & updates override static baseline cleanly)
   const supabaseConfig = getSupabaseConfigStatus();
   if (supabaseConfig.isConfigured) {
     try {
@@ -1307,34 +1906,514 @@ export async function getSchemeByIdOrSlug(idOrSlug: string): Promise<GovernmentS
         .or(`id.eq.${norm},slug.eq.${norm}`)
         .maybeSingle();
 
-      if (!error && data) {
-        return {
-          id: data.id,
-          schemeName: data.scheme_name,
-          shortName: data.short_name || undefined,
-          slug: data.slug,
-          administeringMinistry: data.administering_ministry,
-          department: data.department || undefined,
-          jurisdiction: data.jurisdiction,
-          state: data.state || undefined,
-          category: data.category,
-          description: data.description,
-          benefits: data.benefits,
-          eligibilityConditions: Array.isArray(data.eligibility_conditions) ? data.eligibility_conditions : [],
-          requiredDocuments: Array.isArray(data.required_documents) ? data.required_documents : [],
-          applicationProcedure: data.application_procedure || { mode: 'ONLINE', steps: [], officialPortalUrl: data.official_url },
-          officialUrl: data.official_url,
-          sourceCitations: Array.isArray(data.source_citations) ? data.source_citations : [],
-          status: data.status,
-          lastVerifiedDate: data.last_verified_date,
-        };
+      if (!error && data && data.verification_status !== 'REJECTED') {
+        return mapDbRowToScheme(data);
       }
     } catch {
-      // Ignore database error and return null
+      // Fall back safely to canonical baseline catalogue
     }
   }
 
+  // 2. Check baseline catalogue
+  const baselineMatch = VERIFIED_SOVEREIGN_SCHEMES.find(
+    (s) => s.id.toLowerCase() === norm || s.slug.toLowerCase() === norm || s.id.toLowerCase() === rawNorm
+  );
+  if (baselineMatch) return enrichSchemeRecord(baselineMatch);
+
   return null;
+}
+
+// ==============================================================================
+// 5B. GOVERNMENT SCHEMES DISCOVERY PORTAL QUERIES
+// ==============================================================================
+export interface DirectorySearchParams {
+  query?: string;
+  government?: 'CENTRAL' | 'STATE' | 'JOINT' | 'ALL';
+  state?: string; // 'ALL', 'Maharashtra', 'OTHER', or specific state
+  category?: string; // slug or display name
+  beneficiaryType?: string;
+  status?: SchemeStatus | 'ALL';
+  verificationStatus?: SchemeVerificationStatus | 'ALL';
+  recentlyUpdated?: boolean;
+  sortBy?: 'relevance' | 'latest' | 'updated' | 'alphabetical';
+  limit?: number;
+  offset?: number;
+  includeNonVerified?: boolean;
+}
+
+export interface PortalDirectoryStats {
+  totalSchemes: number;
+  verifiedCount: number;
+  centralCount: number;
+  stateCount: number;
+  maharashtraCount: number;
+  categoryCount: number;
+  lastCheckedAt: string | null;
+}
+
+export interface SchemeDirectoryResult {
+  schemes: GovernmentScheme[];
+  total: number;
+  page: number;
+  totalPages: number;
+  limit: number;
+  offset: number;
+  lastCheckedAt: string | null;
+  stats: PortalDirectoryStats;
+}
+
+const runtimeSchemeOverrides = new Map<string, GovernmentScheme>();
+const runtimeSchemeVersionsMap = new Map<
+  string,
+  Array<{
+    id: string;
+    versionNumber: number;
+    changeSummary: string;
+    changedFields: string[];
+    capturedAt: string;
+  }>
+>();
+const runtimeSchemeChangeLogsMap = new Map<
+  string,
+  Array<{
+    id: string;
+    changeType: string;
+    summary: string;
+    detectedAt: string;
+  }>
+>();
+
+export function appendRuntimeVersionAndChangeLog(params: {
+  schemeId: string;
+  version: {
+    id: string;
+    versionNumber: number;
+    changeSummary: string;
+    changedFields: string[];
+    capturedAt: string;
+  };
+  changeLog: {
+    id: string;
+    changeType: string;
+    summary: string;
+    detectedAt: string;
+  };
+}): void {
+  const prevV = runtimeSchemeVersionsMap.get(params.schemeId) || [];
+  runtimeSchemeVersionsMap.set(params.schemeId, [params.version, ...prevV]);
+  const prevC = runtimeSchemeChangeLogsMap.get(params.schemeId) || [];
+  runtimeSchemeChangeLogsMap.set(params.schemeId, [params.changeLog, ...prevC]);
+}
+
+export function upsertRuntimeSchemeRecord(scheme: GovernmentScheme): GovernmentScheme {
+  const enriched = enrichSchemeRecord(scheme);
+  runtimeSchemeOverrides.set(enriched.id, enriched);
+  schemeDiscoveryCache.clear();
+  return enriched;
+}
+
+export function clearRuntimeSchemeOverrides(): void {
+  runtimeSchemeOverrides.clear();
+  runtimeSchemeVersionsMap.clear();
+  runtimeSchemeChangeLogsMap.clear();
+  schemeDiscoveryCache.clear();
+}
+
+export async function getAllEnrichedSchemes(options?: {
+  includeRejected?: boolean;
+  includeNonVerified?: boolean;
+}): Promise<GovernmentScheme[]> {
+  const includeRejected = Boolean(options?.includeRejected);
+  const includeNonVerified = Boolean(options?.includeNonVerified);
+  let dbRows: GovernmentScheme[] = [];
+
+  const supabaseConfig = getSupabaseConfigStatus();
+  if (supabaseConfig.isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data, error } = await supabase.from('schemes').select('*');
+      if (!error && Array.isArray(data)) {
+        dbRows = data.map(mapDbRowToScheme);
+      }
+    } catch (err: any) {
+      console.warn('[GovVerify AI] Failed fetching portal schemes from Supabase:', err?.message || err);
+    }
+  }
+
+  const byId = new Map<string, GovernmentScheme>();
+  for (const row of dbRows) {
+    byId.set(row.id, row);
+  }
+  for (const base of VERIFIED_SOVEREIGN_SCHEMES) {
+    if (!byId.has(base.id)) {
+      byId.set(base.id, enrichSchemeRecord(base));
+    }
+  }
+  for (const [id, ov] of runtimeSchemeOverrides.entries()) {
+    byId.set(id, ov);
+  }
+
+  return Array.from(byId.values()).filter((s) => {
+    if (!includeRejected && s.verificationStatus === 'REJECTED') return false;
+    if (!includeNonVerified && (s.verificationStatus === 'DISCOVERED' || s.verificationStatus === 'UNDER_REVIEW')) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function computePortalStats(schemes: GovernmentScheme[]): PortalDirectoryStats {
+  const eligible = schemes.filter((s) => s.verificationStatus !== 'REJECTED');
+  let latestCheckMs = 0;
+  for (const s of eligible) {
+    const dt = Date.parse(s.lastCheckedAt || s.lastVerifiedDate || '');
+    if (!Number.isNaN(dt) && dt > latestCheckMs) latestCheckMs = dt;
+  }
+
+  return {
+    totalSchemes: eligible.length,
+    verifiedCount: eligible.filter((s) => s.verificationStatus === 'VERIFIED').length,
+    centralCount: eligible.filter((s) => s.jurisdiction === 'CENTRAL').length,
+    stateCount: eligible.filter((s) => s.jurisdiction === 'STATE').length,
+    maharashtraCount: eligible.filter(
+      (s) => (s.state || '').toLowerCase() === 'maharashtra'
+    ).length,
+    categoryCount: PORTAL_CATEGORIES.length,
+    lastCheckedAt: latestCheckMs > 0 ? new Date(latestCheckMs).toISOString() : null,
+  };
+}
+
+export async function getSchemeCategoriesWithCounts(): Promise<
+  Array<PortalCategoryDefinition & { schemeCount: number }>
+> {
+  const schemes = await getAllEnrichedSchemes({ includeNonVerified: false });
+  const counts = new Map<string, number>();
+  for (const s of schemes) {
+    const slug = s.portalCategorySlug || normalizePortalCategory(s.category, s.schemeName).slug;
+    counts.set(slug, (counts.get(slug) || 0) + 1);
+  }
+  return PORTAL_CATEGORIES.map((cat) => ({
+    ...cat,
+    schemeCount: counts.get(cat.slug) || 0,
+  }));
+}
+
+export async function getFeaturedSchemes(limit = 6): Promise<{
+  schemes: GovernmentScheme[];
+  lastCheckedAt: string | null;
+}> {
+  const schemes = await getAllEnrichedSchemes();
+  const featured = schemes
+    .filter((s) => s.isFeatured && s.status === 'ACTIVE' && s.verificationStatus === 'VERIFIED')
+    .slice(0, Math.max(1, limit));
+
+  const stats = computePortalStats(schemes);
+  return { schemes: featured, lastCheckedAt: stats.lastCheckedAt };
+}
+
+export async function getLatestSchemes(options?: {
+  sortBy?: 'latest' | 'updated' | 'alphabetical';
+  limit?: number;
+}): Promise<{ schemes: GovernmentScheme[]; lastCheckedAt: string | null }> {
+  const sortBy = options?.sortBy || 'latest';
+  const limit = Math.max(1, Math.min(24, options?.limit || 6));
+  const schemes = (await getAllEnrichedSchemes({ includeNonVerified: true })).filter(
+    (s) => s.verificationStatus !== 'REJECTED'
+  );
+
+  const sorted = [...schemes].sort((a, b) => {
+    if (sortBy === 'alphabetical') {
+      return a.schemeName.localeCompare(b.schemeName);
+    }
+    if (sortBy === 'updated') {
+      return Date.parse(b.lastVerifiedDate || '') - Date.parse(a.lastVerifiedDate || '');
+    }
+    // 'latest': prefer schemes with verified launchDate descending, then lastVerifiedDate descending
+    const launchA = a.launchDate ? Date.parse(a.launchDate) : 0;
+    const launchB = b.launchDate ? Date.parse(b.launchDate) : 0;
+    if (launchA !== launchB) return launchB - launchA;
+    return Date.parse(b.lastVerifiedDate || '') - Date.parse(a.lastVerifiedDate || '');
+  });
+
+  const stats = computePortalStats(schemes);
+  return { schemes: sorted.slice(0, limit), lastCheckedAt: stats.lastCheckedAt };
+}
+
+export async function listSchemesDirectory(
+  params: DirectorySearchParams = {}
+): Promise<SchemeDirectoryResult> {
+  const all = await getAllEnrichedSchemes({
+    includeNonVerified: params.includeNonVerified ?? false,
+  });
+  const stats = computePortalStats(all);
+
+  const queryRaw = (params.query || '').trim().toLowerCase();
+  const normQuery = queryRaw.replace(/[.,!?;:"'()[\]{}।]/g, ' ').replace(/\s+/g, ' ').trim();
+  const queryTokens = normQuery
+    ? Array.from(
+        new Set([
+          ...normQuery.split(/\s+/).filter((t) => t.length > 1),
+          ...normalizeMultilingualTokens(normQuery).map((t) => t.toLowerCase()),
+        ])
+      )
+    : [];
+
+  let filtered = all.filter((s) => {
+    if (params.government && params.government !== 'ALL') {
+      if (params.government === 'CENTRAL' && s.jurisdiction !== 'CENTRAL') return false;
+      if (params.government === 'STATE' && s.jurisdiction !== 'STATE') return false;
+      if (params.government === 'JOINT' && s.jurisdiction !== 'JOINT') return false;
+    }
+
+    if (params.state && params.state !== 'ALL') {
+      if (params.state === 'OTHER') {
+        if ((s.state || '').toLowerCase() === 'maharashtra' || s.jurisdiction === 'CENTRAL') {
+          return false;
+        }
+      } else if (!(s.state || '').toLowerCase().includes(params.state.toLowerCase())) {
+        return false;
+      }
+    }
+
+    if (params.category && params.category !== 'ALL') {
+      const targetCat = params.category.toLowerCase();
+      const matchesSlug = (s.portalCategorySlug || '').toLowerCase() === targetCat;
+      const matchesName = (s.portalCategoryName || '').toLowerCase().includes(targetCat);
+      const matchesLegacy = (s.category || '').toLowerCase().includes(targetCat);
+      if (!matchesSlug && !matchesName && !matchesLegacy) return false;
+    }
+
+    if (params.beneficiaryType && params.beneficiaryType !== 'ALL') {
+      const bt = (s.beneficiaryType || '').toLowerCase();
+      if (!bt.includes(params.beneficiaryType.toLowerCase())) return false;
+    }
+
+    if (params.status && params.status !== 'ALL' && s.status !== params.status) {
+      return false;
+    }
+
+    if (params.verificationStatus && params.verificationStatus !== 'ALL') {
+      if (s.verificationStatus !== params.verificationStatus) return false;
+    }
+
+    if (params.recentlyUpdated) {
+      const refMs = Date.parse(s.lastVerifiedDate || '');
+      const ninetyDaysMs = 90 * 24 * 60 * 60 * 1000;
+      const referenceNow = Date.now();
+      if (Number.isNaN(refMs) || referenceNow - refMs > ninetyDaysMs) {
+        // Fallback check: keep most recently verified items within top chronological window if archive dates are historical
+        return refMs >= Date.parse('2025-01-15T00:00:00.000Z');
+      }
+    }
+
+    if (queryTokens.length > 0) {
+      const blob = [
+        s.schemeName,
+        s.shortName || '',
+        s.administeringMinistry,
+        s.department || '',
+        s.state || 'India',
+        s.category,
+        s.portalCategoryName || '',
+        s.beneficiaryType || '',
+        s.description,
+        s.benefits,
+      ]
+        .join(' ')
+        .toLowerCase();
+
+      const stopTokens = new Set([
+        'pm',
+        'yojana',
+        'scheme',
+        'government',
+        'govt',
+        'india',
+        'for',
+        'the',
+        'and',
+        'of',
+        'in',
+        'to',
+        'citizen',
+        'citizens',
+      ]);
+      const distinctiveTokens = queryTokens.filter((tok) => !stopTokens.has(tok) && tok.length > 2);
+
+      let hasMatch = blob.includes(normQuery);
+      if (!hasMatch) {
+        if (distinctiveTokens.length >= 3) {
+          const matchedCount = distinctiveTokens.filter((tok) => blob.includes(tok)).length;
+          hasMatch = matchedCount >= 2;
+        } else if (distinctiveTokens.length > 0) {
+          hasMatch = distinctiveTokens.some((tok) => blob.includes(tok));
+        } else {
+          hasMatch = queryTokens.some((tok) => blob.includes(tok));
+        }
+      }
+      if (!hasMatch) return false;
+    }
+
+    return true;
+  });
+
+  const sortBy = params.sortBy || (normQuery ? 'relevance' : 'updated');
+  filtered = [...filtered].sort((a, b) => {
+    if (sortBy === 'alphabetical') {
+      return a.schemeName.localeCompare(b.schemeName);
+    }
+    if (sortBy === 'latest') {
+      const la = a.launchDate ? Date.parse(a.launchDate) : 0;
+      const lb = b.launchDate ? Date.parse(b.launchDate) : 0;
+      if (la !== lb) return lb - la;
+      return Date.parse(b.lastVerifiedDate || '') - Date.parse(a.lastVerifiedDate || '');
+    }
+    if (sortBy === 'relevance' && normQuery) {
+      const score = (s: GovernmentScheme) => {
+        let sc = 0;
+        if (s.schemeName.toLowerCase().includes(normQuery)) sc += 10;
+        if (s.shortName?.toLowerCase().includes(normQuery)) sc += 8;
+        if ((s.state || '').toLowerCase().includes(normQuery)) sc += 4;
+        for (const tok of queryTokens) {
+          if (s.schemeName.toLowerCase().includes(tok)) sc += 3;
+          if ((s.portalCategoryName || '').toLowerCase().includes(tok)) sc += 2;
+          if (s.benefits.toLowerCase().includes(tok)) sc += 2;
+        }
+        return sc;
+      };
+      const diff = score(b) - score(a);
+      if (diff !== 0) return diff;
+    }
+    return Date.parse(b.lastVerifiedDate || '') - Date.parse(a.lastVerifiedDate || '');
+  });
+
+  const limit = Math.max(1, Math.min(50, params.limit || 12));
+  const offset = Math.max(0, params.offset || 0);
+  const total = filtered.length;
+  const paged = filtered.slice(offset, offset + limit);
+  const page = Math.floor(offset / limit) + 1;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+
+  return {
+    schemes: paged,
+    total,
+    page,
+    totalPages,
+    limit,
+    offset,
+    lastCheckedAt: stats.lastCheckedAt,
+    stats,
+  };
+}
+
+export async function getSchemeSourcesAndVersions(idOrSlug: string): Promise<{
+  scheme: GovernmentScheme | null;
+  sources: SchemeSourceRecord[];
+  versions: Array<{
+    id: string;
+    versionNumber: number;
+    changeSummary: string;
+    changedFields: string[];
+    capturedAt: string;
+  }>;
+  changeLogs: Array<{
+    id: string;
+    changeType: string;
+    summary: string;
+    detectedAt: string;
+  }>;
+}> {
+  const scheme = await getSchemeByIdOrSlug(idOrSlug);
+  if (!scheme) {
+    return { scheme: null, sources: [], versions: [], changeLogs: [] };
+  }
+
+  let dbSources: SchemeSourceRecord[] = [];
+  let versions: Array<{
+    id: string;
+    versionNumber: number;
+    changeSummary: string;
+    changedFields: string[];
+    capturedAt: string;
+  }> = [];
+  let changeLogs: Array<{
+    id: string;
+    changeType: string;
+    summary: string;
+    detectedAt: string;
+  }> = [];
+
+  const supabaseConfig = getSupabaseConfigStatus();
+  if (supabaseConfig.isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const [srcRes, verRes, logRes] = await Promise.all([
+        supabase.from('scheme_sources').select('*').eq('scheme_id', scheme.id),
+        supabase
+          .from('scheme_versions')
+          .select('id, version_number, change_summary, changed_fields, captured_at')
+          .eq('scheme_id', scheme.id)
+          .order('version_number', { ascending: false })
+          .limit(10),
+        supabase
+          .from('scheme_change_logs')
+          .select('id, change_type, summary, detected_at')
+          .eq('scheme_id', scheme.id)
+          .order('detected_at', { ascending: false })
+          .limit(10),
+      ]);
+
+      if (!srcRes.error && Array.isArray(srcRes.data)) {
+        dbSources = srcRes.data.map((r: any) => ({
+          id: r.id,
+          schemeId: r.scheme_id,
+          title: r.title,
+          url: r.url,
+          publishingDepartment: r.publishing_department,
+          sourceType: r.source_type,
+          publicationDate: r.publication_date || undefined,
+          retrievedAt: r.retrieved_at,
+          lastVerifiedAt: r.last_verified_at || undefined,
+          supportingExcerpt: r.supporting_excerpt || '',
+          verificationStatus: r.verification_status,
+        }));
+      }
+
+      if (!verRes.error && Array.isArray(verRes.data)) {
+        versions = verRes.data.map((v: any) => ({
+          id: v.id,
+          versionNumber: v.version_number,
+          changeSummary: v.change_summary,
+          changedFields: Array.isArray(v.changed_fields) ? v.changed_fields : [],
+          capturedAt: v.captured_at,
+        }));
+      }
+
+      if (!logRes.error && Array.isArray(logRes.data)) {
+        changeLogs = logRes.data.map((l: any) => ({
+          id: l.id,
+          changeType: l.change_type,
+          summary: l.summary,
+          detectedAt: l.detected_at,
+        }));
+      }
+    } catch (err: any) {
+      console.warn('[GovVerify AI] Scheme sources query notice:', err?.message || err);
+    }
+  }
+
+  const mergedSources = dbSources.length > 0 ? dbSources : scheme.sources || [];
+  const runtimeV = runtimeSchemeVersionsMap.get(scheme.id) || [];
+  const runtimeC = runtimeSchemeChangeLogsMap.get(scheme.id) || [];
+  const mergedVersions = versions.length > 0 ? versions : runtimeV;
+  const mergedChangeLogs = changeLogs.length > 0 ? changeLogs : runtimeC;
+
+  return {
+    scheme,
+    sources: mergedSources,
+    versions: mergedVersions,
+    changeLogs: mergedChangeLogs,
+  };
 }
 
 // ==============================================================================

@@ -44,7 +44,24 @@ import {
   discoverSchemes,
   getSchemeByIdOrSlug,
   evaluateCitizenEligibility,
+  getSchemeCategoriesWithCounts,
+  getFeaturedSchemes,
+  getLatestSchemes,
+  listSchemesDirectory,
+  getSchemeSourcesAndVersions,
+  computePortalStats,
+  getAllEnrichedSchemes,
 } from '../services/schemeDiscovery';
+import {
+  checkUserIsAdmin,
+  runScheduledSchemeMonitoring,
+  getMonitoringStatusAndJobs,
+  listAdminGovernanceSchemes,
+  adminReviewOrUpdateScheme,
+  listSavedSchemesForUser,
+  saveSchemeForUser,
+  unsaveSchemeForUser,
+} from '../services/schemeMonitor';
 import {
   evaluatePersonalizedEligibility,
   sanitizeAndValidateProfile,
@@ -185,6 +202,45 @@ export async function optionalAuth(req: Request, _res: Response, next: NextFunct
   next();
 }
 
+// Strict Admin Role Guard (requires valid user session + profiles.role === 'admin' or ADMIN_EMAILS)
+export async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  let user = (req as any).user;
+  if (!user) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) {
+      return res.status(401).json({
+        error: 'UNAUTHENTICATED',
+        message: 'Authorization header with Bearer token is required.',
+      });
+    }
+    try {
+      user = await validateUserToken(authHeader);
+      if (!user) {
+        return res.status(401).json({
+          error: 'INVALID_TOKEN',
+          message: 'Provided session token is invalid, expired, or revoked.',
+        });
+      }
+      (req as any).user = user;
+    } catch (err: any) {
+      return res.status(503).json({
+        error: 'AUTH_SERVICE_UNAVAILABLE',
+        message: err.message || 'Authentication service is unavailable.',
+      });
+    }
+  }
+
+  const isAdmin = await checkUserIsAdmin(user.id, user.email);
+  if (!isAdmin) {
+    return res.status(403).json({
+      error: 'FORBIDDEN',
+      message: 'Administrator access is required to manage scheme governance.',
+    });
+  }
+
+  next();
+}
+
 // UUID validation helper
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isValidUuid(id: string): boolean {
@@ -315,18 +371,25 @@ apiRouter.get('/v1/auth/me', requireAuth, async (req: Request, res: Response) =>
       });
     }
 
+    const isAdmin = await checkUserIsAdmin(user.id, user.email);
+    const resolvedRole = profile?.role === 'admin' || isAdmin ? 'admin' : 'citizen';
+
     return res.status(200).json({
       user: {
         id: user.id,
         email: user.email,
         emailConfirmedAt: user.email_confirmed_at,
         lastSignInAt: user.last_sign_in_at,
+        role: resolvedRole,
       },
-      profile: profile || {
-        id: user.id,
-        display_name: user.user_metadata?.display_name || user.email?.split('@')[0],
-        preferred_language: 'English',
-      },
+      profile: profile
+        ? { ...profile, role: resolvedRole }
+        : {
+            id: user.id,
+            display_name: user.user_metadata?.display_name || user.email?.split('@')[0],
+            preferred_language: 'English',
+            role: resolvedRole,
+          },
     });
   } catch (err: any) {
     return res.status(500).json({
@@ -423,12 +486,18 @@ apiRouter.get('/v1/profile', requireAuth, async (req: Request, res: Response) =>
       });
     }
 
+    const isAdmin = await checkUserIsAdmin(user.id, user.email);
+    const resolvedRole = profile?.role === 'admin' || isAdmin ? 'admin' : 'citizen';
+
     return res.status(200).json({
-      profile: profile || {
-        id: user.id,
-        display_name: user.user_metadata?.display_name || user.email?.split('@')[0],
-        preferred_language: 'English',
-      },
+      profile: profile
+        ? { ...profile, role: resolvedRole }
+        : {
+            id: user.id,
+            display_name: user.user_metadata?.display_name || user.email?.split('@')[0],
+            preferred_language: 'English',
+            role: resolvedRole,
+          },
     });
   } catch (err: any) {
     return res.status(500).json({
@@ -2050,6 +2119,140 @@ apiRouter.post(
 );
 
 /**
+ * GET /api/v1/schemes/categories
+ * Returns the 10 standardized scheme discovery categories with real DB/catalogue counts.
+ */
+apiRouter.get('/v1/schemes/categories', optionalAuth, async (_req: Request, res: Response) => {
+  try {
+    const categories = await getSchemeCategoriesWithCounts();
+    return res.status(200).json({
+      success: true,
+      categories,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'CATEGORIES_FAILED',
+      message: err.message || 'Error retrieving scheme categories.',
+    });
+  }
+});
+
+/**
+ * GET /api/v1/schemes/featured
+ * Returns highlighted verified schemes for poster spotlight cards.
+ */
+apiRouter.get('/v1/schemes/featured', optionalAuth, async (req: Request, res: Response) => {
+  try {
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 6;
+    const result = await getFeaturedSchemes(Number.isNaN(limit) ? 6 : limit);
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'FEATURED_FAILED',
+      message: err.message || 'Error retrieving featured schemes.',
+    });
+  }
+});
+
+/**
+ * GET /api/v1/schemes/latest
+ * Returns newly launched or recently updated schemes sorted by latest / updated / alphabetical.
+ */
+apiRouter.get('/v1/schemes/latest', optionalAuth, async (req: Request, res: Response) => {
+  try {
+    const sortRaw = String(req.query.sortBy || 'latest');
+    const sortBy =
+      sortRaw === 'updated' || sortRaw === 'alphabetical' ? sortRaw : 'latest';
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 6;
+    const result = await getLatestSchemes({
+      sortBy,
+      limit: Number.isNaN(limit) ? 6 : limit,
+    });
+    return res.status(200).json({
+      success: true,
+      sortBy,
+      ...result,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'LATEST_FAILED',
+      message: err.message || 'Error retrieving latest schemes.',
+    });
+  }
+});
+
+/**
+ * GET /api/v1/schemes/search
+ * Full searchable, filterable & paginated Government Schemes Directory.
+ */
+apiRouter.get('/v1/schemes/search', optionalAuth, async (req: Request, res: Response) => {
+  try {
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+    const offset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+    const page = req.query.page ? parseInt(String(req.query.page), 10) : undefined;
+    const resolvedLimit = Number.isNaN(limit) ? 12 : Math.max(1, Math.min(50, limit));
+    const resolvedOffset =
+      page && !Number.isNaN(page) && page >= 1
+        ? (page - 1) * resolvedLimit
+        : Number.isNaN(offset)
+        ? 0
+        : Math.max(0, offset);
+
+    const sortRaw = String(req.query.sortBy || '');
+    const sortBy =
+      sortRaw === 'latest' || sortRaw === 'updated' || sortRaw === 'alphabetical' || sortRaw === 'relevance'
+        ? sortRaw
+        : undefined;
+
+    const result = await listSchemesDirectory({
+      query: ((req.query.q || req.query.search || '') as string).trim(),
+      government: (req.query.government as any) || (req.query.jurisdiction as any) || 'ALL',
+      state: (req.query.state as string) || 'ALL',
+      category: (req.query.category as string) || 'ALL',
+      beneficiaryType: (req.query.beneficiaryType as string) || 'ALL',
+      status: (req.query.status as any) || 'ALL',
+      recentlyUpdated: req.query.recentlyUpdated === 'true' || req.query.recentlyUpdated === '1',
+      sortBy,
+      limit: resolvedLimit,
+      offset: resolvedOffset,
+    });
+
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'DIRECTORY_SEARCH_FAILED',
+      message: err.message || 'Error searching government schemes directory.',
+    });
+  }
+});
+
+/**
+ * GET /api/v1/schemes/saved
+ * Returns authenticated user's saved/bookmarked schemes (owner-isolated).
+ */
+apiRouter.get('/v1/schemes/saved', requireAuth, async (req: Request, res: Response) => {
+  try {
+    const user = (req as any).user;
+    const result = await listSavedSchemesForUser(user.id);
+    return res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'SAVED_SCHEMES_FAILED',
+      message: err.message || 'Error retrieving saved schemes.',
+    });
+  }
+});
+
+/**
  * GET /api/v1/schemes
  * Filtered & paginated directory of government schemes.
  */
@@ -2064,6 +2267,48 @@ apiRouter.get(
     const status = (req.query.status as any) || undefined;
 
     try {
+      const hasDirectoryParams =
+        req.query.limit !== undefined ||
+        req.query.offset !== undefined ||
+        req.query.page !== undefined ||
+        req.query.sortBy !== undefined ||
+        req.query.recentlyUpdated !== undefined ||
+        req.query.beneficiaryType !== undefined ||
+        req.query.government !== undefined;
+
+      if (hasDirectoryParams) {
+        const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+        const page = req.query.page ? parseInt(String(req.query.page), 10) : undefined;
+        const offset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+        const resolvedLimit = Number.isNaN(limit) ? 12 : Math.max(1, Math.min(50, limit));
+        const resolvedOffset =
+          page && !Number.isNaN(page) && page >= 1
+            ? (page - 1) * resolvedLimit
+            : Number.isNaN(offset)
+            ? 0
+            : Math.max(0, offset);
+
+        const dir = await listSchemesDirectory({
+          query,
+          government: (req.query.government as any) || jurisdiction || 'ALL',
+          state: state || 'ALL',
+          category: category || 'ALL',
+          beneficiaryType: (req.query.beneficiaryType as string) || 'ALL',
+          status: status || 'ALL',
+          recentlyUpdated: req.query.recentlyUpdated === 'true',
+          sortBy: (req.query.sortBy as any) || undefined,
+          limit: resolvedLimit,
+          offset: resolvedOffset,
+        });
+
+        return res.status(200).json({
+          success: true,
+          ...dir,
+          sourceHierarchyNotice:
+            'Information is extracted directly from sovereign central and state portals (.gov.in / .nic.in). Secondary aggregators are strictly excluded.',
+        });
+      }
+
       const result = await discoverSchemes({
         query,
         category,
@@ -2072,6 +2317,9 @@ apiRouter.get(
         status,
       });
 
+      const allEnriched = await getAllEnrichedSchemes();
+      const stats = computePortalStats(allEnriched);
+
       return res.status(200).json({
         success: true,
         schemes: result.schemes,
@@ -2079,6 +2327,8 @@ apiRouter.get(
         similarSchemes: result.similarSchemes,
         parsedIntent: result.parsedIntent,
         sourceHierarchyNotice: result.sourceHierarchyNotice,
+        stats,
+        lastCheckedAt: stats.lastCheckedAt,
       });
     } catch (err: any) {
       return res.status(500).json({
@@ -2088,6 +2338,76 @@ apiRouter.get(
     }
   }
 );
+
+/**
+ * GET /api/v1/schemes/:id/sources
+ * Returns full verified source citations, version snapshots, and change history for a scheme.
+ */
+apiRouter.get(
+  '/v1/schemes/:id/sources',
+  optionalAuth,
+  async (req: Request, res: Response) => {
+    const { id } = req.params;
+    if (!id || id.trim().length === 0) {
+      return res.status(400).json({
+        error: 'INVALID_ID',
+        message: 'Scheme identifier is required.',
+      });
+    }
+
+    try {
+      const data = await getSchemeSourcesAndVersions(id);
+      if (!data.scheme) {
+        return res.status(404).json({
+          error: 'SCHEME_NOT_FOUND',
+          message: 'The requested government scheme was not found.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        schemeId: data.scheme.id,
+        verificationStatus: data.scheme.verificationStatus,
+        lastCheckedAt: data.scheme.lastCheckedAt,
+        sources: data.sources,
+        versions: data.versions,
+        changeLogs: data.changeLogs,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: 'SOURCES_FETCH_FAILED',
+        message: err.message || 'Error retrieving scheme source evidence.',
+      });
+    }
+  }
+);
+
+/**
+ * POST /api/v1/schemes/:id/save & DELETE /api/v1/schemes/:id/save
+ * Save or unsave a scheme in the authenticated citizen's account.
+ */
+apiRouter.post('/v1/schemes/:id/save', requireAuth, async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  const { id } = req.params;
+  const scheme = await getSchemeByIdOrSlug(id);
+  if (!scheme) {
+    return res.status(404).json({
+      error: 'SCHEME_NOT_FOUND',
+      message: 'Cannot save an unknown or rejected scheme.',
+    });
+  }
+  const savedIds = await saveSchemeForUser(user.id, scheme.id);
+  return res.status(200).json({ success: true, schemeId: scheme.id, savedIds });
+});
+
+apiRouter.delete('/v1/schemes/:id/save', requireAuth, async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  const { id } = req.params;
+  const scheme = await getSchemeByIdOrSlug(id);
+  const targetId = scheme ? scheme.id : id;
+  const savedIds = await unsaveSchemeForUser(user.id, targetId);
+  return res.status(200).json({ success: true, schemeId: targetId, savedIds });
+});
 
 /**
  * GET /api/v1/schemes/:id
@@ -2547,6 +2867,171 @@ apiRouter.post(
     }
   }
 );
+
+// ==============================================================================
+// SCHEDULED SCHEME MONITORING CRON & ADMIN GOVERNANCE ENDPOINTS
+// ==============================================================================
+
+/**
+ * GET/POST /api/v1/cron/schemes-monitor
+ * Triggered by Vercel Cron scheduler (Authorization: Bearer <CRON_SECRET>).
+ */
+async function handleCronSchemesMonitor(req: Request, res: Response) {
+  const expectedSecret = process.env.CRON_SECRET?.trim();
+  const authHeader = (req.headers.authorization || '').trim();
+  const headerSecret = (req.headers['x-cron-secret'] as string | undefined)?.trim();
+
+  if (expectedSecret) {
+    const valid = authHeader === `Bearer ${expectedSecret}` || headerSecret === expectedSecret;
+    if (!valid) {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED_CRON',
+        message: 'Invalid or missing cron authorization secret.',
+      });
+    }
+  } else {
+    // Require authenticated admin if CRON_SECRET is not configured
+    const user = authHeader ? await validateUserToken(authHeader) : null;
+    const isAdmin = user ? await checkUserIsAdmin(user.id, user.email) : false;
+    if (!isAdmin) {
+      return res.status(401).json({
+        error: 'UNAUTHORIZED_CRON',
+        message: 'CRON_SECRET or administrator authorization is required.',
+      });
+    }
+  }
+
+  const freqRaw = String(req.query.frequency || req.body?.frequency || 'HIGH_6H');
+  const frequency =
+    freqRaw === 'STANDARD_24H' ? 'STANDARD_24H' : freqRaw === 'ALL' ? 'ALL' : 'HIGH_6H';
+
+  try {
+    const job = await runScheduledSchemeMonitoring({
+      frequency,
+      triggeredBy: 'VERCEL_CRON',
+    });
+    return res.status(200).json({ success: true, job });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'CRON_MONITOR_FAILED',
+      message: err.message || 'Scheduled scheme monitoring failed.',
+    });
+  }
+}
+
+apiRouter.get('/v1/cron/schemes-monitor', handleCronSchemesMonitor);
+apiRouter.post('/v1/cron/schemes-monitor', handleCronSchemesMonitor);
+
+/**
+ * GET /api/v1/admin/schemes
+ * Admin governance listing of all schemes across DISCOVERED / UNDER_REVIEW / VERIFIED / OUTDATED / REJECTED.
+ */
+apiRouter.get('/v1/admin/schemes', requireAdmin, async (req: Request, res: Response) => {
+  try {
+    const verificationStatus = (req.query.verificationStatus as any) || 'ALL';
+    const schemes = await listAdminGovernanceSchemes({ verificationStatus });
+    return res.status(200).json({
+      success: true,
+      schemes,
+      total: schemes.length,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'ADMIN_FETCH_FAILED',
+      message: err.message || 'Failed fetching admin scheme queue.',
+    });
+  }
+});
+
+/**
+ * PATCH /api/v1/admin/schemes/:id
+ * Admin review action: APPROVE, REJECT, MARK_OUTDATED, MARK_UNDER_REVIEW, or EDIT with audit snapshot.
+ */
+apiRouter.patch('/v1/admin/schemes/:id', requireAdmin, async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  const { id } = req.params;
+  const { action, reason, patch } = req.body || {};
+
+  const allowedActions = ['APPROVE', 'REJECT', 'MARK_OUTDATED', 'MARK_UNDER_REVIEW', 'EDIT'];
+  if (!action || !allowedActions.includes(action)) {
+    return res.status(400).json({
+      error: 'INVALID_ADMIN_ACTION',
+      message: `action must be one of: ${allowedActions.join(', ')}`,
+    });
+  }
+
+  try {
+    const result = await adminReviewOrUpdateScheme({
+      schemeId: id,
+      actorUserId: user.id,
+      action,
+      reason: typeof reason === 'string' ? reason : undefined,
+      patch: patch && typeof patch === 'object' ? patch : undefined,
+    });
+
+    if (!result) {
+      return res.status(404).json({
+        error: 'SCHEME_NOT_FOUND',
+        message: 'Scheme not found for admin review.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      scheme: result.scheme,
+      versionRecorded: result.versionRecorded,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'ADMIN_UPDATE_FAILED',
+      message: err.message || 'Failed updating scheme governance status.',
+    });
+  }
+});
+
+/**
+ * POST /api/v1/admin/schemes/monitor/run
+ * Admin manual trigger for official source discovery & freshness scan.
+ */
+apiRouter.post('/v1/admin/schemes/monitor/run', requireAdmin, async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  const freqRaw = String(req.body?.frequency || 'ALL');
+  const frequency =
+    freqRaw === 'HIGH_6H' || freqRaw === 'STANDARD_24H' ? freqRaw : 'ALL';
+
+  try {
+    const job = await runScheduledSchemeMonitoring({
+      frequency,
+      triggeredBy: 'ADMIN_MANUAL',
+      actorUserId: user.id,
+    });
+    return res.status(200).json({ success: true, job });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'MONITOR_RUN_FAILED',
+      message: err.message || 'Manual monitoring run failed.',
+    });
+  }
+});
+
+/**
+ * GET /api/v1/admin/schemes/monitor/jobs
+ * Returns monitoring sources configuration, job logs, and recent change logs.
+ */
+apiRouter.get('/v1/admin/schemes/monitor/jobs', requireAdmin, async (_req: Request, res: Response) => {
+  try {
+    const report = await getMonitoringStatusAndJobs(30);
+    return res.status(200).json({
+      success: true,
+      ...report,
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      error: 'MONITOR_JOBS_FAILED',
+      message: err.message || 'Failed retrieving monitoring jobs.',
+    });
+  }
+});
 
 
 

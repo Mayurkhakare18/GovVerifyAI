@@ -37,6 +37,10 @@ interface VoiceAssistantProps {
   isOpen: boolean;
   onClose: () => void;
   initialQuery?: string;
+  initialSchemeContext?: {
+    schemeId: string;
+    schemeName: string;
+  };
   className?: string;
 }
 
@@ -44,11 +48,21 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
   isOpen,
   onClose,
   initialQuery,
+  initialSchemeContext,
   className = '',
 }) => {
   const { language, setLanguage, t, languages } = useLanguage();
   const [messages, setMessages] = useState<ExtendedVoiceMessage[]>([]);
-  const [sessionState, setSessionState] = useState<VoiceAssistantSessionState>({});
+  const [sessionState, setSessionState] = useState<VoiceAssistantSessionState>(() =>
+    initialSchemeContext
+      ? {
+          currentSchemeId: initialSchemeContext.schemeId,
+          schemeId: initialSchemeContext.schemeId,
+          currentSchemeName: initialSchemeContext.schemeName,
+          mode: 'DISCOVERY',
+        }
+      : {}
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -70,6 +84,21 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
       ]);
     }
   }, [language, t]);
+
+  // Keep Voice Assistant locked when launched from a specific Scheme Detail page
+  useEffect(() => {
+    if (isOpen && initialSchemeContext?.schemeId) {
+      setSessionState((prev) => {
+        if (prev.currentSchemeId === initialSchemeContext.schemeId) return prev;
+        return {
+          currentSchemeId: initialSchemeContext.schemeId,
+          schemeId: initialSchemeContext.schemeId,
+          currentSchemeName: initialSchemeContext.schemeName,
+          mode: 'DISCOVERY',
+        };
+      });
+    }
+  }, [isOpen, initialSchemeContext?.schemeId, initialSchemeContext?.schemeName]);
 
   // Handle initial query if provided when opening
   useEffect(() => {
@@ -154,9 +183,18 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
     }
   };
 
-  // Reset conversation to initial state
+  // Reset conversation to initial state (preserving scheme lock if launched inside a scheme page)
   const handleClearConversation = () => {
-    setSessionState({});
+    setSessionState(
+      initialSchemeContext
+        ? {
+            currentSchemeId: initialSchemeContext.schemeId,
+            schemeId: initialSchemeContext.schemeId,
+            currentSchemeName: initialSchemeContext.schemeName,
+            mode: 'DISCOVERY',
+          }
+        : {}
+    );
     setErrorMessage(null);
     setMessages([
       {
@@ -170,8 +208,28 @@ export const VoiceAssistant: React.FC<VoiceAssistantProps> = ({
     ]);
   };
 
-  // Quick prompt chips by language
-  const quickPrompts = {
+  // Quick prompt chips by language (scheme-locked prompts when opened from a Scheme Details page)
+  const quickPrompts = initialSchemeContext
+    ? {
+        en: [
+          { label: `${initialSchemeContext.schemeName} Eligibility`, query: `Am I eligible for ${initialSchemeContext.schemeName}?` },
+          { label: 'Required Documents', query: `What documents are required for ${initialSchemeContext.schemeName}?` },
+          { label: 'How to Apply', query: `How do I apply for ${initialSchemeContext.schemeName}?` },
+        ],
+        hi: [
+          { label: 'पात्रता नियम', query: `${initialSchemeContext.schemeName} की पात्रता क्या है?` },
+          { label: 'आवश्यक दस्तावेज', query: `${initialSchemeContext.schemeName} के लिए कौन से दस्तावेज चाहिए?` },
+          { label: 'आवेदन प्रक्रिया', query: `${initialSchemeContext.schemeName} के लिए आवेदन कैसे करें?` },
+        ],
+        mr: [
+          { label: 'पात्रता निकष', query: `${initialSchemeContext.schemeName} साठी पात्रता काय आहे?` },
+          { label: 'आवश्यक कागदपत्रे', query: `${initialSchemeContext.schemeName} साठी कोणती कागदपत्रे लागतात?` },
+          { label: 'अर्ज प्रक्रिया', query: `${initialSchemeContext.schemeName} साठी अर्ज कसा करावा?` },
+        ],
+      }[language] || [
+        { label: `${initialSchemeContext.schemeName} Eligibility`, query: `Am I eligible for ${initialSchemeContext.schemeName}?` },
+      ]
+    : {
     en: [
       { label: 'MahaDBT Scholarships', query: 'Tell me about MahaDBT scholarships.' },
       { label: 'PM-KISAN Eligibility', query: 'What are the eligibility requirements for PM-KISAN?' },

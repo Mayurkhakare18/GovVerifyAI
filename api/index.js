@@ -8855,6 +8855,78 @@ async function enqueueVerificationJob(verificationRequestId, jobType = "FULL_VER
 
 // src/server/services/schemeDiscovery.ts
 import { Type as Type5 } from "@google/genai";
+var PORTAL_CATEGORIES = [
+  {
+    slug: "education-scholarships",
+    name: "Education & Scholarships",
+    description: "Pre-matric, post-matric, higher education scholarships, and hostel allowances.",
+    iconName: "GraduationCap",
+    displayOrder: 1
+  },
+  {
+    slug: "agriculture-farmers",
+    name: "Agriculture & Farmers",
+    description: "Income support, solar irrigation pumps, crop subsidies, and farmer welfare.",
+    iconName: "Sprout",
+    displayOrder: 2
+  },
+  {
+    slug: "health-healthcare",
+    name: "Health & Healthcare",
+    description: "Cashless hospital coverage, medical insurance, and critical illness protection.",
+    iconName: "HeartPulse",
+    displayOrder: 3
+  },
+  {
+    slug: "women-empowerment",
+    name: "Women Empowerment",
+    description: "Direct benefit transfers, nutrition support, and women livelihood programs.",
+    iconName: "Sparkles",
+    displayOrder: 4
+  },
+  {
+    slug: "employment-skill-development",
+    name: "Employment & Skill Development",
+    description: "Artisan toolkits, vocational training, apprenticeships, and livelihood support.",
+    iconName: "Briefcase",
+    displayOrder: 5
+  },
+  {
+    slug: "housing-rural-development",
+    name: "Housing & Rural Development",
+    description: "Pucca rural housing assistance, rooftop solar installations, and basic amenities.",
+    iconName: "Home",
+    displayOrder: 6
+  },
+  {
+    slug: "business-entrepreneurship",
+    name: "Business & Entrepreneurship",
+    description: "Collateral-free micro-enterprise loans, street vendor credit, and MSME support.",
+    iconName: "Store",
+    displayOrder: 7
+  },
+  {
+    slug: "financial-assistance",
+    name: "Financial Assistance",
+    description: "Direct income transfers, targeted household relief, and cash support.",
+    iconName: "Wallet",
+    displayOrder: 8
+  },
+  {
+    slug: "social-welfare",
+    name: "Social Welfare",
+    description: "Support for persons with disabilities, destitute citizens, and vulnerable households.",
+    iconName: "HandHeart",
+    displayOrder: 9
+  },
+  {
+    slug: "pension-senior-citizens",
+    name: "Pension & Senior Citizens",
+    description: "Guaranteed retirement pensions and monthly assistance for senior citizens.",
+    iconName: "Users",
+    displayOrder: 10
+  }
+];
 var schemeDiscoveryCache = /* @__PURE__ */ new Map();
 var CACHE_TTL_MS2 = 30 * 60 * 1e3;
 function generateAnonymousCacheKey(params, parsedIntent) {
@@ -9509,8 +9581,442 @@ var VERIFIED_SOVEREIGN_SCHEMES = [
     ],
     status: "DISCONTINUED",
     lastVerifiedDate: "2024-03-01T00:00:00.000Z"
+  },
+  {
+    id: "sch-pm-vishwakarma",
+    schemeName: "PM Vishwakarma Yojana",
+    shortName: "PM Vishwakarma",
+    slug: "pm-vishwakarma-yojana",
+    administeringMinistry: "Ministry of Micro, Small and Medium Enterprises",
+    department: "Office of Development Commissioner (MSME)",
+    jurisdiction: "CENTRAL",
+    category: "Employment & Skill Development",
+    beneficiaryType: "Artisans & Craftspeople",
+    isFeatured: true,
+    launchDate: "2023-09-17T00:00:00.000Z",
+    description: "Central sector scheme providing end-to-end recognition, skill upgradation, toolkit incentive, and collateral-free enterprise credit for traditional artisans and craftspeople across 18 trades.",
+    benefits: "PM Vishwakarma certificate & ID card, Rs 500/day skill training stipend, up to Rs 15,000 e-voucher toolkit incentive, and collateral-free credit up to Rs 3 Lakh at 5% concessional interest.",
+    eligibilityConditions: [
+      "Artisan or craftsperson working with hands and tools in one of 18 notified traditional trades",
+      "Minimum age of 18 years on the date of registration",
+      "Self-employed in the unorganized sector; must not have availed similar credit-based Central/State self-employment loans in the past 5 years",
+      "Restricted to one member per family (husband, wife, and unmarried children)"
+    ],
+    requiredDocuments: [
+      "Aadhaar Card and active mobile number linked to Aadhaar",
+      "Ration Card or family details",
+      "Bank account details linked with Aadhaar for DBT"
+    ],
+    applicationProcedure: {
+      mode: "HYBRID",
+      steps: [
+        "Visit nearest Common Service Centre (CSC) for biometric Aadhaar e-KYC and registration on pmvishwakarma.gov.in",
+        "Verification by Gram Panchayat / Urban Local Body, District Implementation Committee, and Screening Committee",
+        "Complete basic skill training and claim toolkit e-voucher and credit tranches"
+      ],
+      officialPortalUrl: "https://pmvishwakarma.gov.in"
+    },
+    officialUrl: "https://pmvishwakarma.gov.in",
+    sourceCitations: [
+      {
+        title: "PM Vishwakarma Official Scheme Guidelines & Portal",
+        url: "https://pmvishwakarma.gov.in",
+        domain: "pmvishwakarma.gov.in",
+        issuingAuthority: "Ministry of MSME, Government of India"
+      },
+      {
+        title: "PIB Press Release: Launch of PM Vishwakarma Scheme",
+        url: "https://pib.gov.in/PressReleasePage.aspx?PRID=1957636",
+        domain: "pib.gov.in",
+        issuingAuthority: "Press Information Bureau, Government of India"
+      }
+    ],
+    status: "ACTIVE",
+    lastVerifiedDate: "2025-02-01T00:00:00.000Z"
+  },
+  {
+    id: "sch-pm-surya-ghar",
+    schemeName: "PM Surya Ghar: Muft Bijli Yojana",
+    shortName: "PM Surya Ghar",
+    slug: "pm-surya-ghar-muft-bijli",
+    administeringMinistry: "Ministry of New and Renewable Energy",
+    department: "Grid Connected Rooftop Solar Division",
+    jurisdiction: "CENTRAL",
+    category: "Housing & Rural Development",
+    beneficiaryType: "Residential Households",
+    isFeatured: true,
+    launchDate: "2024-02-13T00:00:00.000Z",
+    description: "National rooftop solar subsidy scheme offering up to 300 units of free electricity per month and direct bank subsidy for grid-connected residential solar installations.",
+    benefits: "Central financial assistance of Rs 30,000 for 1 kW, Rs 60,000 for 2 kW, and Rs 78,000 for 3 kW or above rooftop solar systems.",
+    eligibilityConditions: [
+      "Applicant must be an Indian resident citizen owning a house with a roof suitable for solar panel installation",
+      "Household must have a valid domestic electricity connection",
+      "Household must not have previously availed any other central rooftop solar subsidy"
+    ],
+    requiredDocuments: [
+      "Latest residential electricity bill",
+      "Proof of identity and residence (Aadhaar Card)",
+      "Bank account details / cancelled cheque for DBT subsidy release",
+      "Roof ownership document / property tax receipt"
+    ],
+    applicationProcedure: {
+      mode: "ONLINE",
+      steps: [
+        "Register on the National Portal pmsuryaghar.gov.in using state, electricity distribution company, and consumer number",
+        "Submit rooftop solar application and await technical feasibility approval from DISCOM",
+        "Install solar plant through a registered vendor, upload net-meter commissioning report, and receive DBT subsidy within 30 days"
+      ],
+      officialPortalUrl: "https://pmsuryaghar.gov.in"
+    },
+    officialUrl: "https://pmsuryaghar.gov.in",
+    sourceCitations: [
+      {
+        title: "PM Surya Ghar Muft Bijli Yojana National Portal",
+        url: "https://pmsuryaghar.gov.in",
+        domain: "pmsuryaghar.gov.in",
+        issuingAuthority: "Ministry of New and Renewable Energy, Government of India"
+      }
+    ],
+    status: "ACTIVE",
+    lastVerifiedDate: "2025-02-01T00:00:00.000Z"
+  },
+  {
+    id: "sch-maha-panjabrao-deshmukh",
+    schemeName: "Dr. Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojna",
+    shortName: "Panjabrao Deshmukh Hostel Allowance",
+    slug: "panjabrao-deshmukh-vastigruh-nirvah-bhatta",
+    administeringMinistry: "Higher and Technical Education Department, Government of Maharashtra",
+    department: "Directorate of Higher Education / MahaDBT",
+    jurisdiction: "STATE",
+    state: "Maharashtra",
+    category: "Education & Scholarships",
+    beneficiaryType: "Students",
+    isFeatured: false,
+    description: "Maharashtra MahaDBT hostel subsistence allowance for students from registered labour, small/marginal farmer, or EBC families studying in recognized degree/diploma institutions.",
+    benefits: "Hostel maintenance allowance ranging from Rs 20,000 to Rs 30,000 per academic year (depending on metro vs non-metro institute location) for eligible students living away from hometown.",
+    eligibilityConditions: [
+      "Applicant must be a domicile of Maharashtra",
+      "Admitted to professional/technical courses through Centralized Admission Process (CAP)",
+      "Annual family income ceiling up to Rs 8 Lakhs (higher priority for wards of registered labourers / marginal landholders)",
+      "Student must be staying in an approved hostel or rented accommodation away from permanent residence"
+    ],
+    requiredDocuments: [
+      "Maharashtra Domicile Certificate",
+      "Family Income Certificate issued by Tehsildar",
+      "Registered Labour Certificate or Marginal Landholder (Alpbhudharak) certificate if applicable",
+      "CAP Allotment Letter, Hostel Certificate / Rent Agreement, and Marksheets"
+    ],
+    applicationProcedure: {
+      mode: "ONLINE",
+      steps: [
+        "Log in to Maharashtra MahaDBT portal mahadbt.maharashtra.gov.in using Aadhaar-authenticated credentials",
+        "Select Directorate of Higher Education / Technical Education -> Dr. Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojna",
+        "Upload hostel/rent proof, income/labour/landholder documents, and submit before institutional scrutiny deadline"
+      ],
+      officialPortalUrl: "https://mahadbt.maharashtra.gov.in/"
+    },
+    officialUrl: "https://mahadbt.maharashtra.gov.in/",
+    sourceCitations: [
+      {
+        title: "MahaDBT Portal - Dr. Panjabrao Deshmukh Vastigruh Nirvah Bhatta Yojna",
+        url: "https://mahadbt.maharashtra.gov.in/",
+        domain: "mahadbt.maharashtra.gov.in",
+        issuingAuthority: "Government of Maharashtra (MahaIT / Higher & Technical Education)"
+      }
+    ],
+    status: "ACTIVE",
+    lastVerifiedDate: "2025-02-01T00:00:00.000Z"
+  },
+  {
+    id: "sch-atal-pension-yojana",
+    schemeName: "Atal Pension Yojana",
+    shortName: "APY",
+    slug: "atal-pension-yojana",
+    administeringMinistry: "Ministry of Finance",
+    department: "Pension Fund Regulatory and Development Authority (PFRDA)",
+    jurisdiction: "CENTRAL",
+    category: "Pension & Senior Citizens",
+    beneficiaryType: "Unorganized Sector Workers & Senior Citizens",
+    isFeatured: true,
+    description: "Guaranteed minimum monthly pension scheme for Indian citizens aged 18 to 40 years, providing fixed monthly pension between Rs 1,000 and Rs 5,000 upon turning 60.",
+    benefits: "Guaranteed monthly pension of Rs 1,000, Rs 2,000, Rs 3,000, Rs 4,000, or Rs 5,000 after age 60, with spouse continuation and corpus return to nominee.",
+    eligibilityConditions: [
+      "Indian citizen aged between 18 and 40 years at the time of enrolment",
+      "Must hold an active savings bank account or post office savings account",
+      "Must NOT be an income tax payer (effective October 1, 2022 onwards)"
+    ],
+    requiredDocuments: [
+      "Aadhaar Card",
+      "Active Savings Bank Account / Post Office Account details",
+      "Mobile number for SMS alerts and PRAN generation"
+    ],
+    applicationProcedure: {
+      mode: "HYBRID",
+      steps: [
+        "Approach your bank branch or apply online via netbanking / eNPS APY portal (npscra.nsdl.co.in)",
+        "Choose desired guaranteed monthly pension tier (Rs 1,000 to Rs 5,000) and auto-debit frequency",
+        "Complete nominee details and receive Permanent Retirement Account Number (PRAN)"
+      ],
+      officialPortalUrl: "https://www.npscra.nsdl.co.in/scheme-details.php"
+    },
+    officialUrl: "https://www.pfrda.org.in",
+    sourceCitations: [
+      {
+        title: "PFRDA Atal Pension Yojana Scheme Guidelines",
+        url: "https://www.pfrda.org.in",
+        domain: "pfrda.org.in",
+        issuingAuthority: "Pension Fund Regulatory and Development Authority, Ministry of Finance"
+      },
+      {
+        title: "MyScheme Official Record - Atal Pension Yojana",
+        url: "https://www.myscheme.gov.in/schemes/apy",
+        domain: "myscheme.gov.in",
+        issuingAuthority: "Government of India"
+      }
+    ],
+    status: "ACTIVE",
+    lastVerifiedDate: "2025-01-25T00:00:00.000Z"
+  },
+  {
+    id: "sch-ignoaps-pension",
+    schemeName: "Indira Gandhi National Old Age Pension Scheme",
+    shortName: "IGNOAPS",
+    slug: "ignoaps-old-age-pension",
+    administeringMinistry: "Ministry of Rural Development",
+    department: "National Social Assistance Programme (NSAP)",
+    jurisdiction: "JOINT",
+    category: "Pension & Senior Citizens",
+    beneficiaryType: "Senior Citizens (BPL)",
+    isFeatured: false,
+    description: "Monthly non-contributory central pension assistance (supplemented by state top-ups) for elderly citizens aged 60 years and above belonging to Below Poverty Line (BPL) households.",
+    benefits: "Monthly pension assistance of Rs 200 (central share for age 60-79) and Rs 500 (age 80+), plus applicable state government supplementary pension.",
+    eligibilityConditions: [
+      "Citizen aged 60 years or above",
+      "Applicant must belong to a household living Below Poverty Line (BPL) as per central/state criteria"
+    ],
+    requiredDocuments: [
+      "Age proof (Aadhaar Card / Birth Certificate / School Certificate)",
+      "BPL Ration Card or official BPL family list inclusion proof",
+      "Aadhaar-linked bank account details"
+    ],
+    applicationProcedure: {
+      mode: "HYBRID",
+      steps: [
+        "Apply through local Gram Panchayat / Block Office / Urban Local Body or state DBT/UMANG NSAP portal",
+        "Verify age and BPL status with Social Welfare Officer",
+        "Sanctioned monthly pension is credited via DBT"
+      ],
+      officialPortalUrl: "https://nsap.nic.in"
+    },
+    officialUrl: "https://nsap.nic.in",
+    sourceCitations: [
+      {
+        title: "National Social Assistance Programme (NSAP) Official Portal",
+        url: "https://nsap.nic.in",
+        domain: "nsap.nic.in",
+        issuingAuthority: "Ministry of Rural Development, Government of India"
+      }
+    ],
+    status: "ACTIVE",
+    lastVerifiedDate: "2025-01-15T00:00:00.000Z"
+  },
+  {
+    id: "sch-pm-jan-dhan",
+    schemeName: "Pradhan Mantri Jan Dhan Yojana",
+    shortName: "PMJDY",
+    slug: "pm-jan-dhan-yojana",
+    administeringMinistry: "Ministry of Finance",
+    department: "Department of Financial Services",
+    jurisdiction: "CENTRAL",
+    category: "Financial Assistance",
+    beneficiaryType: "All Eligible Citizens",
+    isFeatured: false,
+    launchDate: "2014-08-28T00:00:00.000Z",
+    description: "National Mission for Financial Inclusion offering zero-balance Basic Savings Bank Deposit Accounts, RuPay debit cards, accident insurance cover, and direct benefit transfer access.",
+    benefits: "Zero-balance savings bank account with no minimum balance requirement, RuPay Debit Card with Rs 2 Lakh accident insurance cover, and overdraft facility up to Rs 10,000 for eligible holders.",
+    eligibilityConditions: [
+      "Any Indian citizen aged 10 years and above without an existing bank account",
+      "Minors aged above 10 years may open an account with guardian KYC"
+    ],
+    requiredDocuments: [
+      "Aadhaar Card or Officially Valid Document (Voter ID / PAN / Driving Licence / NREGA Job Card)",
+      "Passport-size photographs and completed PMJDY Account Opening Form"
+    ],
+    applicationProcedure: {
+      mode: "OFFLINE",
+      steps: [
+        "Visit any scheduled commercial bank branch or Bank Mitra (Business Correspondent) outlet",
+        "Submit PMJDY Account Opening Form along with Aadhaar / KYC verification",
+        "Receive account passbook and RuPay Debit Card activated for Direct Benefit Transfers"
+      ],
+      officialPortalUrl: "https://pmjdy.gov.in"
+    },
+    officialUrl: "https://pmjdy.gov.in",
+    sourceCitations: [
+      {
+        title: "Pradhan Mantri Jan Dhan Yojana Official Portal",
+        url: "https://pmjdy.gov.in",
+        domain: "pmjdy.gov.in",
+        issuingAuthority: "Department of Financial Services, Ministry of Finance"
+      }
+    ],
+    status: "ACTIVE",
+    lastVerifiedDate: "2025-01-20T00:00:00.000Z"
   }
 ];
+function normalizePortalCategory(rawCategory, schemeName) {
+  const exactSlugOrName = (rawCategory || "").trim().toLowerCase();
+  const exactMatch = PORTAL_CATEGORIES.find(
+    (c) => c.slug === exactSlugOrName || c.name.toLowerCase() === exactSlugOrName
+  );
+  if (exactMatch) return exactMatch;
+  const haystack = `${rawCategory || ""} ${schemeName || ""}`.toLowerCase();
+  if (haystack.includes("pension") || haystack.includes("senior") || haystack.includes("old age") || haystack.includes("atal pension")) {
+    return PORTAL_CATEGORIES[9];
+  }
+  if (haystack.includes("scholarship") || haystack.includes("education") || haystack.includes("student") || haystack.includes("vastigruh")) {
+    return PORTAL_CATEGORIES[0];
+  }
+  if (haystack.includes("agriculture") || haystack.includes("farmer") || haystack.includes("kisan") || haystack.includes("kusum") || haystack.includes("saur")) {
+    return PORTAL_CATEGORIES[1];
+  }
+  if (haystack.includes("health") || haystack.includes("ayushman") || haystack.includes("swasthya") || haystack.includes("medical") || haystack.includes("jyotirao phule jan arogya")) {
+    return PORTAL_CATEGORIES[2];
+  }
+  if (haystack.includes("women") || haystack.includes("ladki bahin") || haystack.includes("mahila") || haystack.includes("empowerment")) {
+    return PORTAL_CATEGORIES[3];
+  }
+  if (haystack.includes("employment") || haystack.includes("skill") || haystack.includes("vishwakarma") || haystack.includes("artisan") || haystack.includes("apprentice")) {
+    return PORTAL_CATEGORIES[4];
+  }
+  if (haystack.includes("housing") || haystack.includes("awas") || haystack.includes("rural development") || haystack.includes("surya ghar") || haystack.includes("rooftop solar")) {
+    return PORTAL_CATEGORIES[5];
+  }
+  if (haystack.includes("business") || haystack.includes("entrepreneur") || haystack.includes("msme") || haystack.includes("mudra") || haystack.includes("svanidhi") || haystack.includes("vendor")) {
+    return PORTAL_CATEGORIES[6];
+  }
+  if (haystack.includes("financial assistance") || haystack.includes("jan dhan") || haystack.includes("dbt") || haystack.includes("cash transfer")) {
+    return PORTAL_CATEGORIES[7];
+  }
+  return PORTAL_CATEGORIES[8];
+}
+function inferBeneficiaryType(scheme) {
+  if (scheme.beneficiaryType) return scheme.beneficiaryType;
+  const text = `${scheme.schemeName} ${scheme.category} ${scheme.description}`.toLowerCase();
+  if (text.includes("women") || text.includes("mahila") || text.includes("ladki bahin")) return "Women";
+  if (text.includes("farmer") || text.includes("kisan") || text.includes("agriculture") || text.includes("kusum")) return "Farmers";
+  if (text.includes("student") || text.includes("scholarship") || text.includes("tuition") || text.includes("hostel")) return "Students";
+  if (text.includes("pension") || text.includes("old age") || text.includes("senior")) return "Senior Citizens";
+  if (text.includes("artisan") || text.includes("vishwakarma")) return "Artisans & Workers";
+  if (text.includes("vendor") || text.includes("msme") || text.includes("mudra") || text.includes("enterprise")) return "Entrepreneurs & Vendors";
+  if (text.includes("bpl") || text.includes("poor") || text.includes("destitute") || text.includes("widow") || text.includes("disability")) {
+    return "Vulnerable Households";
+  }
+  return "All Eligible Citizens";
+}
+function splitEligibilityCriteria(conditions) {
+  const mandatory = [];
+  const optional = [];
+  for (const cond of conditions) {
+    const lc = cond.toLowerCase();
+    if (lc.includes("optional") || lc.includes("priority") || lc.includes("if applicable") || lc.includes("preference")) {
+      optional.push(cond);
+    } else {
+      mandatory.push(cond);
+    }
+  }
+  return { mandatory, optional };
+}
+function enrichSchemeRecord(raw) {
+  const portalCat = normalizePortalCategory(raw.portalCategoryName || raw.portalCategorySlug || raw.category, raw.schemeName);
+  const { mandatory, optional } = splitEligibilityCriteria(raw.eligibilityConditions || []);
+  const verificationStatus = raw.verificationStatus || (raw.status === "DISCONTINUED" ? "OUTDATED" : "VERIFIED");
+  const isFeaturedDefault = [
+    "sch-mahadbt-scholarship",
+    "sch-maha-ladki-bahin",
+    "sch-pm-kisan",
+    "sch-ayushman-pmjay",
+    "sch-pm-vishwakarma",
+    "sch-pm-surya-ghar",
+    "sch-pm-awas-gramin",
+    "sch-atal-pension-yojana"
+  ].includes(raw.id);
+  const officialLinks = raw.officialLinks && raw.officialLinks.length > 0 ? raw.officialLinks : [
+    {
+      label: `${raw.shortName || raw.schemeName} Official Portal`,
+      url: raw.applicationProcedure?.officialPortalUrl || raw.officialUrl,
+      kind: "APPLICATION",
+      issuingAuthority: raw.administeringMinistry
+    },
+    ...(raw.sourceCitations || []).map((c) => ({
+      label: c.title,
+      url: c.url,
+      kind: c.domain.includes("pib.gov.in") ? "GR_NOTIFICATION" : "GUIDELINES",
+      issuingAuthority: c.issuingAuthority
+    }))
+  ].filter((link, idx, arr) => arr.findIndex((x) => x.url === link.url) === idx);
+  const sources = raw.sources && raw.sources.length > 0 ? raw.sources : (raw.sourceCitations || []).map((c, idx) => ({
+    id: `${raw.id}-src-${idx + 1}`,
+    schemeId: raw.id,
+    title: c.title,
+    url: c.url,
+    publishingDepartment: c.issuingAuthority,
+    sourceType: c.domain.includes("pib.gov.in") ? "PRESS_RELEASE" : c.url.toLowerCase().endsWith(".pdf") ? "GUIDELINE_PDF" : "OFFICIAL_PORTAL",
+    publicationDate: raw.launchDate,
+    retrievedAt: raw.lastCheckedAt || raw.lastVerifiedDate,
+    lastVerifiedAt: verificationStatus === "VERIFIED" ? raw.lastVerifiedDate : void 0,
+    supportingExcerpt: `${raw.schemeName}: ${raw.benefits}`,
+    verificationStatus
+  }));
+  return {
+    ...raw,
+    portalCategorySlug: raw.portalCategorySlug || portalCat.slug,
+    portalCategoryName: raw.portalCategoryName || portalCat.name,
+    beneficiaryType: inferBeneficiaryType(raw),
+    verificationStatus,
+    isFeatured: raw.isFeatured !== void 0 ? raw.isFeatured : isFeaturedDefault,
+    lastCheckedAt: raw.lastCheckedAt || raw.lastVerifiedDate,
+    illustrationKey: raw.illustrationKey || portalCat.slug,
+    mandatoryCriteria: raw.mandatoryCriteria || mandatory,
+    optionalCriteria: raw.optionalCriteria || optional,
+    officialLinks,
+    sources
+  };
+}
+function mapDbRowToScheme(s) {
+  return enrichSchemeRecord({
+    id: s.id,
+    schemeName: s.scheme_name,
+    shortName: s.short_name || void 0,
+    slug: s.slug,
+    administeringMinistry: s.administering_ministry,
+    department: s.department || void 0,
+    jurisdiction: s.jurisdiction,
+    state: s.state || void 0,
+    category: s.category,
+    beneficiaryType: s.beneficiary_type || void 0,
+    verificationStatus: s.verification_status || void 0,
+    isFeatured: typeof s.is_featured === "boolean" ? s.is_featured : void 0,
+    launchDate: s.launch_date || void 0,
+    applicationStartDate: s.application_start_date || void 0,
+    applicationDeadline: s.application_deadline || void 0,
+    lastCheckedAt: s.last_checked_at || void 0,
+    illustrationKey: s.illustration_key || void 0,
+    description: s.description,
+    benefits: s.benefits,
+    eligibilityConditions: Array.isArray(s.eligibility_conditions) ? s.eligibility_conditions : [],
+    requiredDocuments: Array.isArray(s.required_documents) ? s.required_documents : [],
+    applicationProcedure: s.application_procedure || {
+      mode: "ONLINE",
+      steps: [],
+      officialPortalUrl: s.official_url
+    },
+    officialUrl: s.official_url,
+    sourceCitations: Array.isArray(s.source_citations) ? s.source_citations : [],
+    status: s.status,
+    lastVerifiedDate: s.last_verified_date
+  });
+}
 function normalizeMultilingualTokens(query) {
   const lq = query.toLowerCase();
   const tokens = [];
@@ -9709,33 +10215,21 @@ async function discoverSchemes(params) {
       }
       const { data: dbSchemes, error: dbError } = await query;
       if (!dbError && Array.isArray(dbSchemes) && dbSchemes.length > 0) {
-        allSchemes = dbSchemes.map((s) => ({
-          id: s.id,
-          schemeName: s.scheme_name,
-          shortName: s.short_name || void 0,
-          slug: s.slug,
-          administeringMinistry: s.administering_ministry,
-          department: s.department || void 0,
-          jurisdiction: s.jurisdiction,
-          state: s.state || void 0,
-          category: s.category,
-          description: s.description,
-          benefits: s.benefits,
-          eligibilityConditions: Array.isArray(s.eligibility_conditions) ? s.eligibility_conditions : [],
-          requiredDocuments: Array.isArray(s.required_documents) ? s.required_documents : [],
-          applicationProcedure: s.application_procedure || { mode: "ONLINE", steps: [], officialPortalUrl: s.official_url },
-          officialUrl: s.official_url,
-          sourceCitations: Array.isArray(s.source_citations) ? s.source_citations : [],
-          status: s.status,
-          lastVerifiedDate: s.last_verified_date
-        }));
+        allSchemes = dbSchemes.filter((s) => s.verification_status !== "REJECTED").map(mapDbRowToScheme);
       }
     } catch (err) {
       console.warn("[GovVerify AI] Database scheme query notice:", err.message);
     }
   }
   if (allSchemes.length === 0) {
-    allSchemes = [...VERIFIED_SOVEREIGN_SCHEMES];
+    allSchemes = VERIFIED_SOVEREIGN_SCHEMES.map(enrichSchemeRecord);
+  } else {
+    const existingIds = new Set(allSchemes.map((s) => s.id));
+    for (const base of VERIFIED_SOVEREIGN_SCHEMES) {
+      if (!existingIds.has(base.id)) {
+        allSchemes.push(enrichSchemeRecord(base));
+      }
+    }
   }
   let filtered = allSchemes.filter((s) => {
     if (targetStatus !== "ALL" && s.status !== targetStatus) return false;
@@ -9811,44 +10305,352 @@ async function getSchemeByIdOrSlug(idOrSlug) {
     "sch-nsp": "sch-nsp-csss",
     "sch-pm-awas": "sch-pm-awas-gramin",
     "sch-mahadbt": "sch-mahadbt-scholarship",
-    mahadbt: "sch-mahadbt-scholarship"
+    mahadbt: "sch-mahadbt-scholarship",
+    "panjabrao-deshmukh": "sch-maha-panjabrao-deshmukh",
+    "pm-vishwakarma": "sch-pm-vishwakarma",
+    "pm-surya-ghar": "sch-pm-surya-ghar",
+    "atal-pension": "sch-atal-pension-yojana"
   };
   const norm = aliasMap[rawNorm] || rawNorm;
-  const baselineMatch = VERIFIED_SOVEREIGN_SCHEMES.find(
-    (s) => s.id.toLowerCase() === norm || s.slug.toLowerCase() === norm || s.id.toLowerCase() === rawNorm
-  );
-  if (baselineMatch) return baselineMatch;
+  for (const ov of runtimeSchemeOverrides.values()) {
+    if (ov.id.toLowerCase() === norm || ov.slug.toLowerCase() === norm || ov.id.toLowerCase() === rawNorm) {
+      return ov.verificationStatus === "REJECTED" ? null : ov;
+    }
+  }
   const supabaseConfig = getSupabaseConfigStatus();
   if (supabaseConfig.isConfigured) {
     try {
       const supabase = getServerSupabase();
       const { data, error } = await supabase.from("schemes").select("*").or(`id.eq.${norm},slug.eq.${norm}`).maybeSingle();
-      if (!error && data) {
-        return {
-          id: data.id,
-          schemeName: data.scheme_name,
-          shortName: data.short_name || void 0,
-          slug: data.slug,
-          administeringMinistry: data.administering_ministry,
-          department: data.department || void 0,
-          jurisdiction: data.jurisdiction,
-          state: data.state || void 0,
-          category: data.category,
-          description: data.description,
-          benefits: data.benefits,
-          eligibilityConditions: Array.isArray(data.eligibility_conditions) ? data.eligibility_conditions : [],
-          requiredDocuments: Array.isArray(data.required_documents) ? data.required_documents : [],
-          applicationProcedure: data.application_procedure || { mode: "ONLINE", steps: [], officialPortalUrl: data.official_url },
-          officialUrl: data.official_url,
-          sourceCitations: Array.isArray(data.source_citations) ? data.source_citations : [],
-          status: data.status,
-          lastVerifiedDate: data.last_verified_date
-        };
+      if (!error && data && data.verification_status !== "REJECTED") {
+        return mapDbRowToScheme(data);
       }
     } catch {
     }
   }
+  const baselineMatch = VERIFIED_SOVEREIGN_SCHEMES.find(
+    (s) => s.id.toLowerCase() === norm || s.slug.toLowerCase() === norm || s.id.toLowerCase() === rawNorm
+  );
+  if (baselineMatch) return enrichSchemeRecord(baselineMatch);
   return null;
+}
+var runtimeSchemeOverrides = /* @__PURE__ */ new Map();
+var runtimeSchemeVersionsMap = /* @__PURE__ */ new Map();
+var runtimeSchemeChangeLogsMap = /* @__PURE__ */ new Map();
+function appendRuntimeVersionAndChangeLog(params) {
+  const prevV = runtimeSchemeVersionsMap.get(params.schemeId) || [];
+  runtimeSchemeVersionsMap.set(params.schemeId, [params.version, ...prevV]);
+  const prevC = runtimeSchemeChangeLogsMap.get(params.schemeId) || [];
+  runtimeSchemeChangeLogsMap.set(params.schemeId, [params.changeLog, ...prevC]);
+}
+function upsertRuntimeSchemeRecord(scheme) {
+  const enriched = enrichSchemeRecord(scheme);
+  runtimeSchemeOverrides.set(enriched.id, enriched);
+  schemeDiscoveryCache.clear();
+  return enriched;
+}
+async function getAllEnrichedSchemes(options) {
+  const includeRejected = Boolean(options?.includeRejected);
+  const includeNonVerified = Boolean(options?.includeNonVerified);
+  let dbRows = [];
+  const supabaseConfig = getSupabaseConfigStatus();
+  if (supabaseConfig.isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data, error } = await supabase.from("schemes").select("*");
+      if (!error && Array.isArray(data)) {
+        dbRows = data.map(mapDbRowToScheme);
+      }
+    } catch (err) {
+      console.warn("[GovVerify AI] Failed fetching portal schemes from Supabase:", err?.message || err);
+    }
+  }
+  const byId = /* @__PURE__ */ new Map();
+  for (const row of dbRows) {
+    byId.set(row.id, row);
+  }
+  for (const base of VERIFIED_SOVEREIGN_SCHEMES) {
+    if (!byId.has(base.id)) {
+      byId.set(base.id, enrichSchemeRecord(base));
+    }
+  }
+  for (const [id, ov] of runtimeSchemeOverrides.entries()) {
+    byId.set(id, ov);
+  }
+  return Array.from(byId.values()).filter((s) => {
+    if (!includeRejected && s.verificationStatus === "REJECTED") return false;
+    if (!includeNonVerified && (s.verificationStatus === "DISCOVERED" || s.verificationStatus === "UNDER_REVIEW")) {
+      return false;
+    }
+    return true;
+  });
+}
+function computePortalStats(schemes) {
+  const eligible = schemes.filter((s) => s.verificationStatus !== "REJECTED");
+  let latestCheckMs = 0;
+  for (const s of eligible) {
+    const dt = Date.parse(s.lastCheckedAt || s.lastVerifiedDate || "");
+    if (!Number.isNaN(dt) && dt > latestCheckMs) latestCheckMs = dt;
+  }
+  return {
+    totalSchemes: eligible.length,
+    verifiedCount: eligible.filter((s) => s.verificationStatus === "VERIFIED").length,
+    centralCount: eligible.filter((s) => s.jurisdiction === "CENTRAL").length,
+    stateCount: eligible.filter((s) => s.jurisdiction === "STATE").length,
+    maharashtraCount: eligible.filter(
+      (s) => (s.state || "").toLowerCase() === "maharashtra"
+    ).length,
+    categoryCount: PORTAL_CATEGORIES.length,
+    lastCheckedAt: latestCheckMs > 0 ? new Date(latestCheckMs).toISOString() : null
+  };
+}
+async function getSchemeCategoriesWithCounts() {
+  const schemes = await getAllEnrichedSchemes({ includeNonVerified: false });
+  const counts = /* @__PURE__ */ new Map();
+  for (const s of schemes) {
+    const slug = s.portalCategorySlug || normalizePortalCategory(s.category, s.schemeName).slug;
+    counts.set(slug, (counts.get(slug) || 0) + 1);
+  }
+  return PORTAL_CATEGORIES.map((cat) => ({
+    ...cat,
+    schemeCount: counts.get(cat.slug) || 0
+  }));
+}
+async function getFeaturedSchemes(limit = 6) {
+  const schemes = await getAllEnrichedSchemes();
+  const featured = schemes.filter((s) => s.isFeatured && s.status === "ACTIVE" && s.verificationStatus === "VERIFIED").slice(0, Math.max(1, limit));
+  const stats = computePortalStats(schemes);
+  return { schemes: featured, lastCheckedAt: stats.lastCheckedAt };
+}
+async function getLatestSchemes(options) {
+  const sortBy = options?.sortBy || "latest";
+  const limit = Math.max(1, Math.min(24, options?.limit || 6));
+  const schemes = (await getAllEnrichedSchemes({ includeNonVerified: true })).filter(
+    (s) => s.verificationStatus !== "REJECTED"
+  );
+  const sorted = [...schemes].sort((a, b) => {
+    if (sortBy === "alphabetical") {
+      return a.schemeName.localeCompare(b.schemeName);
+    }
+    if (sortBy === "updated") {
+      return Date.parse(b.lastVerifiedDate || "") - Date.parse(a.lastVerifiedDate || "");
+    }
+    const launchA = a.launchDate ? Date.parse(a.launchDate) : 0;
+    const launchB = b.launchDate ? Date.parse(b.launchDate) : 0;
+    if (launchA !== launchB) return launchB - launchA;
+    return Date.parse(b.lastVerifiedDate || "") - Date.parse(a.lastVerifiedDate || "");
+  });
+  const stats = computePortalStats(schemes);
+  return { schemes: sorted.slice(0, limit), lastCheckedAt: stats.lastCheckedAt };
+}
+async function listSchemesDirectory(params = {}) {
+  const all = await getAllEnrichedSchemes({
+    includeNonVerified: params.includeNonVerified ?? false
+  });
+  const stats = computePortalStats(all);
+  const queryRaw = (params.query || "").trim().toLowerCase();
+  const normQuery = queryRaw.replace(/[.,!?;:"'()[\]{}।]/g, " ").replace(/\s+/g, " ").trim();
+  const queryTokens = normQuery ? Array.from(
+    /* @__PURE__ */ new Set([
+      ...normQuery.split(/\s+/).filter((t) => t.length > 1),
+      ...normalizeMultilingualTokens(normQuery).map((t) => t.toLowerCase())
+    ])
+  ) : [];
+  let filtered = all.filter((s) => {
+    if (params.government && params.government !== "ALL") {
+      if (params.government === "CENTRAL" && s.jurisdiction !== "CENTRAL") return false;
+      if (params.government === "STATE" && s.jurisdiction !== "STATE") return false;
+      if (params.government === "JOINT" && s.jurisdiction !== "JOINT") return false;
+    }
+    if (params.state && params.state !== "ALL") {
+      if (params.state === "OTHER") {
+        if ((s.state || "").toLowerCase() === "maharashtra" || s.jurisdiction === "CENTRAL") {
+          return false;
+        }
+      } else if (!(s.state || "").toLowerCase().includes(params.state.toLowerCase())) {
+        return false;
+      }
+    }
+    if (params.category && params.category !== "ALL") {
+      const targetCat = params.category.toLowerCase();
+      const matchesSlug = (s.portalCategorySlug || "").toLowerCase() === targetCat;
+      const matchesName = (s.portalCategoryName || "").toLowerCase().includes(targetCat);
+      const matchesLegacy = (s.category || "").toLowerCase().includes(targetCat);
+      if (!matchesSlug && !matchesName && !matchesLegacy) return false;
+    }
+    if (params.beneficiaryType && params.beneficiaryType !== "ALL") {
+      const bt = (s.beneficiaryType || "").toLowerCase();
+      if (!bt.includes(params.beneficiaryType.toLowerCase())) return false;
+    }
+    if (params.status && params.status !== "ALL" && s.status !== params.status) {
+      return false;
+    }
+    if (params.verificationStatus && params.verificationStatus !== "ALL") {
+      if (s.verificationStatus !== params.verificationStatus) return false;
+    }
+    if (params.recentlyUpdated) {
+      const refMs = Date.parse(s.lastVerifiedDate || "");
+      const ninetyDaysMs = 90 * 24 * 60 * 60 * 1e3;
+      const referenceNow = Date.now();
+      if (Number.isNaN(refMs) || referenceNow - refMs > ninetyDaysMs) {
+        return refMs >= Date.parse("2025-01-15T00:00:00.000Z");
+      }
+    }
+    if (queryTokens.length > 0) {
+      const blob = [
+        s.schemeName,
+        s.shortName || "",
+        s.administeringMinistry,
+        s.department || "",
+        s.state || "India",
+        s.category,
+        s.portalCategoryName || "",
+        s.beneficiaryType || "",
+        s.description,
+        s.benefits
+      ].join(" ").toLowerCase();
+      const stopTokens = /* @__PURE__ */ new Set([
+        "pm",
+        "yojana",
+        "scheme",
+        "government",
+        "govt",
+        "india",
+        "for",
+        "the",
+        "and",
+        "of",
+        "in",
+        "to",
+        "citizen",
+        "citizens"
+      ]);
+      const distinctiveTokens = queryTokens.filter((tok) => !stopTokens.has(tok) && tok.length > 2);
+      let hasMatch = blob.includes(normQuery);
+      if (!hasMatch) {
+        if (distinctiveTokens.length >= 3) {
+          const matchedCount = distinctiveTokens.filter((tok) => blob.includes(tok)).length;
+          hasMatch = matchedCount >= 2;
+        } else if (distinctiveTokens.length > 0) {
+          hasMatch = distinctiveTokens.some((tok) => blob.includes(tok));
+        } else {
+          hasMatch = queryTokens.some((tok) => blob.includes(tok));
+        }
+      }
+      if (!hasMatch) return false;
+    }
+    return true;
+  });
+  const sortBy = params.sortBy || (normQuery ? "relevance" : "updated");
+  filtered = [...filtered].sort((a, b) => {
+    if (sortBy === "alphabetical") {
+      return a.schemeName.localeCompare(b.schemeName);
+    }
+    if (sortBy === "latest") {
+      const la = a.launchDate ? Date.parse(a.launchDate) : 0;
+      const lb = b.launchDate ? Date.parse(b.launchDate) : 0;
+      if (la !== lb) return lb - la;
+      return Date.parse(b.lastVerifiedDate || "") - Date.parse(a.lastVerifiedDate || "");
+    }
+    if (sortBy === "relevance" && normQuery) {
+      const score = (s) => {
+        let sc = 0;
+        if (s.schemeName.toLowerCase().includes(normQuery)) sc += 10;
+        if (s.shortName?.toLowerCase().includes(normQuery)) sc += 8;
+        if ((s.state || "").toLowerCase().includes(normQuery)) sc += 4;
+        for (const tok of queryTokens) {
+          if (s.schemeName.toLowerCase().includes(tok)) sc += 3;
+          if ((s.portalCategoryName || "").toLowerCase().includes(tok)) sc += 2;
+          if (s.benefits.toLowerCase().includes(tok)) sc += 2;
+        }
+        return sc;
+      };
+      const diff = score(b) - score(a);
+      if (diff !== 0) return diff;
+    }
+    return Date.parse(b.lastVerifiedDate || "") - Date.parse(a.lastVerifiedDate || "");
+  });
+  const limit = Math.max(1, Math.min(50, params.limit || 12));
+  const offset = Math.max(0, params.offset || 0);
+  const total = filtered.length;
+  const paged = filtered.slice(offset, offset + limit);
+  const page = Math.floor(offset / limit) + 1;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  return {
+    schemes: paged,
+    total,
+    page,
+    totalPages,
+    limit,
+    offset,
+    lastCheckedAt: stats.lastCheckedAt,
+    stats
+  };
+}
+async function getSchemeSourcesAndVersions(idOrSlug) {
+  const scheme = await getSchemeByIdOrSlug(idOrSlug);
+  if (!scheme) {
+    return { scheme: null, sources: [], versions: [], changeLogs: [] };
+  }
+  let dbSources = [];
+  let versions = [];
+  let changeLogs = [];
+  const supabaseConfig = getSupabaseConfigStatus();
+  if (supabaseConfig.isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const [srcRes, verRes, logRes] = await Promise.all([
+        supabase.from("scheme_sources").select("*").eq("scheme_id", scheme.id),
+        supabase.from("scheme_versions").select("id, version_number, change_summary, changed_fields, captured_at").eq("scheme_id", scheme.id).order("version_number", { ascending: false }).limit(10),
+        supabase.from("scheme_change_logs").select("id, change_type, summary, detected_at").eq("scheme_id", scheme.id).order("detected_at", { ascending: false }).limit(10)
+      ]);
+      if (!srcRes.error && Array.isArray(srcRes.data)) {
+        dbSources = srcRes.data.map((r) => ({
+          id: r.id,
+          schemeId: r.scheme_id,
+          title: r.title,
+          url: r.url,
+          publishingDepartment: r.publishing_department,
+          sourceType: r.source_type,
+          publicationDate: r.publication_date || void 0,
+          retrievedAt: r.retrieved_at,
+          lastVerifiedAt: r.last_verified_at || void 0,
+          supportingExcerpt: r.supporting_excerpt || "",
+          verificationStatus: r.verification_status
+        }));
+      }
+      if (!verRes.error && Array.isArray(verRes.data)) {
+        versions = verRes.data.map((v) => ({
+          id: v.id,
+          versionNumber: v.version_number,
+          changeSummary: v.change_summary,
+          changedFields: Array.isArray(v.changed_fields) ? v.changed_fields : [],
+          capturedAt: v.captured_at
+        }));
+      }
+      if (!logRes.error && Array.isArray(logRes.data)) {
+        changeLogs = logRes.data.map((l) => ({
+          id: l.id,
+          changeType: l.change_type,
+          summary: l.summary,
+          detectedAt: l.detected_at
+        }));
+      }
+    } catch (err) {
+      console.warn("[GovVerify AI] Scheme sources query notice:", err?.message || err);
+    }
+  }
+  const mergedSources = dbSources.length > 0 ? dbSources : scheme.sources || [];
+  const runtimeV = runtimeSchemeVersionsMap.get(scheme.id) || [];
+  const runtimeC = runtimeSchemeChangeLogsMap.get(scheme.id) || [];
+  const mergedVersions = versions.length > 0 ? versions : runtimeV;
+  const mergedChangeLogs = changeLogs.length > 0 ? changeLogs : runtimeC;
+  return {
+    scheme,
+    sources: mergedSources,
+    versions: mergedVersions,
+    changeLogs: mergedChangeLogs
+  };
 }
 function evaluateCitizenEligibility(scheme, citizenDetails) {
   const matchedCriteria = [];
@@ -9906,6 +10708,748 @@ function evaluateCitizenEligibility(scheme, citizenDetails) {
     unmetCriteria,
     advisoryNote
   };
+}
+
+// src/server/services/schemeMonitor.ts
+import { Type as Type6 } from "@google/genai";
+var MONITORED_OFFICIAL_SOURCES = [
+  {
+    id: "src-myscheme-latest",
+    name: "MyScheme National Portal",
+    domain: "myscheme.gov.in",
+    query: "site:myscheme.gov.in new government scheme eligibility benefits apply",
+    frequency: "HIGH_6H",
+    jurisdiction: "CENTRAL"
+  },
+  {
+    id: "src-pib-schemes",
+    name: "Press Information Bureau (PIB)",
+    domain: "pib.gov.in",
+    query: "site:pib.gov.in Cabinet approves new yojana welfare scheme launch",
+    frequency: "HIGH_6H",
+    jurisdiction: "CENTRAL"
+  },
+  {
+    id: "src-maharashtra-portal",
+    name: "Government of Maharashtra Portal & GRs",
+    domain: "maharashtra.gov.in",
+    query: "site:maharashtra.gov.in GR yojana scheme eligibility Maharashtra government resolution",
+    frequency: "HIGH_6H",
+    jurisdiction: "STATE",
+    state: "Maharashtra"
+  },
+  {
+    id: "src-india-gov",
+    name: "National Portal of India",
+    domain: "india.gov.in",
+    query: "site:india.gov.in central government scheme launch citizen benefit",
+    frequency: "HIGH_6H",
+    jurisdiction: "CENTRAL"
+  },
+  {
+    id: "src-mahadbt-portal",
+    name: "MahaDBT Portal",
+    domain: "mahadbt.maharashtra.gov.in",
+    query: "site:mahadbt.maharashtra.gov.in scholarship scheme guidelines application dates",
+    frequency: "STANDARD_24H",
+    jurisdiction: "STATE",
+    state: "Maharashtra"
+  },
+  {
+    id: "src-central-ministries",
+    name: "Central Ministry Scheme Portals",
+    domain: "pmkisan.gov.in",
+    query: "site:gov.in PM Vishwakarma OR PM Surya Ghar OR PM-KISAN OR Ayushman guidelines update",
+    frequency: "STANDARD_24H",
+    jurisdiction: "CENTRAL"
+  }
+];
+var runtimeDiscoveryJobs = [];
+var runtimeVersionHistory = /* @__PURE__ */ new Map();
+var runtimeChangeLogs = [];
+var runtimeSavedSchemesByUser = /* @__PURE__ */ new Map();
+function normalizeUrlKey(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return `${parsed.hostname.replace(/^www\./, "").toLowerCase()}${parsed.pathname.replace(/\/+$/, "").toLowerCase()}`;
+  } catch {
+    return rawUrl.trim().toLowerCase();
+  }
+}
+function slugifySchemeName(name) {
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+}
+function findExistingSchemeMatch(candidate, existingSchemes) {
+  const normName = candidate.schemeName.trim().toLowerCase();
+  const normSlug = (candidate.slug || slugifySchemeName(candidate.schemeName)).toLowerCase();
+  const normUrl = normalizeUrlKey(candidate.officialUrl);
+  for (const s of existingSchemes) {
+    if (candidate.externalId && s.id === candidate.externalId) return s;
+    if (s.slug.toLowerCase() === normSlug) return s;
+    if (s.schemeName.trim().toLowerCase() === normName) return s;
+    if (normalizeUrlKey(s.officialUrl) === normUrl && normName.length > 8) {
+      const words = normName.split(/\s+/).filter((w) => w.length > 3);
+      const existingLower = s.schemeName.toLowerCase();
+      if (words.some((w) => existingLower.includes(w))) return s;
+    }
+  }
+  return null;
+}
+function diffSchemeSnapshot(existing, incoming) {
+  const changedFields = [];
+  if (incoming.benefits && incoming.benefits.trim() !== existing.benefits.trim()) {
+    changedFields.push("benefits");
+  }
+  if (incoming.status && incoming.status !== existing.status) {
+    changedFields.push("status");
+  }
+  if (incoming.applicationDeadline && incoming.applicationDeadline !== existing.applicationDeadline) {
+    changedFields.push("applicationDeadline");
+  }
+  if (incoming.description && incoming.description.trim() !== existing.description.trim()) {
+    changedFields.push("description");
+  }
+  if (incoming.eligibilityConditions && JSON.stringify(incoming.eligibilityConditions) !== JSON.stringify(existing.eligibilityConditions)) {
+    changedFields.push("eligibilityConditions");
+  }
+  if (incoming.requiredDocuments && JSON.stringify(incoming.requiredDocuments) !== JSON.stringify(existing.requiredDocuments)) {
+    changedFields.push("requiredDocuments");
+  }
+  const changeSummary = changedFields.length > 0 ? `Updated fields detected from official source: ${changedFields.join(", ")}` : "No substantive content differences detected.";
+  return { changedFields, changeSummary };
+}
+async function extractStructuredSchemeCandidate(item, target) {
+  const textBody = (item.raw_content || item.content || "").trim();
+  const excerpt = textBody.slice(0, 320);
+  if (textBody.length < 40 || !item.title || item.title.length < 6) {
+    return null;
+  }
+  if (!getGeminiConfigStatus().isConfigured) {
+    const portalCat = normalizePortalCategory(void 0, `${item.title} ${excerpt}`);
+    return {
+      schemeName: item.title.replace(/\s+\|\s+.*$/, "").trim(),
+      administeringMinistry: target.jurisdiction === "STATE" ? `Government of ${target.state || "State"}` : "Government of India",
+      jurisdiction: target.jurisdiction,
+      state: target.state,
+      category: portalCat.name,
+      description: excerpt,
+      benefits: excerpt,
+      eligibilityConditions: ["Refer to linked official government notice for full statutory eligibility criteria."],
+      requiredDocuments: ["Aadhaar Card", "Supporting eligibility documents per official portal"],
+      launchDate: item.published_date || void 0,
+      supportingExcerpt: excerpt
+    };
+  }
+  try {
+    const response = await generateContentWithFallback({
+      model: GEMINI_FLASH_MODEL,
+      contents: `Extract structured government scheme metadata STRICTLY from this verified government excerpt.
+Title: ${item.title}
+URL: ${item.url}
+Published: ${item.published_date || "NOT_STATED"}
+Content:
+${textBody.slice(0, 3e3)}
+
+CRITICAL RULES:
+- Return ONLY facts explicitly stated in Content/Title.
+- If launchDate or applicationDeadline is NOT explicitly stated, leave it empty string "". Never invent dates.
+- Keep description and benefits concise and citizen-friendly.`,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type6.OBJECT,
+          properties: {
+            isGovernmentScheme: { type: Type6.BOOLEAN },
+            schemeName: { type: Type6.STRING },
+            shortName: { type: Type6.STRING },
+            administeringMinistry: { type: Type6.STRING },
+            category: { type: Type6.STRING },
+            description: { type: Type6.STRING },
+            benefits: { type: Type6.STRING },
+            eligibilityConditions: { type: Type6.ARRAY, items: { type: Type6.STRING } },
+            requiredDocuments: { type: Type6.ARRAY, items: { type: Type6.STRING } },
+            launchDate: { type: Type6.STRING },
+            applicationDeadline: { type: Type6.STRING }
+          },
+          required: ["isGovernmentScheme", "schemeName", "administeringMinistry", "description", "benefits"]
+        },
+        temperature: 0.1
+      },
+      timeoutMs: 6500
+    });
+    const parsed = JSON.parse(response.text || "{}");
+    if (!parsed.isGovernmentScheme || !parsed.schemeName) return null;
+    const portalCat = normalizePortalCategory(parsed.category, parsed.schemeName);
+    return {
+      schemeName: parsed.schemeName.trim(),
+      shortName: parsed.shortName?.trim() || void 0,
+      administeringMinistry: parsed.administeringMinistry.trim(),
+      jurisdiction: target.jurisdiction,
+      state: target.state,
+      category: portalCat.name,
+      description: parsed.description.trim(),
+      benefits: parsed.benefits.trim(),
+      eligibilityConditions: Array.isArray(parsed.eligibilityConditions) && parsed.eligibilityConditions.length > 0 ? parsed.eligibilityConditions : ["Refer to linked official government notice for detailed eligibility criteria."],
+      requiredDocuments: Array.isArray(parsed.requiredDocuments) && parsed.requiredDocuments.length > 0 ? parsed.requiredDocuments : ["Identity proof and applicable official documents as required on the portal"],
+      launchDate: parsed.launchDate && parsed.launchDate.length >= 4 ? parsed.launchDate : item.published_date || void 0,
+      applicationDeadline: parsed.applicationDeadline && parsed.applicationDeadline.length >= 4 ? parsed.applicationDeadline : void 0,
+      supportingExcerpt: excerpt
+    };
+  } catch {
+    const portalCat = normalizePortalCategory(void 0, `${item.title} ${excerpt}`);
+    return {
+      schemeName: item.title.replace(/\s+\|\s+.*$/, "").trim(),
+      administeringMinistry: target.jurisdiction === "STATE" ? `Government of ${target.state || "State"}` : "Government of India",
+      jurisdiction: target.jurisdiction,
+      state: target.state,
+      category: portalCat.name,
+      description: excerpt,
+      benefits: excerpt,
+      eligibilityConditions: ["Refer to linked official government notice for full statutory eligibility criteria."],
+      requiredDocuments: ["Aadhaar Card", "Supporting eligibility documents per official portal"],
+      launchDate: item.published_date || void 0,
+      supportingExcerpt: excerpt
+    };
+  }
+}
+async function persistSchemeToDb(scheme, sources) {
+  upsertRuntimeSchemeRecord({ ...scheme, sources });
+  if (!getSupabaseConfigStatus().isConfigured) return;
+  try {
+    const supabase = getServerSupabase();
+    await supabase.from("schemes").upsert(
+      {
+        id: scheme.id,
+        scheme_name: scheme.schemeName,
+        short_name: scheme.shortName || null,
+        slug: scheme.slug,
+        administering_ministry: scheme.administeringMinistry,
+        department: scheme.department || null,
+        jurisdiction: scheme.jurisdiction,
+        state: scheme.state || null,
+        category: scheme.portalCategoryName || scheme.category,
+        beneficiary_type: scheme.beneficiaryType || null,
+        verification_status: scheme.verificationStatus || "DISCOVERED",
+        is_featured: Boolean(scheme.isFeatured),
+        launch_date: scheme.launchDate || null,
+        application_start_date: scheme.applicationStartDate || null,
+        application_deadline: scheme.applicationDeadline || null,
+        last_checked_at: scheme.lastCheckedAt || (/* @__PURE__ */ new Date()).toISOString(),
+        illustration_key: scheme.illustrationKey || scheme.portalCategorySlug || null,
+        description: scheme.description,
+        benefits: scheme.benefits,
+        eligibility_conditions: scheme.eligibilityConditions,
+        required_documents: scheme.requiredDocuments,
+        application_procedure: scheme.applicationProcedure,
+        official_url: scheme.officialUrl,
+        source_citations: scheme.sourceCitations,
+        status: scheme.status,
+        last_verified_date: scheme.lastVerifiedDate
+      },
+      { onConflict: "id" }
+    );
+    if (sources.length > 0) {
+      await supabase.from("scheme_sources").upsert(
+        sources.map((src) => ({
+          id: src.id,
+          scheme_id: scheme.id,
+          title: src.title,
+          url: src.url,
+          publishing_department: src.publishingDepartment,
+          source_type: src.sourceType,
+          publication_date: src.publicationDate || null,
+          retrieved_at: src.retrievedAt,
+          last_verified_at: src.lastVerifiedAt || null,
+          supporting_excerpt: src.supportingExcerpt,
+          verification_status: src.verificationStatus
+        })),
+        { onConflict: "id" }
+      );
+    }
+  } catch (err) {
+    console.warn("[SchemeMonitor] Failed persisting scheme to Supabase:", err?.message || err);
+  }
+}
+async function recordVersionAndChangeLog(params) {
+  const existingVersions = runtimeVersionHistory.get(params.scheme.id) || [];
+  const nextVersionNumber = (existingVersions[0]?.versionNumber || 0) + 1;
+  const versionRow = {
+    id: `ver-${params.scheme.id}-${nextVersionNumber}-${Date.now()}`,
+    schemeId: params.scheme.id,
+    versionNumber: nextVersionNumber,
+    changeSummary: params.changeSummary,
+    changedFields: params.changedFields,
+    snapshot: {
+      schemeName: params.scheme.schemeName,
+      benefits: params.scheme.benefits,
+      status: params.scheme.status,
+      verificationStatus: params.scheme.verificationStatus,
+      eligibilityConditions: params.scheme.eligibilityConditions,
+      requiredDocuments: params.scheme.requiredDocuments,
+      applicationDeadline: params.scheme.applicationDeadline,
+      officialUrl: params.scheme.officialUrl
+    },
+    capturedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    capturedBy: params.actorUserId || "scheme-monitor"
+  };
+  runtimeVersionHistory.set(params.scheme.id, [versionRow, ...existingVersions]);
+  const changeLogRow = {
+    id: `chg-${params.scheme.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    schemeId: params.scheme.id,
+    changeType: params.changeType,
+    summary: params.changeSummary,
+    previousValues: params.previousValues,
+    newValues: params.newValues,
+    actorUserId: params.actorUserId,
+    detectedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  runtimeChangeLogs.unshift(changeLogRow);
+  appendRuntimeVersionAndChangeLog({
+    schemeId: params.scheme.id,
+    version: {
+      id: versionRow.id,
+      versionNumber: versionRow.versionNumber,
+      changeSummary: versionRow.changeSummary,
+      changedFields: versionRow.changedFields,
+      capturedAt: versionRow.capturedAt
+    },
+    changeLog: {
+      id: changeLogRow.id,
+      changeType: changeLogRow.changeType,
+      summary: changeLogRow.summary,
+      detectedAt: changeLogRow.detectedAt
+    }
+  });
+  if (!getSupabaseConfigStatus().isConfigured) return;
+  try {
+    const supabase = getServerSupabase();
+    await Promise.all([
+      supabase.from("scheme_versions").insert({
+        scheme_id: params.scheme.id,
+        version_number: nextVersionNumber,
+        snapshot_json: versionRow.snapshot,
+        changed_fields: params.changedFields,
+        change_summary: params.changeSummary,
+        captured_by: params.actorUserId || null
+      }),
+      supabase.from("scheme_change_logs").insert({
+        scheme_id: params.scheme.id,
+        change_type: params.changeType,
+        summary: params.changeSummary,
+        previous_values: params.previousValues || null,
+        new_values: params.newValues || null,
+        actor_user_id: params.actorUserId || null
+      })
+    ]);
+  } catch (err) {
+    console.warn("[SchemeMonitor] Failed recording version/change log:", err?.message || err);
+  }
+}
+async function runScheduledSchemeMonitoring(options) {
+  const startedAt = (/* @__PURE__ */ new Date()).toISOString();
+  const freqLabel = options?.frequency && options.frequency !== "ALL" ? options.frequency : "HIGH_6H";
+  const job = {
+    id: `job-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    sourceName: options?.frequency && options.frequency !== "ALL" ? `Official Sources (${options.frequency})` : "All Official Monitored Sources",
+    frequency: options?.triggeredBy === "ADMIN_MANUAL" ? "MANUAL" : freqLabel,
+    triggeredBy: options?.triggeredBy || "VERCEL_CRON",
+    status: "RUNNING",
+    startedAt,
+    sourcesScanned: 0,
+    schemesDiscovered: 0,
+    schemesUpdated: 0
+  };
+  runtimeDiscoveryJobs.unshift(job);
+  let dbJobId = null;
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data } = await supabase.from("scheme_discovery_jobs").insert({
+        source_name: job.sourceName,
+        frequency: job.frequency,
+        triggered_by: job.triggeredBy,
+        status: "RUNNING",
+        started_at: startedAt
+      }).select("id").single();
+      if (data?.id) dbJobId = data.id;
+    } catch {
+    }
+  }
+  try {
+    const existingSchemes = await getAllEnrichedSchemes({ includeRejected: true, includeNonVerified: true });
+    const targets = MONITORED_OFFICIAL_SOURCES.filter(
+      (t) => !options?.frequency || options.frequency === "ALL" ? true : t.frequency === options.frequency
+    );
+    const candidatePairs = [];
+    if (options?.mockCandidates && options.mockCandidates.length > 0) {
+      for (const mc of options.mockCandidates) {
+        const matchedTarget = targets.find((t) => t.id === mc.targetId) || targets[0] || MONITORED_OFFICIAL_SOURCES[0];
+        candidatePairs.push({ target: matchedTarget, item: mc.item });
+      }
+      job.sourcesScanned = targets.length;
+    } else if (getTavilyConfigStatus().isConfigured) {
+      for (const target of targets) {
+        job.sourcesScanned += 1;
+        try {
+          const searchResp = await executeTavilySearch(target.query, { timeoutMs: 6500 });
+          for (const resItem of searchResp.results || []) {
+            candidatePairs.push({ target, item: resItem });
+          }
+        } catch (err) {
+          console.warn(`[SchemeMonitor] Source query warning (${target.domain}):`, err?.message || err);
+        }
+      }
+    } else {
+      job.sourcesScanned = targets.length;
+      job.errorLog = "Tavily API key is not configured; scanned canonical baseline registry freshness only.";
+    }
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    for (const { target, item } of candidatePairs) {
+      const ssrf = validateUrlForSsrf(item.url);
+      const reg = validateAndClassifyUrl(item.url);
+      if (!ssrf.isValid || !reg.isOfficial) {
+        continue;
+      }
+      if (!options?.skipLiveProbe) {
+        const probe = await validateSourceLink(item.url, { timeoutMs: 4e3 });
+        if (probe.verificationStatus === "REJECTED_UNSAFE" || probe.verificationStatus === "UNAVAILABLE" || probe.verificationStatus === "SOFT_ERROR") {
+          continue;
+        }
+      }
+      const extracted = await extractStructuredSchemeCandidate(item, target);
+      if (!extracted) continue;
+      const existing = findExistingSchemeMatch(
+        { schemeName: extracted.schemeName, officialUrl: item.url },
+        existingSchemes
+      );
+      if (!existing) {
+        const newId = `sch-mon-${slugifySchemeName(extracted.schemeName).slice(0, 40)}-${Date.now().toString(36)}`;
+        const portalCat = normalizePortalCategory(extracted.category, extracted.schemeName);
+        const newSource = {
+          id: `${newId}-src-1`,
+          schemeId: newId,
+          title: item.title,
+          url: item.url,
+          publishingDepartment: reg.issuingAuthority || extracted.administeringMinistry,
+          sourceType: item.url.includes("pib.gov.in") ? "PRESS_RELEASE" : "OFFICIAL_PORTAL",
+          publicationDate: extracted.launchDate,
+          retrievedAt: nowIso,
+          supportingExcerpt: extracted.supportingExcerpt,
+          verificationStatus: "DISCOVERED"
+        };
+        const newScheme = enrichSchemeRecord({
+          id: newId,
+          schemeName: extracted.schemeName,
+          shortName: extracted.shortName,
+          slug: slugifySchemeName(extracted.schemeName),
+          administeringMinistry: extracted.administeringMinistry,
+          jurisdiction: extracted.jurisdiction,
+          state: extracted.state,
+          category: portalCat.name,
+          portalCategorySlug: portalCat.slug,
+          portalCategoryName: portalCat.name,
+          verificationStatus: "DISCOVERED",
+          // Strict non-auto-publish guardrail
+          isFeatured: false,
+          launchDate: extracted.launchDate,
+          applicationDeadline: extracted.applicationDeadline,
+          lastCheckedAt: nowIso,
+          description: extracted.description,
+          benefits: extracted.benefits,
+          eligibilityConditions: extracted.eligibilityConditions,
+          requiredDocuments: extracted.requiredDocuments,
+          applicationProcedure: {
+            mode: "ONLINE",
+            steps: ["Review the official notice and apply through the authorized government portal link below."],
+            officialPortalUrl: item.url
+          },
+          officialUrl: item.url,
+          sourceCitations: [
+            {
+              title: item.title,
+              url: item.url,
+              domain: reg.hostname || target.domain,
+              issuingAuthority: reg.issuingAuthority || extracted.administeringMinistry
+            }
+          ],
+          sources: [newSource],
+          status: "ACTIVE",
+          lastVerifiedDate: nowIso
+        });
+        await persistSchemeToDb(newScheme, [newSource]);
+        existingSchemes.push(newScheme);
+        await recordVersionAndChangeLog({
+          scheme: newScheme,
+          changeType: "DISCOVERED",
+          changeSummary: `Discovered candidate scheme from ${target.domain}; pending admin verification.`,
+          changedFields: ["initialDiscovery"],
+          newValues: { verificationStatus: "DISCOVERED", officialUrl: item.url },
+          actorUserId: options?.actorUserId
+        });
+        job.schemesDiscovered += 1;
+      } else {
+        const diff = diffSchemeSnapshot(existing, {
+          benefits: extracted.benefits,
+          eligibilityConditions: extracted.eligibilityConditions,
+          applicationDeadline: extracted.applicationDeadline
+        });
+        const updatedScheme = enrichSchemeRecord({
+          ...existing,
+          lastCheckedAt: nowIso,
+          applicationDeadline: extracted.applicationDeadline || existing.applicationDeadline,
+          benefits: diff.changedFields.includes("benefits") ? extracted.benefits : existing.benefits,
+          verificationStatus: diff.changedFields.length > 0 && existing.verificationStatus === "VERIFIED" ? "UNDER_REVIEW" : existing.verificationStatus
+        });
+        if (diff.changedFields.length > 0) {
+          await persistSchemeToDb(updatedScheme, existing.sources || []);
+          await recordVersionAndChangeLog({
+            scheme: updatedScheme,
+            changeType: "UPDATED",
+            changeSummary: diff.changeSummary,
+            changedFields: diff.changedFields,
+            previousValues: { benefits: existing.benefits, applicationDeadline: existing.applicationDeadline },
+            newValues: { benefits: updatedScheme.benefits, applicationDeadline: updatedScheme.applicationDeadline },
+            actorUserId: options?.actorUserId
+          });
+          job.schemesUpdated += 1;
+        }
+      }
+    }
+    job.status = "COMPLETED";
+    job.completedAt = (/* @__PURE__ */ new Date()).toISOString();
+  } catch (err) {
+    job.status = "FAILED";
+    job.completedAt = (/* @__PURE__ */ new Date()).toISOString();
+    job.errorLog = err?.message || "Unexpected error during monitoring execution.";
+  }
+  if (dbJobId && getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      await supabase.from("scheme_discovery_jobs").update({
+        status: job.status,
+        completed_at: job.completedAt || (/* @__PURE__ */ new Date()).toISOString(),
+        sources_scanned: job.sourcesScanned,
+        schemes_discovered: job.schemesDiscovered,
+        schemes_updated: job.schemesUpdated,
+        error_log: job.errorLog || null
+      }).eq("id", dbJobId);
+    } catch {
+    }
+  }
+  return job;
+}
+async function checkUserIsAdmin(userId, email) {
+  if (!userId) return false;
+  const adminAllowlist = (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (email && adminAllowlist.includes(email.trim().toLowerCase())) {
+    return true;
+  }
+  if (!getSupabaseConfigStatus().isConfigured) {
+    return false;
+  }
+  try {
+    const supabase = getServerSupabase();
+    const { data, error } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+    if (!error && data?.role === "admin") {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+async function getMonitoringStatusAndJobs(limit = 20) {
+  let dbJobs = [];
+  let dbChanges = [];
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const [jobsRes, chgRes] = await Promise.all([
+        supabase.from("scheme_discovery_jobs").select("*").order("started_at", { ascending: false }).limit(limit),
+        supabase.from("scheme_change_logs").select("*").order("detected_at", { ascending: false }).limit(limit)
+      ]);
+      if (!jobsRes.error && Array.isArray(jobsRes.data)) {
+        dbJobs = jobsRes.data.map((j) => ({
+          id: j.id,
+          sourceName: j.source_name,
+          frequency: j.frequency,
+          triggeredBy: j.triggered_by,
+          status: j.status,
+          startedAt: j.started_at,
+          completedAt: j.completed_at || void 0,
+          sourcesScanned: j.sources_scanned || 0,
+          schemesDiscovered: j.schemes_discovered || 0,
+          schemesUpdated: j.schemes_updated || 0,
+          errorLog: j.error_log || void 0
+        }));
+      }
+      if (!chgRes.error && Array.isArray(chgRes.data)) {
+        dbChanges = chgRes.data.map((c) => ({
+          id: c.id,
+          schemeId: c.scheme_id,
+          changeType: c.change_type,
+          summary: c.summary,
+          previousValues: c.previous_values || void 0,
+          newValues: c.new_values || void 0,
+          actorUserId: c.actor_user_id || void 0,
+          detectedAt: c.detected_at
+        }));
+      }
+    } catch {
+    }
+  }
+  const jobs = [...runtimeDiscoveryJobs, ...dbJobs].filter((j, idx, arr) => arr.findIndex((x) => x.id === j.id) === idx).slice(0, limit);
+  const recentChanges = [...runtimeChangeLogs, ...dbChanges].filter((c, idx, arr) => arr.findIndex((x) => x.id === c.id) === idx).slice(0, limit);
+  return {
+    monitoredSources: MONITORED_OFFICIAL_SOURCES,
+    jobs,
+    recentChanges
+  };
+}
+async function listAdminGovernanceSchemes(filter) {
+  const all = await getAllEnrichedSchemes({ includeRejected: true, includeNonVerified: true });
+  const filtered = filter?.verificationStatus && filter.verificationStatus !== "ALL" ? all.filter((s) => s.verificationStatus === filter.verificationStatus) : all;
+  const priority = {
+    DISCOVERED: 0,
+    UNDER_REVIEW: 1,
+    OUTDATED: 2,
+    VERIFIED: 3,
+    REJECTED: 4
+  };
+  return filtered.sort((a, b) => {
+    const pa = priority[a.verificationStatus || "VERIFIED"] ?? 3;
+    const pb = priority[b.verificationStatus || "VERIFIED"] ?? 3;
+    if (pa !== pb) return pa - pb;
+    return Date.parse(b.lastCheckedAt || b.lastVerifiedDate) - Date.parse(a.lastCheckedAt || a.lastVerifiedDate);
+  });
+}
+async function adminReviewOrUpdateScheme(params) {
+  const all = await getAllEnrichedSchemes({ includeRejected: true, includeNonVerified: true });
+  const existing = all.find((s) => s.id === params.schemeId || s.slug === params.schemeId);
+  if (!existing) return null;
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  let nextVerificationStatus = existing.verificationStatus || "VERIFIED";
+  let nextLifecycleStatus = existing.status;
+  let changeType = "EDITED";
+  if (params.action === "APPROVE") {
+    nextVerificationStatus = "VERIFIED";
+    if (nextLifecycleStatus === "UNKNOWN") nextLifecycleStatus = "ACTIVE";
+    changeType = "APPROVED";
+  } else if (params.action === "REJECT") {
+    nextVerificationStatus = "REJECTED";
+    changeType = "REJECTED";
+  } else if (params.action === "MARK_OUTDATED") {
+    nextVerificationStatus = "OUTDATED";
+    nextLifecycleStatus = "CLOSED";
+    changeType = "OUTDATED";
+  } else if (params.action === "MARK_UNDER_REVIEW") {
+    nextVerificationStatus = "UNDER_REVIEW";
+    changeType = "EDITED";
+  }
+  const patch = params.patch || {};
+  const updated = enrichSchemeRecord({
+    ...existing,
+    schemeName: patch.schemeName?.trim() || existing.schemeName,
+    benefits: patch.benefits?.trim() || existing.benefits,
+    description: patch.description?.trim() || existing.description,
+    status: patch.status || nextLifecycleStatus,
+    isFeatured: patch.isFeatured !== void 0 ? patch.isFeatured : existing.isFeatured,
+    launchDate: patch.launchDate !== void 0 ? patch.launchDate || void 0 : existing.launchDate,
+    applicationStartDate: patch.applicationStartDate !== void 0 ? patch.applicationStartDate || void 0 : existing.applicationStartDate,
+    applicationDeadline: patch.applicationDeadline !== void 0 ? patch.applicationDeadline || void 0 : existing.applicationDeadline,
+    eligibilityConditions: patch.eligibilityConditions || existing.eligibilityConditions,
+    requiredDocuments: patch.requiredDocuments || existing.requiredDocuments,
+    verificationStatus: nextVerificationStatus,
+    lastVerifiedDate: params.action === "APPROVE" ? nowIso : existing.lastVerifiedDate,
+    lastCheckedAt: nowIso
+  });
+  const updatedSources = (updated.sources || []).map((src) => ({
+    ...src,
+    verificationStatus: nextVerificationStatus,
+    lastVerifiedAt: params.action === "APPROVE" ? nowIso : src.lastVerifiedAt
+  }));
+  await persistSchemeToDb(updated, updatedSources);
+  const summaryPrefix = params.reason ? `${params.action}: ${params.reason}` : `Admin action ${params.action}`;
+  await recordVersionAndChangeLog({
+    scheme: updated,
+    changeType,
+    changeSummary: summaryPrefix,
+    changedFields: [
+      "verificationStatus",
+      ...Object.keys(patch).filter((k) => patch[k] !== void 0)
+    ],
+    previousValues: {
+      verificationStatus: existing.verificationStatus,
+      status: existing.status,
+      benefits: existing.benefits
+    },
+    newValues: {
+      verificationStatus: updated.verificationStatus,
+      status: updated.status,
+      benefits: updated.benefits
+    },
+    actorUserId: params.actorUserId
+  });
+  return { scheme: updated, versionRecorded: true };
+}
+async function listSavedSchemesForUser(userId) {
+  const savedSet = new Set(runtimeSavedSchemesByUser.get(userId) || []);
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      const { data, error } = await supabase.from("saved_schemes").select("scheme_id").eq("user_id", userId).order("saved_at", { ascending: false });
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          if (row.scheme_id) savedSet.add(row.scheme_id);
+        }
+      }
+    } catch (err) {
+      console.warn("[SavedSchemes] Failed listing saved schemes:", err?.message || err);
+    }
+  }
+  const all = await getAllEnrichedSchemes();
+  const savedIds = Array.from(savedSet);
+  const schemes = all.filter((s) => savedSet.has(s.id));
+  return { savedIds, schemes };
+}
+async function saveSchemeForUser(userId, schemeId) {
+  let set = runtimeSavedSchemesByUser.get(userId);
+  if (!set) {
+    set = /* @__PURE__ */ new Set();
+    runtimeSavedSchemesByUser.set(userId, set);
+  }
+  set.add(schemeId);
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      await supabase.from("saved_schemes").upsert(
+        {
+          user_id: userId,
+          scheme_id: schemeId,
+          saved_at: (/* @__PURE__ */ new Date()).toISOString()
+        },
+        { onConflict: "user_id,scheme_id" }
+      );
+    } catch (err) {
+      console.warn("[SavedSchemes] Failed saving scheme:", err?.message || err);
+    }
+  }
+  return Array.from(set);
+}
+async function unsaveSchemeForUser(userId, schemeId) {
+  const set = runtimeSavedSchemesByUser.get(userId);
+  if (set) {
+    set.delete(schemeId);
+  }
+  if (getSupabaseConfigStatus().isConfigured) {
+    try {
+      const supabase = getServerSupabase();
+      await supabase.from("saved_schemes").delete().eq("user_id", userId).eq("scheme_id", schemeId);
+    } catch (err) {
+      console.warn("[SavedSchemes] Failed unsaving scheme:", err?.message || err);
+    }
+  }
+  return Array.from(set || []);
 }
 
 // src/server/services/eligibilityEngine.ts
@@ -14028,6 +15572,41 @@ async function optionalAuth(req, _res, next) {
   }
   next();
 }
+async function requireAdmin(req, res, next) {
+  let user = req.user;
+  if (!user) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) {
+      return res.status(401).json({
+        error: "UNAUTHENTICATED",
+        message: "Authorization header with Bearer token is required."
+      });
+    }
+    try {
+      user = await validateUserToken(authHeader);
+      if (!user) {
+        return res.status(401).json({
+          error: "INVALID_TOKEN",
+          message: "Provided session token is invalid, expired, or revoked."
+        });
+      }
+      req.user = user;
+    } catch (err) {
+      return res.status(503).json({
+        error: "AUTH_SERVICE_UNAVAILABLE",
+        message: err.message || "Authentication service is unavailable."
+      });
+    }
+  }
+  const isAdmin = await checkUserIsAdmin(user.id, user.email);
+  if (!isAdmin) {
+    return res.status(403).json({
+      error: "FORBIDDEN",
+      message: "Administrator access is required to manage scheme governance."
+    });
+  }
+  next();
+}
 var UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isValidUuid(id) {
   return UUID_REGEX.test(id);
@@ -14119,17 +15698,21 @@ apiRouter.get("/v1/auth/me", requireAuth, async (req, res) => {
         message: error.message
       });
     }
+    const isAdmin = await checkUserIsAdmin(user.id, user.email);
+    const resolvedRole = profile?.role === "admin" || isAdmin ? "admin" : "citizen";
     return res.status(200).json({
       user: {
         id: user.id,
         email: user.email,
         emailConfirmedAt: user.email_confirmed_at,
-        lastSignInAt: user.last_sign_in_at
+        lastSignInAt: user.last_sign_in_at,
+        role: resolvedRole
       },
-      profile: profile || {
+      profile: profile ? { ...profile, role: resolvedRole } : {
         id: user.id,
         display_name: user.user_metadata?.display_name || user.email?.split("@")[0],
-        preferred_language: "English"
+        preferred_language: "English",
+        role: resolvedRole
       }
     });
   } catch (err) {
@@ -14203,11 +15786,14 @@ apiRouter.get("/v1/profile", requireAuth, async (req, res) => {
         message: error.message
       });
     }
+    const isAdmin = await checkUserIsAdmin(user.id, user.email);
+    const resolvedRole = profile?.role === "admin" || isAdmin ? "admin" : "citizen";
     return res.status(200).json({
-      profile: profile || {
+      profile: profile ? { ...profile, role: resolvedRole } : {
         id: user.id,
         display_name: user.user_metadata?.display_name || user.email?.split("@")[0],
-        preferred_language: "English"
+        preferred_language: "English",
+        role: resolvedRole
       }
     });
   } catch (err) {
@@ -15391,6 +16977,103 @@ apiRouter.post(
     }
   }
 );
+apiRouter.get("/v1/schemes/categories", optionalAuth, async (_req, res) => {
+  try {
+    const categories = await getSchemeCategoriesWithCounts();
+    return res.status(200).json({
+      success: true,
+      categories
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "CATEGORIES_FAILED",
+      message: err.message || "Error retrieving scheme categories."
+    });
+  }
+});
+apiRouter.get("/v1/schemes/featured", optionalAuth, async (req, res) => {
+  try {
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 6;
+    const result = await getFeaturedSchemes(Number.isNaN(limit) ? 6 : limit);
+    return res.status(200).json({
+      success: true,
+      ...result
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "FEATURED_FAILED",
+      message: err.message || "Error retrieving featured schemes."
+    });
+  }
+});
+apiRouter.get("/v1/schemes/latest", optionalAuth, async (req, res) => {
+  try {
+    const sortRaw = String(req.query.sortBy || "latest");
+    const sortBy = sortRaw === "updated" || sortRaw === "alphabetical" ? sortRaw : "latest";
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 6;
+    const result = await getLatestSchemes({
+      sortBy,
+      limit: Number.isNaN(limit) ? 6 : limit
+    });
+    return res.status(200).json({
+      success: true,
+      sortBy,
+      ...result
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "LATEST_FAILED",
+      message: err.message || "Error retrieving latest schemes."
+    });
+  }
+});
+apiRouter.get("/v1/schemes/search", optionalAuth, async (req, res) => {
+  try {
+    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+    const offset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+    const page = req.query.page ? parseInt(String(req.query.page), 10) : void 0;
+    const resolvedLimit = Number.isNaN(limit) ? 12 : Math.max(1, Math.min(50, limit));
+    const resolvedOffset = page && !Number.isNaN(page) && page >= 1 ? (page - 1) * resolvedLimit : Number.isNaN(offset) ? 0 : Math.max(0, offset);
+    const sortRaw = String(req.query.sortBy || "");
+    const sortBy = sortRaw === "latest" || sortRaw === "updated" || sortRaw === "alphabetical" || sortRaw === "relevance" ? sortRaw : void 0;
+    const result = await listSchemesDirectory({
+      query: (req.query.q || req.query.search || "").trim(),
+      government: req.query.government || req.query.jurisdiction || "ALL",
+      state: req.query.state || "ALL",
+      category: req.query.category || "ALL",
+      beneficiaryType: req.query.beneficiaryType || "ALL",
+      status: req.query.status || "ALL",
+      recentlyUpdated: req.query.recentlyUpdated === "true" || req.query.recentlyUpdated === "1",
+      sortBy,
+      limit: resolvedLimit,
+      offset: resolvedOffset
+    });
+    return res.status(200).json({
+      success: true,
+      ...result
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "DIRECTORY_SEARCH_FAILED",
+      message: err.message || "Error searching government schemes directory."
+    });
+  }
+});
+apiRouter.get("/v1/schemes/saved", requireAuth, async (req, res) => {
+  try {
+    const user = req.user;
+    const result = await listSavedSchemesForUser(user.id);
+    return res.status(200).json({
+      success: true,
+      ...result
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "SAVED_SCHEMES_FAILED",
+      message: err.message || "Error retrieving saved schemes."
+    });
+  }
+});
 apiRouter.get(
   "/v1/schemes",
   optionalAuth,
@@ -15401,6 +17084,31 @@ apiRouter.get(
     const state = req.query.state || void 0;
     const status = req.query.status || void 0;
     try {
+      const hasDirectoryParams = req.query.limit !== void 0 || req.query.offset !== void 0 || req.query.page !== void 0 || req.query.sortBy !== void 0 || req.query.recentlyUpdated !== void 0 || req.query.beneficiaryType !== void 0 || req.query.government !== void 0;
+      if (hasDirectoryParams) {
+        const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 12;
+        const page = req.query.page ? parseInt(String(req.query.page), 10) : void 0;
+        const offset = req.query.offset ? parseInt(String(req.query.offset), 10) : 0;
+        const resolvedLimit = Number.isNaN(limit) ? 12 : Math.max(1, Math.min(50, limit));
+        const resolvedOffset = page && !Number.isNaN(page) && page >= 1 ? (page - 1) * resolvedLimit : Number.isNaN(offset) ? 0 : Math.max(0, offset);
+        const dir = await listSchemesDirectory({
+          query,
+          government: req.query.government || jurisdiction || "ALL",
+          state: state || "ALL",
+          category: category || "ALL",
+          beneficiaryType: req.query.beneficiaryType || "ALL",
+          status: status || "ALL",
+          recentlyUpdated: req.query.recentlyUpdated === "true",
+          sortBy: req.query.sortBy || void 0,
+          limit: resolvedLimit,
+          offset: resolvedOffset
+        });
+        return res.status(200).json({
+          success: true,
+          ...dir,
+          sourceHierarchyNotice: "Information is extracted directly from sovereign central and state portals (.gov.in / .nic.in). Secondary aggregators are strictly excluded."
+        });
+      }
       const result = await discoverSchemes({
         query,
         category,
@@ -15408,13 +17116,17 @@ apiRouter.get(
         state,
         status
       });
+      const allEnriched = await getAllEnrichedSchemes();
+      const stats = computePortalStats(allEnriched);
       return res.status(200).json({
         success: true,
         schemes: result.schemes,
         total: result.totalFound,
         similarSchemes: result.similarSchemes,
         parsedIntent: result.parsedIntent,
-        sourceHierarchyNotice: result.sourceHierarchyNotice
+        sourceHierarchyNotice: result.sourceHierarchyNotice,
+        stats,
+        lastCheckedAt: stats.lastCheckedAt
       });
     } catch (err) {
       return res.status(500).json({
@@ -15424,6 +17136,63 @@ apiRouter.get(
     }
   }
 );
+apiRouter.get(
+  "/v1/schemes/:id/sources",
+  optionalAuth,
+  async (req, res) => {
+    const { id } = req.params;
+    if (!id || id.trim().length === 0) {
+      return res.status(400).json({
+        error: "INVALID_ID",
+        message: "Scheme identifier is required."
+      });
+    }
+    try {
+      const data = await getSchemeSourcesAndVersions(id);
+      if (!data.scheme) {
+        return res.status(404).json({
+          error: "SCHEME_NOT_FOUND",
+          message: "The requested government scheme was not found."
+        });
+      }
+      return res.status(200).json({
+        success: true,
+        schemeId: data.scheme.id,
+        verificationStatus: data.scheme.verificationStatus,
+        lastCheckedAt: data.scheme.lastCheckedAt,
+        sources: data.sources,
+        versions: data.versions,
+        changeLogs: data.changeLogs
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: "SOURCES_FETCH_FAILED",
+        message: err.message || "Error retrieving scheme source evidence."
+      });
+    }
+  }
+);
+apiRouter.post("/v1/schemes/:id/save", requireAuth, async (req, res) => {
+  const user = req.user;
+  const { id } = req.params;
+  const scheme = await getSchemeByIdOrSlug(id);
+  if (!scheme) {
+    return res.status(404).json({
+      error: "SCHEME_NOT_FOUND",
+      message: "Cannot save an unknown or rejected scheme."
+    });
+  }
+  const savedIds = await saveSchemeForUser(user.id, scheme.id);
+  return res.status(200).json({ success: true, schemeId: scheme.id, savedIds });
+});
+apiRouter.delete("/v1/schemes/:id/save", requireAuth, async (req, res) => {
+  const user = req.user;
+  const { id } = req.params;
+  const scheme = await getSchemeByIdOrSlug(id);
+  const targetId = scheme ? scheme.id : id;
+  const savedIds = await unsaveSchemeForUser(user.id, targetId);
+  return res.status(200).json({ success: true, schemeId: targetId, savedIds });
+});
 apiRouter.get(
   "/v1/schemes/:id",
   optionalAuth,
@@ -15774,6 +17543,130 @@ apiRouter.post(
     }
   }
 );
+async function handleCronSchemesMonitor(req, res) {
+  const expectedSecret = process.env.CRON_SECRET?.trim();
+  const authHeader = (req.headers.authorization || "").trim();
+  const headerSecret = req.headers["x-cron-secret"]?.trim();
+  if (expectedSecret) {
+    const valid = authHeader === `Bearer ${expectedSecret}` || headerSecret === expectedSecret;
+    if (!valid) {
+      return res.status(401).json({
+        error: "UNAUTHORIZED_CRON",
+        message: "Invalid or missing cron authorization secret."
+      });
+    }
+  } else {
+    const user = authHeader ? await validateUserToken(authHeader) : null;
+    const isAdmin = user ? await checkUserIsAdmin(user.id, user.email) : false;
+    if (!isAdmin) {
+      return res.status(401).json({
+        error: "UNAUTHORIZED_CRON",
+        message: "CRON_SECRET or administrator authorization is required."
+      });
+    }
+  }
+  const freqRaw = String(req.query.frequency || req.body?.frequency || "HIGH_6H");
+  const frequency = freqRaw === "STANDARD_24H" ? "STANDARD_24H" : freqRaw === "ALL" ? "ALL" : "HIGH_6H";
+  try {
+    const job = await runScheduledSchemeMonitoring({
+      frequency,
+      triggeredBy: "VERCEL_CRON"
+    });
+    return res.status(200).json({ success: true, job });
+  } catch (err) {
+    return res.status(500).json({
+      error: "CRON_MONITOR_FAILED",
+      message: err.message || "Scheduled scheme monitoring failed."
+    });
+  }
+}
+apiRouter.get("/v1/cron/schemes-monitor", handleCronSchemesMonitor);
+apiRouter.post("/v1/cron/schemes-monitor", handleCronSchemesMonitor);
+apiRouter.get("/v1/admin/schemes", requireAdmin, async (req, res) => {
+  try {
+    const verificationStatus = req.query.verificationStatus || "ALL";
+    const schemes = await listAdminGovernanceSchemes({ verificationStatus });
+    return res.status(200).json({
+      success: true,
+      schemes,
+      total: schemes.length
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "ADMIN_FETCH_FAILED",
+      message: err.message || "Failed fetching admin scheme queue."
+    });
+  }
+});
+apiRouter.patch("/v1/admin/schemes/:id", requireAdmin, async (req, res) => {
+  const user = req.user;
+  const { id } = req.params;
+  const { action, reason, patch } = req.body || {};
+  const allowedActions = ["APPROVE", "REJECT", "MARK_OUTDATED", "MARK_UNDER_REVIEW", "EDIT"];
+  if (!action || !allowedActions.includes(action)) {
+    return res.status(400).json({
+      error: "INVALID_ADMIN_ACTION",
+      message: `action must be one of: ${allowedActions.join(", ")}`
+    });
+  }
+  try {
+    const result = await adminReviewOrUpdateScheme({
+      schemeId: id,
+      actorUserId: user.id,
+      action,
+      reason: typeof reason === "string" ? reason : void 0,
+      patch: patch && typeof patch === "object" ? patch : void 0
+    });
+    if (!result) {
+      return res.status(404).json({
+        error: "SCHEME_NOT_FOUND",
+        message: "Scheme not found for admin review."
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      scheme: result.scheme,
+      versionRecorded: result.versionRecorded
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "ADMIN_UPDATE_FAILED",
+      message: err.message || "Failed updating scheme governance status."
+    });
+  }
+});
+apiRouter.post("/v1/admin/schemes/monitor/run", requireAdmin, async (req, res) => {
+  const user = req.user;
+  const freqRaw = String(req.body?.frequency || "ALL");
+  const frequency = freqRaw === "HIGH_6H" || freqRaw === "STANDARD_24H" ? freqRaw : "ALL";
+  try {
+    const job = await runScheduledSchemeMonitoring({
+      frequency,
+      triggeredBy: "ADMIN_MANUAL",
+      actorUserId: user.id
+    });
+    return res.status(200).json({ success: true, job });
+  } catch (err) {
+    return res.status(500).json({
+      error: "MONITOR_RUN_FAILED",
+      message: err.message || "Manual monitoring run failed."
+    });
+  }
+});
+apiRouter.get("/v1/admin/schemes/monitor/jobs", requireAdmin, async (_req, res) => {
+  try {
+    const report = await getMonitoringStatusAndJobs(30);
+    return res.status(200).json({
+      success: true,
+      ...report
+    });
+  } catch (err) {
+    return res.status(500).json({
+      error: "MONITOR_JOBS_FAILED",
+      message: err.message || "Failed retrieving monitoring jobs."
+    });
+  }
+});
 
 // src/server/apiEntry.ts
 var app = express();
@@ -15950,6 +17843,15 @@ export {
  * GovVerify AI — Persistent Job Queue Management Service
  * Manages atomic job insertion, transaction-safe claims via FOR UPDATE SKIP LOCKED,
  * lease renewal, fencing token enforcement, and completion tracking.
+ */
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * GovVerify AI — Scheduled Government Scheme Monitoring & Governance Service
+ * Handles official government portal discovery (6h high-priority & 24h standard),
+ * SSRF-guarded domain verification, deduplication, version snapshot tracking,
+ * change-log auditing, admin review governance, and citizen saved schemes.
  */
 /**
  * @license

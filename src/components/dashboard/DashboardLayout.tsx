@@ -11,6 +11,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutDashboard,
   ShieldCheck,
+  Landmark,
   History,
   Database,
   User,
@@ -57,6 +58,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       path: '/app/verify',
       icon: ShieldCheck,
       description: 'Submit claims for sovereign verification',
+    },
+    {
+      name: t('schemesPortal.navLabel'),
+      path: '/schemes',
+      icon: Landmark,
+      description: t('schemesPortal.navDescription'),
     },
     {
       name: t('dashboard.history'),

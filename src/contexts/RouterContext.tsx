@@ -92,6 +92,10 @@ export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const params = useMemo(() => {
     const historyDetailMatch = matchRoute('/app/history/:id', currentPath);
     if (historyDetailMatch) return historyDetailMatch;
+    if (currentPath !== '/schemes/admin') {
+      const schemeDetailMatch = matchRoute('/schemes/:schemeId', currentPath);
+      if (schemeDetailMatch) return schemeDetailMatch;
+    }
     return {};
   }, [currentPath]);
 

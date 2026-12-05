@@ -4,7 +4,7 @@ import { APP_CONFIG } from '../../config';
 import { BrandLogo } from '../common/BrandLogo';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { Link } from '../../contexts/RouterContext';
+import { Link, useRouter } from '../../contexts/RouterContext';
 import { VoiceAssistant } from '../voice/VoiceAssistant';
 
 import { AuthModal } from '../auth/AuthModal';
@@ -15,6 +15,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
   const { user, profile, isAuthenticated } = useAuth();
+  const { currentPath, navigate } = useRouter();
   const { language, setLanguage, t, languages, currentLanguageOption } = useLanguage();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [langDropdownOpen, setLangDropdownOpen] = useState(false);
@@ -29,6 +30,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
     setMobileMenuOpen(false);
     if (onNavigate) {
       onNavigate(targetId);
+    } else if (currentPath !== '/') {
+      navigate('/');
     } else {
       const element = document.getElementById(targetId);
       if (element) {
@@ -72,13 +75,16 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
               >
                 {t('nav.howItWorks')}
               </a>
-              <a
-                href="#schemes"
-                onClick={(e) => handleNavClick(e, 'schemes')}
-                className="whitespace-nowrap text-xs 2xl:text-sm font-semibold text-brand-navy hover:text-brand-blue hover:bg-brand-softblue/60 transition-colors px-2.5 py-1.5 rounded-lg"
+              <Link
+                href="/schemes"
+                className={`whitespace-nowrap text-xs 2xl:text-sm font-semibold transition-colors px-2.5 py-1.5 rounded-lg ${
+                  currentPath === '/schemes' || currentPath.startsWith('/schemes/')
+                    ? 'text-brand-blue bg-brand-softblue'
+                    : 'text-brand-navy hover:text-brand-blue hover:bg-brand-softblue/60'
+                }`}
               >
-                {t('nav.schemes')}
-              </a>
+                {t('schemesPortal.navLabel')}
+              </Link>
               <a
                 href="#features"
                 onClick={(e) => handleNavClick(e, 'features')}
@@ -258,13 +264,17 @@ export const Navbar: React.FC<NavbarProps> = ({ onNavigate }) => {
               >
                 {t('nav.howItWorks')}
               </a>
-              <a
-                href="#schemes"
-                onClick={(e) => handleNavClick(e, 'schemes')}
-                className="px-3 py-2 text-sm font-bold text-brand-navy hover:bg-brand-softblue rounded-lg"
+              <Link
+                href="/schemes"
+                onClick={() => setMobileMenuOpen(false)}
+                className={`px-3 py-2 text-sm font-bold rounded-lg ${
+                  currentPath === '/schemes' || currentPath.startsWith('/schemes/')
+                    ? 'text-brand-blue bg-brand-softblue'
+                    : 'text-brand-navy hover:bg-brand-softblue'
+                }`}
               >
-                {t('nav.schemes')}
-              </a>
+                {t('schemesPortal.navLabel')}
+              </Link>
               <a
                 href="#features"
                 onClick={(e) => handleNavClick(e, 'features')}

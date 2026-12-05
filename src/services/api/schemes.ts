@@ -19,6 +19,96 @@ export interface ApplicationProcedure {
   officialPortalUrl: string;
 }
 
+export type SchemeVerificationStatus =
+  | 'DISCOVERED'
+  | 'UNDER_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'OUTDATED';
+
+export interface PortalCategoryItem {
+  slug: string;
+  name: string;
+  description: string;
+  iconName: string;
+  displayOrder: number;
+  schemeCount: number;
+}
+
+export interface SchemeSourceRecordItem {
+  id: string;
+  schemeId: string;
+  title: string;
+  url: string;
+  publishingDepartment: string;
+  sourceType: 'OFFICIAL_PORTAL' | 'GOVERNMENT_RESOLUTION' | 'PRESS_RELEASE' | 'GUIDELINE_PDF';
+  publicationDate?: string;
+  retrievedAt: string;
+  lastVerifiedAt?: string;
+  supportingExcerpt: string;
+  verificationStatus: SchemeVerificationStatus;
+}
+
+export interface SchemeOfficialLinkItem {
+  label: string;
+  url: string;
+  kind: 'PORTAL' | 'APPLICATION' | 'GUIDELINES' | 'GR_NOTIFICATION';
+  issuingAuthority: string;
+}
+
+export interface PortalDirectoryStats {
+  totalSchemes: number;
+  verifiedCount: number;
+  centralCount: number;
+  stateCount: number;
+  maharashtraCount: number;
+  categoryCount: number;
+  lastCheckedAt: string | null;
+}
+
+export interface PortalDirectoryResponse {
+  success: boolean;
+  schemes: SchemeItem[];
+  total: number;
+  page: number;
+  totalPages: number;
+  limit: number;
+  offset: number;
+  lastCheckedAt: string | null;
+  stats: PortalDirectoryStats;
+}
+
+export interface MonitoredSourceItem {
+  id: string;
+  name: string;
+  domain: string;
+  frequency: 'HIGH_6H' | 'STANDARD_24H';
+  jurisdiction: string;
+  state?: string;
+}
+
+export interface MonitoringJobItem {
+  id: string;
+  sourceName: string;
+  frequency: 'HIGH_6H' | 'STANDARD_24H' | 'MANUAL';
+  triggeredBy: 'VERCEL_CRON' | 'ADMIN_MANUAL';
+  status: 'RUNNING' | 'COMPLETED' | 'FAILED';
+  startedAt: string;
+  completedAt?: string;
+  sourcesScanned: number;
+  schemesDiscovered: number;
+  schemesUpdated: number;
+  errorLog?: string;
+}
+
+export interface SchemeChangeLogItem {
+  id: string;
+  schemeId: string;
+  changeType: string;
+  summary: string;
+  detectedAt: string;
+}
+
 export interface SchemeItem {
   id: string;
   schemeName: string;
@@ -29,13 +119,27 @@ export interface SchemeItem {
   jurisdiction: 'CENTRAL' | 'STATE' | 'JOINT';
   state?: string;
   category: string;
+  portalCategorySlug?: string;
+  portalCategoryName?: string;
+  beneficiaryType?: string;
+  verificationStatus?: SchemeVerificationStatus;
+  isFeatured?: boolean;
+  launchDate?: string;
+  applicationStartDate?: string;
+  applicationDeadline?: string;
+  lastCheckedAt?: string;
+  illustrationKey?: string;
+  mandatoryCriteria?: string[];
+  optionalCriteria?: string[];
   description: string;
   benefits: string;
   eligibilityConditions: string[];
   requiredDocuments: string[];
   applicationProcedure: ApplicationProcedure;
   officialUrl: string;
+  officialLinks?: SchemeOfficialLinkItem[];
   sourceCitations: SourceCitation[];
+  sources?: SchemeSourceRecordItem[];
   status: 'ACTIVE' | 'UPCOMING' | 'CLOSED' | 'DISCONTINUED' | 'RENAMED' | 'UNKNOWN';
   lastVerifiedDate: string;
 }
@@ -477,6 +581,240 @@ class SchemeApiService {
       throw new Error(res.error || 'Application assistance request failed.');
     }
     return res.data;
+  }
+
+  /**
+   * Portal: Get 10 standardized scheme categories with live counts.
+   */
+  public async getCategories(): Promise<PortalCategoryItem[]> {
+    const res = await safeFetchJson<{ categories: PortalCategoryItem[] }>(
+      '/api/v1/schemes/categories'
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to load scheme categories.');
+    }
+    return res.data.categories;
+  }
+
+  /**
+   * Portal: Get featured verified schemes.
+   */
+  public async getFeaturedSchemes(limit = 6): Promise<{
+    schemes: SchemeItem[];
+    lastCheckedAt: string | null;
+  }> {
+    const res = await safeFetchJson<{ schemes: SchemeItem[]; lastCheckedAt: string | null }>(
+      `/api/v1/schemes/featured?limit=${limit}`
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to load featured schemes.');
+    }
+    return {
+      schemes: res.data.schemes,
+      lastCheckedAt: res.data.lastCheckedAt || null,
+    };
+  }
+
+  /**
+   * Portal: Get latest or recently updated schemes.
+   */
+  public async getLatestSchemes(
+    sortBy: 'latest' | 'updated' | 'alphabetical' = 'latest',
+    limit = 6
+  ): Promise<{ schemes: SchemeItem[]; lastCheckedAt: string | null }> {
+    const res = await safeFetchJson<{ schemes: SchemeItem[]; lastCheckedAt: string | null }>(
+      `/api/v1/schemes/latest?sortBy=${encodeURIComponent(sortBy)}&limit=${limit}`
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to load latest schemes.');
+    }
+    return {
+      schemes: res.data.schemes,
+      lastCheckedAt: res.data.lastCheckedAt || null,
+    };
+  }
+
+  /**
+   * Portal: Search, filter & paginate full schemes directory.
+   */
+  public async listDirectory(filters: {
+    q?: string;
+    government?: string;
+    state?: string;
+    category?: string;
+    beneficiaryType?: string;
+    status?: string;
+    recentlyUpdated?: boolean;
+    sortBy?: string;
+    page?: number;
+    limit?: number;
+  } = {}): Promise<PortalDirectoryResponse> {
+    const params = new URLSearchParams();
+    if (filters.q) params.set('q', filters.q);
+    if (filters.government && filters.government !== 'ALL') params.set('government', filters.government);
+    if (filters.state && filters.state !== 'ALL') params.set('state', filters.state);
+    if (filters.category && filters.category !== 'ALL') params.set('category', filters.category);
+    if (filters.beneficiaryType && filters.beneficiaryType !== 'ALL') params.set('beneficiaryType', filters.beneficiaryType);
+    if (filters.status && filters.status !== 'ALL') params.set('status', filters.status);
+    if (filters.recentlyUpdated) params.set('recentlyUpdated', 'true');
+    if (filters.sortBy) params.set('sortBy', filters.sortBy);
+    if (filters.page) params.set('page', String(filters.page));
+    if (filters.limit) params.set('limit', String(filters.limit));
+
+    const res = await safeFetchJson<PortalDirectoryResponse>(
+      `/api/v1/schemes/search?${params.toString()}`
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to search schemes directory.');
+    }
+    return res.data;
+  }
+
+  /**
+   * Portal: Fetch detailed source citations, version snapshots & change logs for a scheme.
+   */
+  public async getSchemeSources(schemeId: string): Promise<{
+    sources: SchemeSourceRecordItem[];
+    versions: Array<{ id: string; versionNumber: number; changeSummary: string; changedFields: string[]; capturedAt: string }>;
+    changeLogs: SchemeChangeLogItem[];
+  }> {
+    const res = await safeFetchJson<{
+      sources: SchemeSourceRecordItem[];
+      versions: Array<{ id: string; versionNumber: number; changeSummary: string; changedFields: string[]; capturedAt: string }>;
+      changeLogs: SchemeChangeLogItem[];
+    }>(`/api/v1/schemes/${encodeURIComponent(schemeId)}/sources`);
+    if (!res.ok || !res.data) {
+      return { sources: [], versions: [], changeLogs: [] };
+    }
+    return res.data;
+  }
+
+  /**
+   * Portal: Authenticated saved schemes.
+   */
+  public async getSavedSchemes(accessToken: string): Promise<{ savedIds: string[]; schemes: SchemeItem[] }> {
+    const res = await safeFetchJson<{ savedIds: string[]; schemes: SchemeItem[] }>(
+      '/api/v1/schemes/saved',
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to load saved schemes.');
+    }
+    return res.data;
+  }
+
+  public async saveScheme(schemeId: string, accessToken: string): Promise<string[]> {
+    const res = await safeFetchJson<{ savedIds: string[] }>(
+      `/api/v1/schemes/${encodeURIComponent(schemeId)}/save`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to save scheme.');
+    }
+    return res.data.savedIds;
+  }
+
+  public async unsaveScheme(schemeId: string, accessToken: string): Promise<string[]> {
+    const res = await safeFetchJson<{ savedIds: string[] }>(
+      `/api/v1/schemes/${encodeURIComponent(schemeId)}/save`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to remove saved scheme.');
+    }
+    return res.data.savedIds;
+  }
+
+  /**
+   * Admin Governance Endpoints
+   */
+  public async getAdminSchemes(
+    accessToken: string,
+    verificationStatus: string = 'ALL'
+  ): Promise<SchemeItem[]> {
+    const res = await safeFetchJson<{ schemes: SchemeItem[] }>(
+      `/api/v1/admin/schemes?verificationStatus=${encodeURIComponent(verificationStatus)}`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to load admin scheme queue.');
+    }
+    return res.data.schemes;
+  }
+
+  public async adminUpdateScheme(
+    schemeId: string,
+    accessToken: string,
+    payload: {
+      action: 'APPROVE' | 'REJECT' | 'MARK_OUTDATED' | 'MARK_UNDER_REVIEW' | 'EDIT';
+      reason?: string;
+      patch?: Partial<SchemeItem>;
+    }
+  ): Promise<SchemeItem> {
+    const res = await safeFetchJson<{ scheme: SchemeItem }>(
+      `/api/v1/admin/schemes/${encodeURIComponent(schemeId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Admin scheme update failed.');
+    }
+    return res.data.scheme;
+  }
+
+  public async adminGetMonitorJobs(accessToken: string): Promise<{
+    monitoredSources: MonitoredSourceItem[];
+    jobs: MonitoringJobItem[];
+    recentChanges: SchemeChangeLogItem[];
+  }> {
+    const res = await safeFetchJson<{
+      monitoredSources: MonitoredSourceItem[];
+      jobs: MonitoringJobItem[];
+      recentChanges: SchemeChangeLogItem[];
+    }>('/api/v1/admin/schemes/monitor/jobs', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to load monitoring status.');
+    }
+    return res.data;
+  }
+
+  public async adminTriggerMonitor(
+    accessToken: string,
+    frequency: 'ALL' | 'HIGH_6H' | 'STANDARD_24H' = 'ALL'
+  ): Promise<MonitoringJobItem> {
+    const res = await safeFetchJson<{ job: MonitoringJobItem }>(
+      '/api/v1/admin/schemes/monitor/run',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ frequency }),
+      }
+    );
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to trigger official source monitor.');
+    }
+    return res.data.job;
   }
 }
 
